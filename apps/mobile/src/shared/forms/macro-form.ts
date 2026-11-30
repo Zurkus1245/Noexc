@@ -1,18 +1,33 @@
 import { z } from 'zod';
-import { NUTRITION_LIMITS, NutritionDayValuesSchema, NutritionTargetContentSchema, type NutritionDayValues } from '@noexcuse/contracts';
+import {
+  FOOD_LIMITS,
+  FoodValuesSchema,
+  NUTRITION_LIMITS,
+  NutritionDayValuesSchema,
+  NutritionTargetContentSchema,
+  type NutritionDayValues,
+} from '@noexcuse/contracts';
 import { t } from '../i18n';
 import { numberText, parseDecimal } from './number-input';
 
 // One form shape for the client's day and the coach's target; the contract schema passed in decides the limits.
 export type MacroFormValues = { kcal: string; proteinG: string; fatG: string; carbsG: string };
-export type MacroLimits = 'day' | 'target';
+// day: the client's day total; target: the coach's target; food: a food per 100 g.
+export type MacroLimits = 'day' | 'target' | 'food';
 
 const MACRO_MAX: Record<MacroLimits, number> = {
   day: NUTRITION_LIMITS.dayMacroMaxG,
   target: NUTRITION_LIMITS.targetMacroMaxG,
+  food: FOOD_LIMITS.macroMaxG,
 };
 
-const shapeOf = (limits: MacroLimits) => (limits === 'day' ? NutritionDayValuesSchema.shape : NutritionTargetContentSchema.shape);
+const SHAPES = {
+  day: NutritionDayValuesSchema.shape,
+  target: NutritionTargetContentSchema.shape,
+  food: FoodValuesSchema.shape,
+} as const;
+
+const shapeOf = (limits: MacroLimits) => SHAPES[limits];
 
 export const macroMaxOf = (limits: MacroLimits): number => MACRO_MAX[limits];
 

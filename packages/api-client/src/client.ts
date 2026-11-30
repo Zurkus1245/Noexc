@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AccountExportSchema,
+  BarcodeSchema,
   BodyEntriesPageSchema,
   BodyEntrySchema,
   BodyEntryValuesSchema,
@@ -11,6 +12,12 @@ import {
   ClientPlansResponseSchema,
   ClientProgressResponseSchema,
   CoachNutritionResponseSchema,
+  CreateFoodEntryRequestSchema,
+  CreateUserFoodRequestSchema,
+  FoodEntrySchema,
+  FoodItemSchema,
+  FoodSearchQuerySchema,
+  FoodSearchResponseSchema,
   ClientLinksPageSchema,
   CoachClientDetailSchema,
   CoachClientPageSchema,
@@ -39,6 +46,7 @@ import {
   SetLogSchema,
   StartWorkoutLogRequestSchema,
   TodayQueueResponseSchema,
+  UserFoodsResponseSchema,
   UpdateProfileRequestSchema,
   UserSchema,
   UuidSchema,
@@ -47,6 +55,9 @@ import {
 import {
   API_PATHS,
   bodyEntryPath,
+  clientFoodEntryPath,
+  clientFoodPath,
+  foodBarcodePath,
   coachBodyPath,
   coachNutritionPath,
   coachNutritionTargetPath,
@@ -421,6 +432,56 @@ export const createApiClient = (options: ApiClientOptions) => {
             idempotencyKey: idempotencyKeyOf(opts),
           }),
         ),
+    },
+
+    foods: {
+      search: async (query: z.input<typeof FoodSearchQuerySchema>) => {
+        const parsed = parseRequest(FoodSearchQuerySchema, query);
+        return parseResponse(
+          FoodSearchResponseSchema,
+          await send({
+            method: 'GET',
+            path: API_PATHS.foodSearch,
+            auth: AUTHENTICATED,
+            query: new URLSearchParams({ q: parsed.q, limit: String(parsed.limit) }),
+          }),
+        );
+      },
+      byBarcode: async (code: string) =>
+        parseResponse(
+          FoodItemSchema,
+          await send({ method: 'GET', path: foodBarcodePath(parseRequest(BarcodeSchema, code)), auth: AUTHENTICATED }),
+        ),
+      listOwn: async () =>
+        parseResponse(UserFoodsResponseSchema, await send({ method: 'GET', path: API_PATHS.clientFoods, auth: AUTHENTICATED })),
+      createOwn: async (body: z.input<typeof CreateUserFoodRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          FoodItemSchema,
+          await send({
+            method: 'POST',
+            path: API_PATHS.clientFoods,
+            auth: AUTHENTICATED,
+            body: parseRequest(CreateUserFoodRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
+        ),
+      archiveOwn: async (id: string): Promise<void> => {
+        await send({ method: 'DELETE', path: clientFoodPath(idOf(id)), auth: AUTHENTICATED });
+      },
+      createEntry: async (body: z.input<typeof CreateFoodEntryRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          FoodEntrySchema,
+          await send({
+            method: 'POST',
+            path: API_PATHS.clientFoodEntries,
+            auth: AUTHENTICATED,
+            body: parseRequest(CreateFoodEntryRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
+        ),
+      deleteEntry: async (id: string): Promise<void> => {
+        await send({ method: 'DELETE', path: clientFoodEntryPath(idOf(id)), auth: AUTHENTICATED });
+      },
     },
 
     links: {

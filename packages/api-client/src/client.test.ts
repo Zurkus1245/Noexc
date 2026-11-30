@@ -663,3 +663,36 @@ describe('nutrition and body', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/coach/today`);
   });
 });
+
+describe('foods', () => {
+  const FOOD = { source: 'generic', id: USER_ID, name: 'Гречка', brand: null, values: { kcal: 343, proteinG: 13.3, fatG: 3.4, carbsG: 71.5 }, kcalMismatch: false };
+
+  it('searches foods with the query and limit', async () => {
+    const { client, fetch } = setup(json(200, { items: [FOOD] }));
+
+    expect(await client.foods.search({ q: 'греч' })).toEqual({ items: [FOOD] });
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/foods/search?q=%D0%B3%D1%80%D0%B5%D1%87&limit=20`);
+  });
+
+  it('rejects a one-letter query and an impossible own food before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.foods.search({ q: 'г' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await expect(
+      client.foods.createOwn({ id: USER_ID, name: 'X', values: { kcal: 100, proteinG: 60, fatG: 30, carbsG: 20 } }),
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('logs a food entry with the Idempotency-Key header', async () => {
+    const entry = {
+      id: USER_ID, date: '2026-11-30', source: 'generic', foodId: USER_ID, name: 'Гречка', brand: null,
+      per100: FOOD.values, grams: 150, totals: { kcal: 515, proteinG: 20, fatG: 5.1, carbsG: 107.3 }, createdAt: CREATED_AT,
+    };
+    const { client, fetch } = setup(json(201, entry));
+
+    const body = { id: USER_ID, date: '2026-11-30', source: 'generic' as const, foodId: USER_ID, grams: 150 };
+    expect(await client.foods.createEntry(body, { idempotencyKey: IDEMPOTENCY_KEY })).toEqual(entry);
+    expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)['Idempotency-Key']).toBe(IDEMPOTENCY_KEY);
+  });
+});

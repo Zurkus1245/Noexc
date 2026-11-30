@@ -11,6 +11,7 @@ jest.mock('expo-localization', () => ({
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: jest.fn() }),
 }));
 
 const NOW = new Date('2026-11-18T12:00:00.000Z');
@@ -48,7 +49,7 @@ describe('NutritionScreen', () => {
     stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.method === 'PUT') return { body: savedDay(request) };
-      return { body: { targets, days: [], minKcalWarning: 1200 } };
+      return { body: { targets, days: [], entries: [], minKcalWarning: 1200 } };
     });
 
   const fill = async (kcal: string) => {

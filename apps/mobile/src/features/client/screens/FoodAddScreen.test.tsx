@@ -1,0 +1,58 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { CLIENT_ID, renderWithApi, signInTestSession, stubFetch } from '../../../shared/test/api-harness';
+import { FoodAddScreen } from './FoodAddScreen';
+
+jest.mock('expo-localization', () => ({
+  getLocales: () => [{ languageCode: 'en' }],
+  getCalendars: () => [{ timeZone: 'Europe/Berlin' }],
+}));
+
+jest.mock('expo-crypto', () => ({ randomUUID: () => '44444444-4444-4444-8444-444444444444' }));
+
+const NOW = new Date('2026-11-18T12:00:00.000Z');
+const TODAY = '2026-11-18';
+const profile = { id: CLIENT_ID, role: 'client', displayName: 'Anna', timezone: 'Europe/Berlin', createdAt: '2026-11-02T10:00:00.000Z' };
+const buckwheat = {
+  source: 'generic',
+  id: '33333333-3333-4333-8333-333333333333',
+  name: 'Buckwheat',
+  brand: null,
+  values: { kcal: 343, proteinG: 13.3, fatG: 3.4, carbsG: 71.5 },
+  kcalMismatch: false,
+};
+
+describe('FoodAddScreen', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'setInterval', 'clearInterval'] });
+    signInTestSession();
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('searches once typing pauses, previews the portion and adds it for today', async () => {
+    const requests = stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.path.startsWith('/v1/foods/search')) return { body: { items: [buckwheat] } };
+      const body = request.body as { id: string; grams: number };
+      return {
+        status: 201,
+        body: { ...body, date: TODAY, source: 'generic', foodId: buckwheat.id, name: 'Buckwheat', brand: null, per100: buckwheat.values, totals: buckwheat.values, createdAt: NOW.toISOString() },
+      };
+    });
+    await renderWithApi(<FoodAddScreen />);
+
+    await fireEvent.changeText(await screen.findByLabelText('Find a food'), 'b');
+    await fireEvent.changeText(screen.getByLabelText('Find a food'), 'buck');
+    await fireEvent.press(await screen.findByText('Buckwheat'));
+    expect(requests.filter((request) => request.path.startsWith('/v1/foods/search'))).toHaveLength(1);
+
+    await fireEvent.changeText(screen.getByLabelText('Grams eaten'), '200');
+    expect(screen.getByText(/This portion: 686 kcal/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add'));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'POST')).toBe(true));
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post?.path).toBe('/v1/client/food-entries');
+    expect(post?.body).toMatchObject({ date: TODAY, source: 'generic', foodId: buckwheat.id, grams: 200 });
+  });
+});

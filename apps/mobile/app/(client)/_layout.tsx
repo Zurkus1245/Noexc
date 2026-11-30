@@ -17,6 +17,8 @@ export default function ClientLayout() {
         <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
         {/* Opened from the calendar, not a tab of its own. */}
         <Tabs.Screen name="workout/[logId]" options={{ href: null, title: t('workout.reportTitle') }} />
+        {/* Opened from Nutrition. */}
+        <Tabs.Screen name="food-add" options={{ href: null, title: t('food.addTitle') }} />
       </Tabs>
     </RoleGate>
   );

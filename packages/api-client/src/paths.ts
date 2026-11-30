@@ -14,6 +14,9 @@ export const API_PATHS = {
   clientBody: '/v1/client/body',
   clientProgress: '/v1/client/progress',
   coachToday: '/v1/coach/today',
+  foodSearch: '/v1/foods/search',
+  clientFoods: '/v1/client/foods',
+  clientFoodEntries: '/v1/client/food-entries',
   links: '/v1/links',
 } as const;
 
@@ -52,6 +55,12 @@ export const coachBodyPath = (clientId: string): string => `${coachClientPath(cl
 export const nutritionDayPath = (date: string): string => `${API_PATHS.clientNutrition}/days/${date}`;
 
 export const bodyEntryPath = (date: string): string => `${API_PATHS.clientBody}/${date}`;
+
+export const foodBarcodePath = (code: string): string => `/v1/foods/barcode/${code}`;
+
+export const clientFoodPath = (id: string): string => `${API_PATHS.clientFoods}/${id}`;
+
+export const clientFoodEntryPath = (id: string): string => `${API_PATHS.clientFoodEntries}/${id}`;
 
 export const invitePath = (inviteId: string): string => `${API_PATHS.invites}/${inviteId}`;
 

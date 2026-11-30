@@ -5,6 +5,7 @@ export * from './common';
 export * from './consent';
 export * from './errors';
 export * from './export';
+export * from './food';
 export * from './invite';
 export * from './nutrition';
 export * from './plan';

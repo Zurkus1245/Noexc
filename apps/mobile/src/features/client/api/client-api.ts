@@ -62,3 +62,11 @@ export const progressQuery = (api: ApiClient) =>
     queryKey: progressQueryKey,
     queryFn: () => api.client.getProgress(),
   });
+
+export const foodSearchQueryKey = ['client', 'food-search'] as const;
+
+export const foodSearchQuery = (api: ApiClient, q: string) =>
+  queryOptions({
+    queryKey: [...foodSearchQueryKey, q] as const,
+    queryFn: () => api.foods.search({ q }),
+  });

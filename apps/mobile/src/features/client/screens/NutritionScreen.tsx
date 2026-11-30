@@ -1,36 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { ClientNutritionResponse, LocalDate, NutritionDay } from '@noexcuse/contracts';
-import { addDays, isBelowMinKcal, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, isBelowMinKcal } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { MacroFields } from '../../../shared/components/MacroFields';
 import { confirm, confirmLowKcal } from '../../../shared/components/confirm';
 import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroFormValues } from '../../../shared/forms/macro-form';
 import { t } from '../../../shared/i18n';
-import { useMe } from '../../account/hooks/useMe';
+import { MyTodayGate } from '../../account/components/MyTodayGate';
+import { FoodLog } from '../components/FoodLog';
 import { useDeleteNutritionDay, useMyNutrition, useSaveNutritionDay } from '../hooks/useHealthRecords';
 
 const HISTORY_DAYS = 7;
 
 export function NutritionScreen() {
-  const me = useMe(true);
-  if (me.isError) {
-    return (
-      <Screen>
-        <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
-      </Screen>
-    );
-  }
-  if (me.data === undefined) return <LoadingView />;
-  return <Nutrition today={todayInTimeZone(me.data.timezone, new Date())} />;
+  return <MyTodayGate>{(today) => <Nutrition today={today} />}</MyTodayGate>;
 }
 
 function Nutrition({ today }: { readonly today: LocalDate }) {
+  const router = useRouter();
   const nutrition = useMyNutrition({ from: addDays(today, 1 - HISTORY_DAYS), to: today });
 
   // The coach may change the target while the app is elsewhere: each focus refetches.
@@ -54,6 +47,8 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
     <Screen scroll>
       <ScreenHeader title={t('nutrition.title')} />
       <TargetCard data={nutrition.data} />
+      <FoodLog entries={nutrition.data.entries.filter((entry) => entry.date === today)} />
+      <Button label={t('food.addTitle')} onPress={() => router.push('/food-add')} />
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}
       <DayForm key={todayRecord?.updatedAt ?? 'new'} date={today} record={todayRecord} threshold={nutrition.data.minKcalWarning} />
       <History days={nutrition.data.days} />

@@ -3,6 +3,7 @@ import { IsoDateTimeSchema, UuidSchema } from './common';
 import { ConsentSchema } from './consent';
 import { CalendarEntrySchema } from './calendar';
 import { CoachClientSchema } from './coaching';
+import { FoodEntrySchema, FoodItemSchema } from './food';
 import { NutritionDaySchema, NutritionTargetSchema } from './nutrition';
 import { PlanSchema } from './plan';
 import { BodyEntrySchema } from './progress';
@@ -32,5 +33,7 @@ export const AccountExportSchema = z.object({
   nutritionTargets: z.array(NutritionTargetSchema),
   nutritionDays: z.array(NutritionDaySchema),
   bodyEntries: z.array(BodyEntrySchema),
+  userFoods: z.array(FoodItemSchema),
+  foodEntries: z.array(FoodEntrySchema),
 });
 export type AccountExport = z.infer<typeof AccountExportSchema>;

@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Button, Card, Text, TextField } from '@noexcuse/ui';
 import { NUTRITION_LIMITS, NutritionTargetContentSchema, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
-import { addDays, hasMacroMismatch, isBelowMinKcal, macroKcal, macroMismatchPct } from '@noexcuse/domain';
+import { addDays, sumTotals, hasMacroMismatch, isBelowMinKcal, macroKcal, macroMismatchPct } from '@noexcuse/domain';
 import { useApi } from '../../../shared/api/api-context';
 import { isVersionConflictError } from '../../../shared/api/api-error';
 import { useIdempotencyKey } from '../../../shared/api/idempotency';
@@ -35,7 +35,8 @@ export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProp
   if (nutrition.isError) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
   if (nutrition.data === undefined) return null;
 
-  const { target, days } = nutrition.data;
+  const { target, days, entries } = nutrition.data;
+  const foodDays = [...new Set(entries.map((entry) => entry.date))].reverse();
   return (
     <Card>
       <Text variant="heading">{t('nutrition.coachTitle')}</Text>
@@ -45,7 +46,12 @@ export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProp
       {/* Remounts on a new version, so the form always starts from the stored target. */}
       <TargetForm key={target.version} clientId={clientId} target={target} />
       <Text variant="label">{t('nutrition.intake')}</Text>
-      {days.length === 0 ? <Text tone="muted">{t('nutrition.noDays')}</Text> : null}
+      {days.length === 0 && entries.length === 0 ? <Text tone="muted">{t('nutrition.noDays')}</Text> : null}
+      {foodDays.map((date) => (
+        <Text key={`food-${date}`}>
+          {t('food.coachDay', { date, line: macroLine(sumTotals(entries.filter((entry) => entry.date === date).map((entry) => entry.totals))) })}
+        </Text>
+      ))}
       {[...days].reverse().map((day) => (
         <Text key={day.date}>{`${day.date} · ${macroLine(day)}`}</Text>
       ))}

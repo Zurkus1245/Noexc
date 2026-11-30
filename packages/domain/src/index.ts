@@ -8,3 +8,4 @@ export * from './workout-log';
 export * from './client-status';
 export * from './nutrition';
 export * from './progress';
+export * from './food';

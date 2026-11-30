@@ -32,6 +32,12 @@ enum WorkoutLogStatus {
   completed
 }
 
+enum FoodSource {
+  generic
+  off
+  user
+}
+
 enum EndedBy {
   coach
   client
@@ -58,6 +64,8 @@ model User {
   nutritionTargetsOfClient NutritionTargetVersion[] @relation("nutritionTargetsOfClient")
   nutritionDays   NutritionDay[]
   bodyEntries     BodyEntry[]
+  userFoods       UserFood[]
+  foodEntries     FoodEntry[]
 }
 
 // Append-only: a row is never updated or deleted except by account deletion.
@@ -241,6 +249,80 @@ model BodyEntry {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@id([clientId, date])
+}
+
+// Reference foods (ADR 0011). Values per 100 g. searchName is the lower-cased, ё→е name the trigram index covers.
+// USDA FoodData Central Foundation Foods (CC0); Russian names are drafts until nameReviewed.
+model GenericFood {
+  id            String   @id @default(uuid()) @db.Uuid
+  sourceRef     String   @unique @db.VarChar(32)
+  sourceVersion String   @db.VarChar(32)
+  nameRu        String   @db.VarChar(160)
+  nameEn        String   @db.VarChar(200)
+  nameReviewed  Boolean  @default(false)
+  searchName    String   @db.VarChar(160)
+  kcal          Decimal  @db.Decimal(5, 1)
+  proteinG      Decimal  @db.Decimal(4, 1)
+  fatG          Decimal  @db.Decimal(4, 1)
+  carbsG        Decimal  @db.Decimal(4, 1)
+  kcalMismatch  Boolean
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "GenericFood_searchName_trgm")
+}
+
+// Open Food Facts products tagged Russia (ODbL). A separate table on purpose: never merged with user data.
+model OffProduct {
+  barcode      String   @id @db.VarChar(32)
+  name         String   @db.VarChar(200)
+  brand        String?  @db.VarChar(160)
+  searchName   String   @db.VarChar(200)
+  kcal         Decimal  @db.Decimal(5, 1)
+  proteinG     Decimal  @db.Decimal(4, 1)
+  fatG         Decimal  @db.Decimal(4, 1)
+  carbsG       Decimal  @db.Decimal(4, 1)
+  kcalMismatch Boolean
+  importedAt   DateTime @db.Timestamptz(3)
+
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "OffProduct_searchName_trgm")
+}
+
+// A client's own food; archived instead of deleted while history may reference it.
+model UserFood {
+  id         String    @id @db.Uuid
+  clientId   String    @db.Uuid
+  client     User      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name       String    @db.VarChar(80)
+  searchName String    @db.VarChar(80)
+  kcal       Decimal   @db.Decimal(5, 1)
+  proteinG   Decimal   @db.Decimal(4, 1)
+  fatG       Decimal   @db.Decimal(4, 1)
+  carbsG     Decimal   @db.Decimal(4, 1)
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([clientId])
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "UserFood_searchName_trgm")
+}
+
+// One logged portion: a snapshot of the food at logging time plus grams (plan ≠ fact, CLAUDE.md §5).
+model FoodEntry {
+  id        String     @id @db.Uuid
+  clientId  String     @db.Uuid
+  client    User       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date      DateTime   @db.Date
+  source    FoodSource
+  foodId    String     @db.VarChar(40)
+  name      String     @db.VarChar(200)
+  brand     String?    @db.VarChar(160)
+  kcal      Decimal    @db.Decimal(5, 1)
+  proteinG  Decimal    @db.Decimal(4, 1)
+  fatG      Decimal    @db.Decimal(4, 1)
+  carbsG    Decimal    @db.Decimal(4, 1)
+  grams     Decimal    @db.Decimal(6, 1)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([clientId, date])
 }
 
 // Fixed-window counter; one row per (key, window) incremented atomically.

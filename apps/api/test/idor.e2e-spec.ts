@@ -64,6 +64,13 @@ const EXPECTED_ROUTES = [
   'PUT /v1/client/body/:date',
   'DELETE /v1/client/body/:date',
   'GET /v1/client/progress',
+  'GET /v1/foods/search',
+  'GET /v1/foods/barcode/:code',
+  'GET /v1/client/foods',
+  'POST /v1/client/foods',
+  'DELETE /v1/client/foods/:id',
+  'POST /v1/client/food-entries',
+  'DELETE /v1/client/food-entries/:id',
 ].sort();
 
 const UNKNOWN_CODE = '7K2QM9XA';
@@ -103,6 +110,10 @@ type World = {
   readonly entryTodayZ: string;
   readonly logZ: string;
   readonly exerciseZ: string;
+  // Stage 3c: clientX's own food and a logged entry of it; clientZ's own food. Under 'none' the X ids are unknown.
+  readonly ownFoodX: string;
+  readonly entryFoodX: string;
+  readonly ownFoodZ: string;
 };
 
 type Ctx = { readonly w: World; readonly state: LinkState; readonly caller: CallerName };
@@ -219,6 +230,18 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
     { id: entryTodayZ, date: dayOffset(0) },
   ]);
   const logZ = await startWithSet(app, clientZ, entryTodayZ);
+  const ownFoodX = randomUUID();
+  const entryFoodX = randomUUID();
+  const ownFoodZ = randomUUID();
+  await call(app, clientZ, { method: 'post', path: '/v1/client/foods', body: { id: ownFoodZ, name: 'Сырники Зеда', values: OWN_FOOD_VALUES } }).expect(201);
+  if (state !== 'none') {
+    await call(app, clientX, { method: 'post', path: '/v1/client/foods', body: { id: ownFoodX, name: 'Сырники Ксавье', values: OWN_FOOD_VALUES } }).expect(201);
+    await call(app, clientX, {
+      method: 'post',
+      path: '/v1/client/food-entries',
+      body: { id: entryFoodX, date: dayOffset(0), source: 'user', foodId: ownFoodX, grams: 150 },
+    }).expect(201);
+  }
   // Stage 3b: clientX's own records dated yesterday, i.e. before the link started today (outside the coach window).
   // Under 'none' clientX never redeemed an invite, so holds no health consent and cannot write records.
   if (state !== 'none') {
@@ -250,6 +273,9 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
     entryTodayZ,
     logZ: logZ.logId,
     exerciseZ: logZ.exerciseKey,
+    ownFoodX,
+    entryFoodX,
+    ownFoodZ,
   };
   await applyState(app, world, state);
   return world;
@@ -818,6 +844,52 @@ function verifyOwnBody(res: request.Response, { state, caller }: Ctx): void {
   expect(res.body.items.map((entry: { date: string }) => entry.date)).toEqual(caller === 'clientX' && state !== 'none' ? [dayOffset(-1)] : []);
 }
 
+// ---- Stage 3c: food database and food log ----------------------------------------------------------
+
+const OWN_FOOD_VALUES = { kcal: 220, proteinG: 18, fatG: 9, carbsG: 16 };
+
+function stage3cRows(): Row[] {
+  const clientsOnly = (x: Expect, y: Expect): Record<CallerName, Expect> => ({ ...GATES, coachA: FORBIDDEN_ROLE, coachB: FORBIDDEN_ROLE, clientX: x, clientY: y });
+  return [
+    ...rowsOf('search foods', () => ({ method: 'get', path: `/v1/foods/search?q=${encodeURIComponent('сырники')}` }), clientsOnly(OK, OK), verifyFoodSearch),
+    ...rowsOf('look up an unknown barcode', () => ({ method: 'get', path: '/v1/foods/barcode/4600000000000' }), clientsOnly(NOT_FOUND, NOT_FOUND)),
+    ...rowsOf('list own foods', () => ({ method: 'get', path: '/v1/client/foods' }), clientsOnly(OK, OK), (res, { w, state, caller }) =>
+      expect(res.body.items.map((item: { id: string }) => item.id)).toEqual(caller === 'clientX' && state !== 'none' ? [w.ownFoodX] : []),
+    ),
+    ...rowsOf(
+      'create own food',
+      () => ({ method: 'post', path: '/v1/client/foods', body: { id: randomUUID(), name: 'Каша', values: OWN_FOOD_VALUES } }),
+      clientsOnly(withConsent(CREATED), NOT_FOUND),
+    ),
+    ...rowsOf(
+      'create a food under the id of client Z',
+      (w) => ({ method: 'post', path: '/v1/client/foods', body: { id: w.ownFoodZ, name: 'Чужой', values: OWN_FOOD_VALUES } }),
+      clientsOnly(withConsent({ status: 409, code: 'IDEMPOTENCY_CONFLICT' }), NOT_FOUND),
+    ),
+    ...rowsOf('archive own food', (w) => ({ method: 'delete', path: `/v1/client/foods/${w.ownFoodX}` }), clientsOnly(withConsent(NO_CONTENT), NOT_FOUND)),
+    ...rowsOf('archive the food of client Z', (w) => ({ method: 'delete', path: `/v1/client/foods/${w.ownFoodZ}` }), clientsOnly(NOT_FOUND, NOT_FOUND)),
+    ...rowsOf(
+      'log the food of client Z',
+      (w) => ({ method: 'post', path: '/v1/client/food-entries', body: { id: randomUUID(), date: dayOffset(0), source: 'user', foodId: w.ownFoodZ, grams: 100 } }),
+      clientsOnly(NOT_FOUND, NOT_FOUND),
+    ),
+    ...rowsOf(
+      'log own food',
+      (w) => ({ method: 'post', path: '/v1/client/food-entries', body: { id: randomUUID(), date: dayOffset(0), source: 'user', foodId: w.ownFoodX, grams: 100 } }),
+      clientsOnly(withConsent(CREATED), NOT_FOUND),
+      (res) => expect(res.body).toMatchObject({ grams: 100, totals: { kcal: 220, proteinG: 18 } }),
+    ),
+    ...rowsOf('delete own food entry', (w) => ({ method: 'delete', path: `/v1/client/food-entries/${w.entryFoodX}` }), clientsOnly(withConsent(NO_CONTENT), NOT_FOUND)),
+  ];
+}
+
+// Search shows the caller's own foods only: Z's food never appears for X or Y.
+function verifyFoodSearch(res: request.Response, { w, state, caller }: Ctx): void {
+  const ids = res.body.items.map((item: { id: string }) => item.id);
+  expect(ids).not.toContain(w.ownFoodZ);
+  expect(ids).toEqual(caller === 'clientX' && state !== 'none' ? [w.ownFoodX] : []);
+}
+
 function verifyClientPlans(res: request.Response, { w, state, caller }: Ctx): void {
   const hasOpenPlan = caller === 'clientX' && state !== 'none' && state !== 'ended';
   expect(res.body.items.map((plan: { linkId: string }) => plan.linkId)).toEqual(hasOpenPlan ? [w.linkX] : []);
@@ -915,6 +987,7 @@ describe('IDOR and authorization matrix', () => {
       ...clientStage2Rows(),
       ...stage3Rows(),
       ...stage3bRows(),
+      ...stage3cRows(),
     ];
 
     it.each(rows)('$caller: $label', async (row) => {

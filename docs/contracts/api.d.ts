@@ -610,8 +610,203 @@ export declare const AccountExportSchema: z.ZodObject<{
         date: z.ZodString;
         updatedAt: z.ZodISODateTime;
     }, z.core.$strip>>;
+    userFoods: z.ZodArray<z.ZodObject<{
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        id: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        values: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        kcalMismatch: z.ZodBoolean;
+    }, z.core.$strip>>;
+    foodEntries: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        date: z.ZodString;
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        foodId: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        per100: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        grams: z.ZodNumber;
+        totals: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        createdAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 export type AccountExport = z.infer<typeof AccountExportSchema>;
+
+// food.d.ts
+import { z } from 'zod';
+export declare const FOOD_LIMITS: {
+    readonly nameMin: 1;
+    readonly nameMax: 80;
+    readonly queryMin: 2;
+    readonly queryMax: 80;
+    readonly searchDefault: 20;
+    readonly searchMax: 50;
+    readonly kcalMax: 900;
+    readonly macroMaxG: 100;
+    readonly gramsMin: 0.1;
+    readonly gramsMax: 5000;
+    readonly step: 0.1;
+    readonly barcodeMax: 32;
+};
+export declare const FOOD_SOURCES: readonly ["generic", "off", "user"];
+export declare const FoodSourceSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    generic: "generic";
+    off: "off";
+    user: "user";
+}>, z.ZodLiteral<"unknown">]>>;
+export type FoodSource = z.infer<typeof FoodSourceSchema>;
+export declare const FoodValuesSchema: z.ZodObject<{
+    kcal: z.ZodNumber;
+    proteinG: z.ZodNumber;
+    fatG: z.ZodNumber;
+    carbsG: z.ZodNumber;
+}, z.core.$strip>;
+export type FoodValues = z.infer<typeof FoodValuesSchema>;
+export declare const FoodTotalsSchema: z.ZodObject<{
+    kcal: z.ZodNumber;
+    proteinG: z.ZodNumber;
+    fatG: z.ZodNumber;
+    carbsG: z.ZodNumber;
+}, z.core.$strip>;
+export type FoodTotals = z.infer<typeof FoodTotalsSchema>;
+export declare const FoodItemSchema: z.ZodObject<{
+    source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        generic: "generic";
+        off: "off";
+        user: "user";
+    }>, z.ZodLiteral<"unknown">]>>;
+    id: z.ZodString;
+    name: z.ZodString;
+    brand: z.ZodNullable<z.ZodString>;
+    values: z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+    }, z.core.$strip>;
+    kcalMismatch: z.ZodBoolean;
+}, z.core.$strip>;
+export type FoodItem = z.infer<typeof FoodItemSchema>;
+export declare const FoodSearchQuerySchema: z.ZodObject<{
+    q: z.ZodString;
+    limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+}, z.core.$strip>;
+export type FoodSearchQuery = z.infer<typeof FoodSearchQuerySchema>;
+export declare const FoodSearchResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        id: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        values: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        kcalMismatch: z.ZodBoolean;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type FoodSearchResponse = z.infer<typeof FoodSearchResponseSchema>;
+export declare const BarcodeSchema: z.ZodString;
+export declare const CreateUserFoodRequestSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    name: z.ZodString;
+    values: z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+export type CreateUserFoodRequest = z.infer<typeof CreateUserFoodRequestSchema>;
+export declare const CreateFoodEntryRequestSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    date: z.ZodString;
+    source: z.ZodEnum<{
+        generic: "generic";
+        off: "off";
+        user: "user";
+    }>;
+    foodId: z.ZodString;
+    grams: z.ZodNumber;
+}, z.core.$strip>;
+export type CreateFoodEntryRequest = z.infer<typeof CreateFoodEntryRequestSchema>;
+export declare const FoodEntrySchema: z.ZodObject<{
+    id: z.ZodUUID;
+    date: z.ZodString;
+    source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        generic: "generic";
+        off: "off";
+        user: "user";
+    }>, z.ZodLiteral<"unknown">]>>;
+    foodId: z.ZodString;
+    name: z.ZodString;
+    brand: z.ZodNullable<z.ZodString>;
+    per100: z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+    }, z.core.$strip>;
+    grams: z.ZodNumber;
+    totals: z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+    }, z.core.$strip>;
+    createdAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type FoodEntry = z.infer<typeof FoodEntrySchema>;
+export declare const UserFoodsResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        id: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        values: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        kcalMismatch: z.ZodBoolean;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type UserFoodsResponse = z.infer<typeof UserFoodsResponseSchema>;
 
 // index.d.ts
 export * from './auth';
@@ -621,6 +816,7 @@ export * from './common';
 export * from './consent';
 export * from './errors';
 export * from './export';
+export * from './food';
 export * from './invite';
 export * from './nutrition';
 export * from './plan';
@@ -757,6 +953,32 @@ export declare const ClientNutritionResponseSchema: z.ZodObject<{
         date: z.ZodString;
         updatedAt: z.ZodISODateTime;
     }, z.core.$strip>>;
+    entries: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        date: z.ZodString;
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        foodId: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        per100: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        grams: z.ZodNumber;
+        totals: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        createdAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
     minKcalWarning: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strip>;
 export type ClientNutritionResponse = z.infer<typeof ClientNutritionResponseSchema>;
@@ -782,6 +1004,32 @@ export declare const CoachNutritionResponseSchema: z.ZodObject<{
         carbsG: z.ZodNumber;
         date: z.ZodString;
         updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    entries: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        date: z.ZodString;
+        source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            generic: "generic";
+            off: "off";
+            user: "user";
+        }>, z.ZodLiteral<"unknown">]>>;
+        foodId: z.ZodString;
+        name: z.ZodString;
+        brand: z.ZodNullable<z.ZodString>;
+        per100: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        grams: z.ZodNumber;
+        totals: z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+        }, z.core.$strip>;
+        createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type CoachNutritionResponse = z.infer<typeof CoachNutritionResponseSchema>;

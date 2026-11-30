@@ -19,6 +19,7 @@ import { assertNotFuture, laterDate } from '../../common/request/record-date';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors';
 import { type AppConfig, CONFIG } from '../../config/config';
 import { AccessPolicy } from '../coaching';
+import { FoodsService } from '../foods/foods.service';
 import { toDbDate } from '../../common/prisma/db-date';
 import { toNutritionDay, toTarget } from './nutrition.mapper';
 import { NutritionRepository } from './nutrition.repository';
@@ -39,6 +40,7 @@ export class NutritionService {
   constructor(
     private readonly repo: NutritionRepository,
     private readonly access: AccessPolicy,
+    private readonly foods: FoodsService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) config: AppConfig,
   ) {
@@ -49,12 +51,14 @@ export class NutritionService {
     assertRole(coach, 'coach');
     const link = await this.access.assertClientAccess({ id: coach.id, role: 'coach' }, clientId, 'health');
     const from = laterDate(range.from, linkWindowStart(link.createdAt, link.client.timezone));
-    const [target, days] = await Promise.all([
+    // A window that starts after the range ends leaves nothing to read (ISO dates compare as strings).
+    const empty = from > range.to;
+    const [target, days, entries] = await Promise.all([
       this.repo.currentTarget(link.id),
-      // A window that starts after the range ends leaves nothing to read (ISO dates compare as strings).
-      from > range.to ? Promise.resolve([]) : this.repo.listDays(clientId, { from: toDbDate(from), to: toDbDate(range.to) }),
+      empty ? Promise.resolve([]) : this.repo.listDays(clientId, { from: toDbDate(from), to: toDbDate(range.to) }),
+      empty ? Promise.resolve([]) : this.foods.entriesInRange(clientId, from, range.to),
     ]);
-    return { target: toTarget(link.id, clientId, target, this.minKcalWarning), days: days.map(toNutritionDay) };
+    return { target: toTarget(link.id, clientId, target, this.minKcalWarning), days: days.map(toNutritionDay), entries };
   }
 
   async putTarget(coach: User, clientId: string, body: PutNutritionTargetRequest): Promise<NutritionTarget> {
@@ -82,14 +86,16 @@ export class NutritionService {
   async getForClient(client: User, range: CalendarRangeQuery, links: readonly OwnLink[]): Promise<ClientNutritionResponse> {
     assertRole(client, 'client');
     const open = links.filter((link) => link.status !== 'ended');
-    const [targets, days] = await Promise.all([
+    const [targets, days, entries] = await Promise.all([
       this.repo.currentTargets(open.map((link) => link.id)),
       this.repo.listDays(client.id, { from: toDbDate(range.from), to: toDbDate(range.to) }),
+      this.foods.entriesInRange(client.id, range.from, range.to),
     ]);
     const byLink = new Map(targets.map((row) => [row.linkId, row]));
     return {
       targets: open.map((link) => toTarget(link.id, client.id, byLink.get(link.id) ?? null, this.minKcalWarning)),
       days: days.map(toNutritionDay),
+      entries,
       minKcalWarning: this.minKcalWarning,
     };
   }

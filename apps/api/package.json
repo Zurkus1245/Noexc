@@ -14,6 +14,8 @@
     "prisma:migrate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate dev",
     "prisma:generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate",
     "auth:keygen": "node scripts/auth-keygen.mjs",
+    "foods:build": "vite build --ssr src/tools/import-foods.ts --outDir dist-tools",
+    "foods:import": "node --env-file-if-exists=../../.env dist-tools/main.js",
     "postinstall": "node ./node_modules/prisma/build/index.js generate"
   },
   "dependencies": {

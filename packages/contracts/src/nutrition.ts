@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IsoDateTimeSchema, LocalDateSchema, UuidSchema } from './common';
+import { FoodEntrySchema } from './food';
 
 // Coach targets and client intake share kcal; client intake allows larger macro totals (FR-NUT-001, FR-NUT-102).
 export const NUTRITION_LIMITS = {
@@ -60,6 +61,7 @@ export type NutritionDay = z.infer<typeof NutritionDaySchema>;
 export const ClientNutritionResponseSchema = z.object({
   targets: z.array(NutritionTargetSchema),
   days: z.array(NutritionDaySchema),
+  entries: z.array(FoodEntrySchema),
   minKcalWarning: z.number().int().positive().nullable(),
 });
 export type ClientNutritionResponse = z.infer<typeof ClientNutritionResponseSchema>;
@@ -67,5 +69,6 @@ export type ClientNutritionResponse = z.infer<typeof ClientNutritionResponseSche
 export const CoachNutritionResponseSchema = z.object({
   target: NutritionTargetSchema,
   days: z.array(NutritionDaySchema),
+  entries: z.array(FoodEntrySchema),
 });
 export type CoachNutritionResponse = z.infer<typeof CoachNutritionResponseSchema>;

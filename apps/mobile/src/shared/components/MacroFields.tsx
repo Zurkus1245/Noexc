@@ -32,7 +32,7 @@ export function MacroFields<T extends MacroFormValues>({ control, limits, editab
             onChangeText={field.onChange}
             keyboardType="number-pad"
             editable={editable}
-            error={fieldState.error === undefined ? undefined : t('nutrition.invalidKcal')}
+            error={fieldState.error === undefined ? undefined : t(limits === 'food' ? 'food.invalidKcal' : 'nutrition.invalidKcal')}
           />
         )}
       />

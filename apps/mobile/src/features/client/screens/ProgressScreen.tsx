@@ -5,27 +5,18 @@ import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, TextField, spacing } from '@noexcuse/ui';
 import { BODY_MEASUREMENTS, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
-import { bodyDeltas, todayInTimeZone } from '@noexcuse/domain';
+import { bodyDeltas } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow, MEASUREMENT_LABELS } from '../../../shared/components/BodyEntryRow';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { confirm } from '../../../shared/components/confirm';
 import { t } from '../../../shared/i18n';
-import { useMe } from '../../account/hooks/useMe';
+import { MyTodayGate } from '../../account/components/MyTodayGate';
 import { useBodyEntries, useDeleteBodyEntry, useProgressState, useSaveBodyEntry } from '../hooks/useHealthRecords';
 import { bodyFormSchema, emptyBodyForm, toBodyValues, type BodyFormValues } from '../lib/body-form';
 
 export function ProgressScreen() {
-  const me = useMe(true);
-  if (me.isError) {
-    return (
-      <Screen>
-        <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
-      </Screen>
-    );
-  }
-  if (me.data === undefined) return <LoadingView />;
-  return <Progress today={todayInTimeZone(me.data.timezone, new Date())} />;
+  return <MyTodayGate>{(today) => <Progress today={today} />}</MyTodayGate>;
 }
 
 function Progress({ today }: { readonly today: LocalDate }) {
