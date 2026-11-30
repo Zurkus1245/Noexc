@@ -7,6 +7,11 @@ onlyBuiltDependencies:
   - "@swc/core"
   - prisma
 
+# Security pins for transitive deps; drop each once the parent ships a fixed range.
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS), via prisma > @prisma/config.
+  effect: ^3.22.1
+
 catalog:
   "@eslint/js": 10.0.1
   "@expo/log-box": ~58.0.15
