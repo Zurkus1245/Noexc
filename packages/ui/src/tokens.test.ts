@@ -30,6 +30,9 @@ const TEXT_PAIRS = [
   ['dangerText', 'dangerSurface'],
   ['accent', 'surface'],
   ['info', 'surface'],
+  ['accentContrast', 'accent'],
+  ['text', 'accentSurface'],
+  ['infoContrast', 'info'],
   ['disabledText', 'disabled'],
 ] as const satisfies readonly (readonly [keyof Palette, keyof Palette])[];
 

@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import { Screen, Text } from '@noexcuse/ui';
+import { Screen, ScreenHeader } from '@noexcuse/ui';
 import { t } from '../../../shared/i18n';
 import { useSession } from '../../../shared/session/session-store';
 import { ProfileForm } from '../components/ProfileForm';
@@ -13,7 +13,7 @@ export function OnboardingScreen() {
 
   return (
     <Screen scroll>
-      <Text variant="title">{t('onboarding.title')}</Text>
+      <ScreenHeader title={t('onboarding.title')} />
       <ProfileForm
         pending={createProfile.isPending}
         error={createProfile.error}

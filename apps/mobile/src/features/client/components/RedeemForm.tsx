@@ -6,7 +6,7 @@ import {
   type ConsentType,
   type RedeemInviteRequest,
 } from '@noexcuse/contracts';
-import { Button, Checkbox, Text, TextField, spacing } from '@noexcuse/ui';
+import { Button, Card, Checkbox, Text, TextField, borders, colors, spacing } from '@noexcuse/ui';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -24,7 +24,11 @@ const CONSENT_LABEL_KEY = {
 
 const DEFAULT_VALUES: RedeemInviteRequest = {
   code: '',
-  consents: CONSENT_TYPES.map((type) => ({ type, version: CONSENT_VERSIONS[type], granted: false })),
+  consents: CONSENT_TYPES.map((type) => ({
+    type,
+    version: CONSENT_VERSIONS[type],
+    granted: false,
+  })),
 };
 
 interface RedeemFormProps {
@@ -63,19 +67,15 @@ export function RedeemForm({ pending, error, onSubmit }: RedeemFormProps) {
       />
 
       <Text variant="label">{t('client.consentLegend')}</Text>
-      <View style={styles.consents}>
+      <Card>
         {consents.fields.map((item, index) => (
           <Controller
             key={item.id}
             control={form.control}
             name={`consents.${index}.granted`}
             render={({ field }) => (
-              <View style={styles.consent}>
-                <Checkbox
-                  label={t(CONSENT_LABEL_KEY[item.type])}
-                  checked={field.value}
-                  onChange={field.onChange}
-                />
+              <View style={[styles.consent, index > 0 && styles.divided]}>
+                <Checkbox label={t(CONSENT_LABEL_KEY[item.type])} checked={field.value} onChange={field.onChange} />
                 <Text variant="caption" tone="muted">
                   {t('client.consentVersion', { version: item.version })}
                 </Text>
@@ -83,7 +83,7 @@ export function RedeemForm({ pending, error, onSubmit }: RedeemFormProps) {
             )}
           />
         ))}
-      </View>
+      </Card>
       {errors.consents === undefined ? null : <Text tone="danger">{t('client.consentRequired')}</Text>}
 
       {error ? <ApiErrorBanner error={error} onRetry={() => void submit()} /> : null}
@@ -93,6 +93,6 @@ export function RedeemForm({ pending, error, onSubmit }: RedeemFormProps) {
 }
 
 const styles = StyleSheet.create({
-  consents: { gap: spacing.sm },
-  consent: { gap: spacing.xs },
+  consent: { gap: spacing.xs, paddingVertical: spacing.xs },
+  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider },
 });

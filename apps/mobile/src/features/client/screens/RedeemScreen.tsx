@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Screen, Text } from '@noexcuse/ui';
+import { Screen, ScreenHeader, Text } from '@noexcuse/ui';
 import { t } from '../../../shared/i18n';
 import { RedeemForm } from '../components/RedeemForm';
 import { useRedeemInvite } from '../hooks/useClientActions';
@@ -10,7 +10,8 @@ export function RedeemScreen() {
 
   return (
     <Screen scroll>
-      <Text variant="title">{t('client.redeemTitle')}</Text>
+      <ScreenHeader title={t('client.redeemTitle')} />
+      <Text tone="muted">{t('client.redeemHint')}</Text>
       <RedeemForm
         pending={redeem.isPending}
         error={redeem.error}

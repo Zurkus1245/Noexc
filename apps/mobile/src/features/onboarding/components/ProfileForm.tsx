@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getCalendars } from 'expo-localization';
 import { CreateProfileRequestSchema, type CreateProfileRequest, type Role } from '@noexcuse/contracts';
-import { Button, Text, TextField, spacing } from '@noexcuse/ui';
+import { Button, OptionCard, Text, TextField, spacing } from '@noexcuse/ui';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -11,9 +11,13 @@ const FALLBACK_TIMEZONE = 'UTC';
 
 const deviceTimezone = (): string => getCalendars()[0]?.timeZone ?? FALLBACK_TIMEZONE;
 
-const ROLE_OPTIONS: readonly { readonly role: Role; readonly labelKey: MessageKey }[] = [
-  { role: 'coach', labelKey: 'onboarding.roleCoach' },
-  { role: 'client', labelKey: 'onboarding.roleClient' },
+const ROLE_OPTIONS: readonly {
+  readonly role: Role;
+  readonly labelKey: MessageKey;
+  readonly hintKey: MessageKey;
+}[] = [
+  { role: 'client', labelKey: 'onboarding.roleClient', hintKey: 'onboarding.roleClientHint' },
+  { role: 'coach', labelKey: 'onboarding.roleCoach', hintKey: 'onboarding.roleCoachHint' },
 ];
 
 interface ProfileFormProps {
@@ -34,15 +38,15 @@ export function ProfileForm({ pending, error, onSubmit }: ProfileFormProps) {
   return (
     <>
       <Text variant="label">{t('onboarding.role')}</Text>
-      <View style={styles.row}>
+      <View accessibilityRole="radiogroup" style={styles.roles}>
         {ROLE_OPTIONS.map((option) => (
-          <View key={option.role} style={styles.cell}>
-            <Button
-              label={t(option.labelKey)}
-              variant={selectedRole === option.role ? 'primary' : 'secondary'}
-              onPress={() => form.setValue('role', option.role)}
-            />
-          </View>
+          <OptionCard
+            key={option.role}
+            label={t(option.labelKey)}
+            description={t(option.hintKey)}
+            selected={selectedRole === option.role}
+            onPress={() => form.setValue('role', option.role)}
+          />
         ))}
       </View>
       <Controller
@@ -80,6 +84,5 @@ export function ProfileForm({ pending, error, onSubmit }: ProfileFormProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm },
-  cell: { flex: 1 },
+  roles: { gap: spacing.sm },
 });

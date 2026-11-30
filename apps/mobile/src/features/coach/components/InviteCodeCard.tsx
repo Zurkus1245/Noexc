@@ -1,9 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { formatInviteCode } from '@noexcuse/contracts';
 import { useState } from 'react';
-import { Button, ErrorBanner, Text, spacing } from '@noexcuse/ui';
-import { StyleSheet, View } from 'react-native';
+import { Button, Card, ErrorBanner, Text, spacing } from '@noexcuse/ui';
+import { StyleSheet } from 'react-native';
 import { t } from '../../../shared/i18n';
+
+// Wide tracking keeps look-alike characters apart when the code is read aloud.
+const CODE_LETTER_SPACING = 4;
 
 interface InviteCodeCardProps {
   readonly code: string;
@@ -27,9 +30,9 @@ export function InviteCodeCard({ code, expiresAt }: InviteCodeCardProps) {
   const expires = new Date(expiresAt).toLocaleString();
 
   return (
-    <View style={styles.card}>
+    <Card variant="accent" style={styles.card}>
       <Text variant="label">{t('coach.codeLabel')}</Text>
-      <Text variant="title" selectable accessibilityLabel={t('coach.codeLabel')}>
+      <Text variant="display" selectable accessibilityLabel={t('coach.codeLabel')} style={styles.code}>
         {displayCode}
       </Text>
       <Text variant="caption" tone="muted">
@@ -37,10 +40,11 @@ export function InviteCodeCard({ code, expiresAt }: InviteCodeCardProps) {
       </Text>
       <Button label={copied ? t('common.copied') : t('common.copy')} variant="secondary" onPress={() => void copy()} />
       {copyFailed ? <ErrorBanner message={t('common.copyFailed')} /> : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.md },
+  card: { gap: spacing.md, alignItems: 'stretch' },
+  code: { textAlign: 'center', letterSpacing: CODE_LETTER_SPACING },
 });

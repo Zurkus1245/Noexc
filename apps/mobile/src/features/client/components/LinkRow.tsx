@@ -1,5 +1,5 @@
-import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Text, colors, radii, spacing } from '@noexcuse/ui';
+import { Alert } from 'react-native';
+import { Avatar, Button, Card, ListRow } from '@noexcuse/ui';
 import type { ClientLinkSummary } from '@noexcuse/contracts';
 import { t } from '../../../shared/i18n';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
@@ -12,6 +12,7 @@ interface LinkRowProps {
 
 export function LinkRow({ link, endPending, onEnd }: LinkRowProps) {
   const canEnd = link.status !== 'ended';
+  const coachName = link.coachDisplayName ?? t('client.deletedCoach');
 
   const confirmEnd = () => {
     Alert.alert(t('client.endLinkTitle'), t('client.endLinkBody'), [
@@ -21,23 +22,11 @@ export function LinkRow({ link, endPending, onEnd }: LinkRowProps) {
   };
 
   return (
-    <View style={styles.row}>
-      <Text variant="heading">{link.coachDisplayName ?? t('client.deletedCoach')}</Text>
-      <Text variant="caption" tone="muted">
-        {t(statusLabelKey(link.status))}
-      </Text>
+    <Card>
+      <ListRow title={coachName} subtitle={t(statusLabelKey(link.status))} leading={<Avatar name={coachName} />} />
       {canEnd ? (
-        <Button label={t('client.endLink')} variant="danger" loading={endPending} onPress={confirmEnd} />
+        <Button label={t('client.endLink')} variant="secondary" loading={endPending} onPress={confirmEnd} />
       ) : null}
-    </View>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    padding: spacing.lg,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    gap: spacing.sm,
-  },
-});

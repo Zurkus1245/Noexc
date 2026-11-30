@@ -158,4 +158,12 @@ export const ru: Record<MessageKey, string> = {
   'clientPlan.empty': 'Тренер ещё не создал план.',
   'clientPlan.showExercises': 'Показать упражнения',
   'clientPlan.hideExercises': 'Скрыть упражнения',
+  'auth.tagline': 'Тренер, план и никаких отговорок.',
+  'onboarding.roleCoachHint': 'Веду клиентов и составляю им планы',
+  'onboarding.roleClientHint': 'Тренируюсь с тренером',
+  'client.redeemHint': 'Попросите у тренера код из 8 символов.',
+  'clientPlan.exerciseCount': 'Упражнений: {count}',
+  'clientCalendar.today': 'Сегодня',
+  'account.dataSection': 'Ваши данные',
+  'account.accountSection': 'Аккаунт',
 };

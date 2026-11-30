@@ -1,5 +1,5 @@
 import { CONSENT_VERSIONS, type ConsentType, type GrantConsentRequest, type Role } from '@noexcuse/contracts';
-import { Button, Checkbox, Screen, Text, spacing } from '@noexcuse/ui';
+import { Button, Card, Checkbox, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -35,20 +35,22 @@ export function ConsentForm({ role }: ConsentFormProps) {
 
   return (
     <Screen scroll>
-      <Text variant="title">{t('consent.title')}</Text>
+      <ScreenHeader title={t('consent.title')} />
       <Text tone="muted">{t('consent.body')}</Text>
-      {[...required, OPTIONAL_CONSENT].map((type) => (
-        <View key={type} style={styles.consent}>
-          <Checkbox
-            label={t(CONSENT_LABEL_KEY[type])}
-            checked={checked[type] === true}
-            onChange={(value) => setChecked((previous) => ({ ...previous, [type]: value }))}
-          />
-          <Text variant="caption" tone="muted">
-            {t('client.consentVersion', { version: CONSENT_VERSIONS[type] })}
-          </Text>
-        </View>
-      ))}
+      <Card>
+        {[...required, OPTIONAL_CONSENT].map((type, index) => (
+          <View key={type} style={[styles.consent, index > 0 && styles.divided]}>
+            <Checkbox
+              label={t(CONSENT_LABEL_KEY[type])}
+              checked={checked[type] === true}
+              onChange={(value) => setChecked((previous) => ({ ...previous, [type]: value }))}
+            />
+            <Text variant="caption" tone="muted">
+              {t('client.consentVersion', { version: CONSENT_VERSIONS[type] })}
+            </Text>
+          </View>
+        ))}
+      </Card>
       {canContinue ? null : <Text tone="muted">{t('consent.requiredHint')}</Text>}
       {grant.isError ? <ApiErrorBanner error={grant.error} onRetry={submit} /> : null}
       <Button label={t('common.submit')} disabled={!canContinue} loading={grant.isPending} onPress={submit} />
@@ -57,5 +59,6 @@ export function ConsentForm({ role }: ConsentFormProps) {
 }
 
 const styles = StyleSheet.create({
-  consent: { gap: spacing.xs },
+  consent: { gap: spacing.xs, paddingVertical: spacing.xs },
+  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider },
 });

@@ -1,4 +1,4 @@
-import { Button, Text, colors, radii, spacing } from '@noexcuse/ui';
+import { Button, Card, Text, borders, colors, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../../shared/i18n';
@@ -32,11 +32,11 @@ export function CalendarDay({
   onRemove,
 }: CalendarDayProps) {
   return (
-    <View style={styles.day}>
+    <Card>
       <Text variant="heading">{dayLabel(date)}</Text>
       {entries.length === 0 ? <Text tone="muted">{t('coachCalendar.empty')}</Text> : null}
       {entries.map((entry) => (
-        <View key={entry.id} style={styles.entry}>
+        <View key={entry.id} style={[styles.entry, styles.divided]}>
           {entry.blockTitle === null ? null : (
             <Text variant="caption" tone="muted">
               {entry.blockTitle}
@@ -56,7 +56,12 @@ export function CalendarDay({
               disabled={busy}
               onPress={() => onMove(entry, MOVE_LATER_DAYS)}
             />
-            <Button label={t('coachCalendar.remove')} variant="danger" disabled={busy} onPress={() => onRemove(entry)} />
+            <Button
+              label={t('coachCalendar.remove')}
+              variant="danger"
+              disabled={busy}
+              onPress={() => onRemove(entry)}
+            />
           </View>
         </View>
       ))}
@@ -65,12 +70,12 @@ export function CalendarDay({
       ) : (
         <Button label={t('coachCalendar.assign')} variant="secondary" disabled={busy} onPress={() => onAssign(date)} />
       )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface },
-  entry: { gap: spacing.xs },
+  entry: { gap: spacing.xs, paddingTop: spacing.sm },
+  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider },
   actions: { gap: spacing.sm },
 });

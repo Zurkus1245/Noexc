@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text, colors, radii, spacing } from '@noexcuse/ui';
+import { Card, Text, spacing } from '@noexcuse/ui';
 import type { CalendarEntry } from '@noexcuse/contracts';
 import { t } from '../../../shared/i18n';
 import { ExerciseDetail } from './ExerciseDetail';
@@ -18,15 +18,21 @@ export function CalendarEntryCard({ entry }: CalendarEntryCardProps) {
   const summary = (
     <View style={styles.summary}>
       <Text variant="heading">{workout?.title ?? t('clientCalendar.workoutUnavailable')}</Text>
-      {entry.blockTitle === null ? null : <Text variant="caption" tone="muted">{entry.blockTitle}</Text>}
-      <Text variant="caption" tone="muted">{coachLabel}</Text>
+      {entry.blockTitle === null ? null : (
+        <Text variant="caption" tone="muted">
+          {entry.blockTitle}
+        </Text>
+      )}
+      <Text variant="caption" tone="muted">
+        {coachLabel}
+      </Text>
     </View>
   );
 
-  if (workout === null) return <View style={styles.card}>{summary}</View>;
+  if (workout === null) return <Card>{summary}</Card>;
 
   return (
-    <View style={styles.card}>
+    <Card>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -44,17 +50,11 @@ export function CalendarEntryCard({ entry }: CalendarEntryCardProps) {
           ))}
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: spacing.lg,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    gap: spacing.sm,
-  },
   summary: { gap: spacing.xs },
   exercises: { gap: spacing.md, paddingTop: spacing.sm },
 });

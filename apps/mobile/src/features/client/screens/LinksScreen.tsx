@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Screen, Text, spacing } from '@noexcuse/ui';
+import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -20,7 +20,7 @@ export function LinksScreen() {
 
   return (
     <Screen>
-      <Text variant="title">{t('client.linksTitle')}</Text>
+      <ScreenHeader title={t('client.linksTitle')} />
       {links.isError && !links.isFetchNextPageError ? (
         <ApiErrorBanner error={links.error} onRetry={() => void links.refetch()} />
       ) : null}
@@ -40,15 +40,13 @@ export function LinksScreen() {
         )}
         ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl refreshing={links.isRefetching} onRefresh={() => void links.refetch()} />
-        }
+        refreshControl={<RefreshControl refreshing={links.isRefetching} onRefresh={() => void links.refetch()} />}
         ListEmptyComponent={
           links.isSuccess ? (
-            <View style={styles.empty}>
+            <Card variant="outline" style={styles.empty}>
               <Text tone="muted">{t('client.linksEmpty')}</Text>
               <Button label={t('client.joinCta')} onPress={() => router.navigate('/redeem')} />
-            </View>
+            </Card>
           ) : undefined
         }
       />
@@ -63,5 +61,5 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   list: { gap: spacing.sm, paddingBottom: spacing.xl },
   separator: { height: spacing.sm },
-  empty: { gap: spacing.md },
+  empty: { gap: spacing.md, alignItems: 'stretch' },
 });

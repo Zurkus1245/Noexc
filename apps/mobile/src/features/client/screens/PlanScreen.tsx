@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet } from 'react-native';
-import { Screen, Text, spacing } from '@noexcuse/ui';
+import { Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { ClientLinkSummary } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
@@ -28,17 +28,20 @@ export function PlanScreen() {
 
   return (
     <Screen>
+      <ScreenHeader title={t('tabs.plan')} />
       {plans.isError ? <ApiErrorBanner error={plans.error} onRetry={() => void plans.refetch()} /> : null}
       <FlatList
         data={items}
         keyExtractor={(plan) => plan.linkId}
         renderItem={({ item }) => <PlanCard plan={item} coachName={coachNames.get(item.linkId)} />}
         contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl refreshing={plans.isRefetching} onRefresh={() => void plans.refetch()} />
-        }
+        refreshControl={<RefreshControl refreshing={plans.isRefetching} onRefresh={() => void plans.refetch()} />}
         ListEmptyComponent={
-          plans.isSuccess ? <Text tone="muted">{t('clientPlan.empty')}</Text> : undefined
+          plans.isSuccess ? (
+            <Card variant="outline">
+              <Text tone="muted">{t('clientPlan.empty')}</Text>
+            </Card>
+          ) : undefined
         }
       />
     </Screen>

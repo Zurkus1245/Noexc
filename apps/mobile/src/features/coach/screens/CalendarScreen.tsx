@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
-import { Button, Screen, Text, spacing } from '@noexcuse/ui';
+import { Button, Screen, ScreenHeader, spacing } from '@noexcuse/ui';
 import { addDays } from '@noexcuse/domain';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -52,21 +52,20 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
   const confirmRemove = (entry: CalendarEntry) => {
     Alert.alert(t('coachCalendar.removeTitle'), t('coachCalendar.removeBody'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('coachCalendar.remove'), style: 'destructive', onPress: () => remove.mutate(entry.id) },
+      {
+        text: t('coachCalendar.remove'),
+        style: 'destructive',
+        onPress: () => remove.mutate(entry.id),
+      },
     ]);
   };
 
   return (
     <Screen scroll>
-      <Text variant="title">{t('coachCalendar.title')}</Text>
+      <ScreenHeader title={t('coachCalendar.title')} eyebrow={`${dayLabel(range.from)} – ${dayLabel(range.to)}`} />
       <View style={styles.weekNav}>
-        <Button
-          label={t('coachCalendar.prevWeek')}
-          variant="secondary"
-          onPress={week.prev}
-        />
-        <Text variant="label">{`${dayLabel(range.from)} – ${dayLabel(range.to)}`}</Text>
-        <Button label={t('coachCalendar.nextWeek')} variant="secondary" onPress={week.next} />
+        <Button label={t('coachCalendar.prevWeek')} variant="secondary" onPress={week.prev} style={styles.navButton} />
+        <Button label={t('coachCalendar.nextWeek')} variant="secondary" onPress={week.next} style={styles.navButton} />
       </View>
       {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {mutationError ? <ApiErrorBanner error={mutationError} /> : null}
@@ -90,5 +89,6 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
 }
 
 const styles = StyleSheet.create({
-  weekNav: { gap: spacing.sm },
+  weekNav: { flexDirection: 'row', gap: spacing.sm },
+  navButton: { flex: 1, paddingHorizontal: spacing.md },
 });

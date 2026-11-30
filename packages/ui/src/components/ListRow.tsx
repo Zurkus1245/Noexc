@@ -1,0 +1,64 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { borders, colors, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
+import { Text } from './Text';
+
+const CHEVRON = '›';
+
+export interface ListRowProps {
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly leading?: ReactNode;
+  readonly trailing?: ReactNode;
+  // Rows after the first in a card draw a divider above themselves.
+  readonly divided?: boolean;
+  readonly onPress?: () => void;
+}
+
+// A row inside a card: leading mark (number, avatar), title and subtitle, trailing value; a chevron when tappable.
+export function ListRow({ title, subtitle, leading, trailing, divided = false, onPress }: ListRowProps) {
+  const content = (
+    <>
+      {leading}
+      <View style={styles.text}>
+        <Text variant="label">{title}</Text>
+        {subtitle === undefined ? null : (
+          <Text variant="caption" tone="muted">
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      {trailing}
+      {onPress === undefined ? null : (
+        <Text variant="heading" tone="muted" accessible={false}>
+          {CHEVRON}
+        </Text>
+      )}
+    </>
+  );
+  const rowStyle = [styles.row, divided && styles.divided];
+  if (onPress === undefined) return <View style={rowStyle}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={subtitle === undefined ? title : `${title}, ${subtitle}`}
+      onPress={onPress}
+      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: TOUCH_TARGET_MIN_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider },
+  text: { flex: 1, gap: spacing.xs },
+  pressed: { opacity: 0.7 },
+});

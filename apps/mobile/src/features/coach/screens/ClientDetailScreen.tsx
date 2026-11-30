@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Screen, Text, spacing } from '@noexcuse/ui';
+import { Avatar, Button, Card, ListRow, Screen, Text, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
 import { isNotFoundError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -34,24 +34,28 @@ export function ClientDetailScreen() {
 
   return (
     <Screen>
-      <Text variant="title">{detail.data.client.displayName}</Text>
-      <Text tone="muted">{t(statusLabelKey(detail.data.link.status))}</Text>
-      <View style={styles.actions}>
-        <Button
-          label={t('plan.open')}
-          variant="secondary"
+      <View style={styles.profile}>
+        <Avatar name={detail.data.client.displayName} size="lg" />
+        <Text variant="title" accessibilityRole="header">
+          {detail.data.client.displayName}
+        </Text>
+        <Text tone="muted">{t(statusLabelKey(detail.data.link.status))}</Text>
+      </View>
+      <Card>
+        <ListRow
+          title={t('plan.open')}
           onPress={() => router.push({ pathname: '/clients/[clientId]/plan', params: { clientId } })}
         />
-        <Button
-          label={t('coachCalendar.open')}
-          variant="secondary"
+        <ListRow
+          title={t('coachCalendar.open')}
+          divided
           onPress={() => router.push({ pathname: '/clients/[clientId]/calendar', params: { clientId } })}
         />
-      </View>
+      </Card>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { gap: spacing.sm },
+  profile: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
 });

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Screen, Text, spacing } from '@noexcuse/ui';
+import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { CoachClientSummary } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
@@ -17,7 +17,8 @@ export function ClientsScreen() {
   const items = clients.data?.pages.flatMap((page) => page.items) ?? [];
 
   const openClient = useCallback(
-    (client: CoachClientSummary) => router.push({ pathname: '/clients/[clientId]', params: { clientId: client.clientId } }),
+    (client: CoachClientSummary) =>
+      router.push({ pathname: '/clients/[clientId]', params: { clientId: client.clientId } }),
     [router],
   );
 
@@ -27,7 +28,7 @@ export function ClientsScreen() {
 
   return (
     <Screen>
-      <Text variant="title">{t('coach.clientsTitle')}</Text>
+      <ScreenHeader title={t('coach.clientsTitle')} />
       {clients.isError ? <ApiErrorBanner error={clients.error} onRetry={() => void clients.refetch()} /> : null}
       <FlatList
         data={items}
@@ -38,12 +39,26 @@ export function ClientsScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         refreshControl={
-          <RefreshControl refreshing={clients.isRefetching && !clients.isFetchingNextPage} onRefresh={() => void clients.refetch()} />
+          <RefreshControl
+            refreshing={clients.isRefetching && !clients.isFetchingNextPage}
+            onRefresh={() => void clients.refetch()}
+          />
         }
-        ListEmptyComponent={clients.isSuccess ? <Text tone="muted">{t('coach.clientsEmpty')}</Text> : undefined}
+        ListEmptyComponent={
+          clients.isSuccess ? (
+            <Card variant="outline">
+              <Text tone="muted">{t('coach.clientsEmpty')}</Text>
+            </Card>
+          ) : undefined
+        }
         ListFooterComponent={
           clients.hasNextPage ? (
-            <Button label={t('coach.loadMore')} variant="secondary" loading={clients.isFetchingNextPage} onPress={loadMore} />
+            <Button
+              label={t('coach.loadMore')}
+              variant="secondary"
+              loading={clients.isFetchingNextPage}
+              onPress={loadMore}
+            />
           ) : undefined
         }
       />

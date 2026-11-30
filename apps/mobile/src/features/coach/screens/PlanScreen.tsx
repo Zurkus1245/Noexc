@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Screen, Text } from '@noexcuse/ui';
+import { Screen, ScreenHeader } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -21,15 +21,11 @@ export function PlanScreen() {
 
   return (
     <Screen scroll>
-      <Text variant="title">{t('plan.title')}</Text>
-      <Text variant="caption" tone="muted">
-        {plan.data.version === 0 ? t('plan.new') : t('plan.version', { version: String(plan.data.version) })}
-      </Text>
-      <PlanEditor
-        clientId={clientId}
-        plan={plan.data}
-        onReload={() => void plan.refetch()}
+      <ScreenHeader
+        title={t('plan.title')}
+        eyebrow={plan.data.version === 0 ? t('plan.new') : t('plan.version', { version: String(plan.data.version) })}
       />
+      <PlanEditor clientId={clientId} plan={plan.data} onReload={() => void plan.refetch()} />
     </Screen>
   );
 }

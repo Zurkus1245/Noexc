@@ -156,6 +156,14 @@ export const en = {
   'clientPlan.empty': 'Your coach has not created a plan yet.',
   'clientPlan.showExercises': 'Show exercises',
   'clientPlan.hideExercises': 'Hide exercises',
+  'auth.tagline': 'Your coach, your plan, no excuses.',
+  'onboarding.roleCoachHint': 'I train clients and build their plans',
+  'onboarding.roleClientHint': 'I train with a coach',
+  'client.redeemHint': 'Ask your coach for the 8-character code.',
+  'clientPlan.exerciseCount': 'Exercises: {count}',
+  'clientCalendar.today': 'Today',
+  'account.dataSection': 'Your data',
+  'account.accountSection': 'Account',
 } as const;
 
 export type MessageKey = keyof typeof en;

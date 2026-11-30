@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Screen, Text, spacing } from '@noexcuse/ui';
+import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
@@ -56,27 +56,33 @@ function WeekCalendar({ timeZone }: WeekCalendarProps) {
           <CalendarDay date={date} entries={entriesByDate.get(date) ?? []} isToday={date === today} />
         )}
         contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl refreshing={calendar.isRefetching} onRefresh={() => void calendar.refetch()} />
-        }
+        refreshControl={<RefreshControl refreshing={calendar.isRefetching} onRefresh={() => void calendar.refetch()} />}
         ListHeaderComponent={
           <View style={styles.header}>
+            <ScreenHeader title={t('clientCalendar.title')} eyebrow={formatWeekRange(weekStart, weekEnd(weekStart))} />
             <View style={styles.navigation}>
               <Button
                 label={t('clientCalendar.prevWeek')}
                 variant="secondary"
                 onPress={prev}
+                style={styles.navButton}
               />
               <Button
                 label={t('clientCalendar.nextWeek')}
                 variant="secondary"
                 onPress={next}
+                style={styles.navButton}
               />
             </View>
-            <Text variant="heading">{formatWeekRange(weekStart, weekEnd(weekStart))}</Text>
-            {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+            {calendar.isError ? (
+              <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} />
+            ) : null}
             {calendar.isPending ? <ActivityIndicator accessibilityLabel={t('common.loading')} /> : null}
-            {isEmptyWeek ? <Text tone="muted">{t('clientCalendar.empty')}</Text> : null}
+            {isEmptyWeek ? (
+              <Card variant="outline">
+                <Text tone="muted">{t('clientCalendar.empty')}</Text>
+              </Card>
+            ) : null}
           </View>
         }
       />
@@ -96,4 +102,5 @@ const styles = StyleSheet.create({
   list: { gap: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.md, paddingBottom: spacing.md },
   navigation: { flexDirection: 'row', gap: spacing.sm },
+  navButton: { flex: 1, paddingHorizontal: spacing.md },
 });

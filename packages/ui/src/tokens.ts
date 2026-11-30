@@ -13,7 +13,10 @@ export const darkColors = {
   secondary: '#1F2228',
   secondaryText: '#F2EFE6',
   accent: '#FF7A1A',
+  accentContrast: '#140800',
+  accentSurface: '#2A1A0E',
   info: '#2E9BFF',
+  infoContrast: '#0B0C0E',
   border: '#6B7079',
   divider: '#2A2D33',
   danger: '#C81E3C',
@@ -37,7 +40,10 @@ export const lightColors: Palette = {
   secondary: '#E9E5DA',
   secondaryText: '#121318',
   accent: '#B94E00',
+  accentContrast: '#FFFFFF',
+  accentSurface: '#F7E3D3',
   info: '#1559B8',
+  infoContrast: '#FFFFFF',
   border: '#7A7C85',
   divider: '#D9D4C7',
   danger: '#B3122F',
@@ -70,6 +76,8 @@ export const radii = {
 } as const;
 
 export const typography = {
+  // Brand wordmark only (sign-in): heavy, tight, uppercase.
+  hero: { fontSize: 56, lineHeight: 60, fontWeight: '900', letterSpacing: -1 },
   display: { fontSize: 34, lineHeight: 40, fontWeight: '700' },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
   heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
