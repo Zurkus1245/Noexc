@@ -54,13 +54,12 @@ function finishWorkout(){let vol=0,sets=0;const prs=[];S.wk.sets.forEach((ss,e)=
  if(!sets)return toast('Отметь хотя бы один подход');clearInterval(U.rt);S.wk.result={vol,sets,prs,min:Math.max(1,Math.round((Date.now()-S.wk.t0)/60000))};S.rpe=0;S.feel='';S.note='';go('c-summary')}
 function closeSummary(){const r=S.wk.result,w=S.wk;if(String(w.key)[0]=='p')S.week[w.pday]=true;else{const s=SL()[w.key];if(s){s.done=true;s.res=`${r.sets} подх. · ${r.min} мин`}}
  S.history.unshift({t:w.name,vol:r.vol,sets:r.sets,rpe:S.rpe,date:'сегодня'});S.streak++;
- if(isCoach())S.msgs.push(['me',`Тренировка «${w.name}» · ${r.sets} подх. · RPE ${S.rpe||'—'}${S.feel?` · ${S.feel}`:''}${S.note?` · ${S.note}`:''}`,'сейчас']);
  S.wk.sets.forEach((ss,e)=>ss.forEach(x=>{if(x.done&&x.w>0)PG().lifts.push({t:NOW,n:S.wk.exs[e].n,w:x.w,r:x.r})}));U.pgDraw=true;
  S.wk=null;const first=!S.firstDone;S.firstDone=true;tab('c-today');if(first&&S.push==null)openSheet('push');else toast(isCoach()?'Отчёт ушёл тренеру':'Готово. Записали в историю.')}
 /* plan build now only prepares the week; templates are chosen on «Сегодня» */
 function ensureBuild(){if(U.bt||U.bdone||S.scr!='c-build')return;U.bs=0;U.bt=setInterval(()=>{if(S.scr!='c-build'){clearInterval(U.bt);U.bt=null;return}U.bs++;
- if(U.bs>=4){clearInterval(U.bt);U.bt=null;U.bdone=true;S.slots=S.slots||{};save();render();setTimeout(()=>{if(S.scr=='c-build')go('c-paywall')},900);return}render()},600)}
-function PEEK(){const m=macros(ME());return `Режим: <b>${S.mode=='coach'?'с тренером':S.mode=='solo'?'сам':'—'}</b>${S.coach?` · тренер <b>${S.coach.name}</b>`:''}<br>Дни: <b>${S.days.map(k=>DN[k]).join(', ')||'—'}</b><br>${weekKeys().map(k=>`${DN[k]}: <b>${esc(SL()[k]?.t||'пусто')}</b>${SL()[k]?.done?' ✓':''}`).join('<br>')}<br>Норма: <b>${m?fmt(m.k)+' ккал':'—'}</b> · съедено <b>${fmt(eatenK())}</b><br>Подписка: <b>${S.paid?'активна':S.free?'бесплатный режим':'—'}</b>`}
+ if(U.bs>=4){clearInterval(U.bt);U.bt=null;U.bdone=true;S.slots=S.slots||{};save();render();setTimeout(()=>{if(S.scr=='c-build')tab('c-today')},900);return}render()},600)}
+function PEEK(){const m=macros(ME());return `Режим: <b>${S.mode=='coach'?'с тренером':S.mode=='solo'?'сам':'—'}</b>${S.coach?` · тренер <b>${S.coach.name}</b>`:''}<br>Дни: <b>${S.days.map(k=>DN[k]).join(', ')||'—'}</b><br>${weekKeys().map(k=>`${DN[k]}: <b>${esc(SL()[k]?.t||'пусто')}</b>${SL()[k]?.done?' ✓':''}`).join('<br>')}<br>Норма: <b>${m?fmt(m.k)+' ккал':'—'}</b> · съедено <b>${fmt(eatenK())}</b>`}
 /* ---- builder for one day ---- */
 const EXLIB=[['Присед со штангой','Ноги'],['Жим ногами','Ноги'],['Выпады с гантелями','Ноги'],['Болгарские выпады','Ноги'],['Румынская тяга','Ноги'],['Сгибания ног лёжа','Ноги'],['Ягодичный мост','Ягодицы'],['Ягодичный мост со штангой','Ягодицы'],['Жим штанги лёжа','Грудь'],['Жим гантелей на наклонной','Грудь'],['Отжимания','Грудь'],['Брусья','Грудь'],['Жим штанги стоя','Плечи'],['Жим гантелей сидя','Плечи'],['Махи гантелями в стороны','Плечи'],['Подтягивания','Спина'],['Тяга верхнего блока','Спина'],['Тяга штанги в наклоне','Спина'],['Тяга гантели в наклоне','Спина'],['Становая тяга','Спина'],['Сгибания на бицепс','Руки'],['Французский жим','Руки'],['Планка, сек','Кор'],['Подъём ног в висе','Кор'],['Скручивания','Кор']];
 function openBuilder(k){if(isCoach())return toast('План ведёт тренер · попроси его изменить');k=k??focusKey();const s=SL()[k];S.custom={key:k,n:s?.ex?s.t.split(' · ').pop():'Моя тренировка',ex:s?.ex?clone(s.ex):[]};U.sheet=null;U.mg='Все';go('c-builder')}
@@ -95,7 +94,7 @@ SHEETS.cbLeave=()=>`<div class="h2">Выйти без сохранения?</div
 /* ---- screens ---- */
 const scr=id=>SCREENS.find(s=>s.id==id);
 SCREENS.splice(SCREENS.findIndex(s=>s.id=='c-plan-lib'),1); // консилиум: бесполезный слайд — удалён
-{const st=scr('c-build');const r0=st.r;st.r=()=>r0().replace('Программа подобрана','Неделя готова');st.notes=['Заголовок и иллюстрация из ТЗ. Шаги идут сами, через ~3 с — подписка.','Тренировки выбираются уже на «Сегодня»: шаблон или своя.'];}
+{const st=scr('c-build');const r0=st.r;st.r=()=>r0().replace('Программа подобрана','Неделя готова');st.notes=['Заголовок и иллюстрация из ТЗ. Шаги идут сами, через ~3 с — «Сегодня».','Тренировки выбираются уже на «Сегодня»: шаблон или своя.'];}
 const todayCoach=scr('c-today').r,programCoach=scr('c-program').r;
 const slotCard=k=>{const s=SL()[k],st=slotState(k),isT=k==TODAY,lbl=`${isT?'Сегодня · ':''}${DFULL[k]}, ${DATES[k]} ноября`;
  if(st=='empty')return `<div class="card slot slot-empty ${isT?'today':''}" aria-label="${lbl}, тренировка не назначена"><div class="xs mut">${lbl}</div><div class="row gap12" style="align-items:center"><span class="slot-ic">${I.plus}</span><div style="flex:1"><b>Ещё нет тренировки</b><div class="sm mut">Возьми шаблон или собери свою</div></div></div><button class="btn s" onclick="U.pmode='tpl';openSheet('pick',{key:${k}})">Выбрать тренировку</button></div>`;
@@ -107,7 +106,6 @@ const slotCard=k=>{const s=SL()[k],st=slotState(k),isT=k==TODAY,lbl=`${isT?'Се
  return `<div class="card slot ${isT?'today':''}">${head}<div class="sm" style="margin:6px 0">${ex.slice(0,3).map(e=>`${esc(e.n)} · ${e.s}×${e.r}`).join('<br>')}${ex.length>3?`<br><span class="mut">+ ещё ${ex.length-3}</span>`:''}</div><button class="btn p" onclick="startSlot(${k})">${k>TODAY?'Начать досрочно':'Начать'}</button></div>`};
 scr('c-today').r=()=>{if(S.mode=='coach')return todayCoach();const m=macros(ME()),e=eatenK(),ks=weekKeys(),fk=focusKey(),filled=ks.filter(k=>SL()[k]?.ex).length,done=ks.filter(k=>SL()[k]?.done).length,sg=suggest();
  return `<div class="body col gap12" style="padding-top:12px"><div class="row sb"><div><div class="xs mut">Вторник, 24 ноября</div><div class="h1">${S.name?`${esc(S.name)}, привет`:'Сегодня'}</div><div class="sm mut">${ks.length?`${done} из ${ks.length} на этой неделе`:'Дни не выбраны'}${S.streakOn&&S.streak?` · <span style="color:var(--A)">${S.streak} подряд</span>`:''}</div></div>${av(S.name||'Я')}</div>
- ${S.free?`<button class="banner" onclick="go('c-paywall')"><span style="flex:1;text-align:left">Бесплатный режим. История и рекорды — 7 дней бесплатно</span>${I.chev}</button>`:''}
  <div class="wk-strip" role="tablist" aria-label="Неделя">${DN.map((d,k)=>{const on=ks.includes(k),st=on?slotState(k):'rest';return `<button class="wday ${k==fk?'sel':''} ${k==TODAY?'now':''} st-${st}" role="tab" aria-selected="${k==fk}" aria-label="${DFULL[k]} ${DATES[k]}, ${on?{empty:'не назначено',set:'назначено',done:'выполнено',missed:'пропущено',past:'прошёл',moved:'перенесено'}[st]:'отдых'}" onclick="pickFocus(${k})"><span class="wd">${d}</span><span class="wn">${st=='done'?I.check:DATES[k]}</span><i class="wdot"></i></button>`}).join('')}</div>
  ${filled==0&&ks.length?`<div class="card col gap8 hint"><b>Неделя пустая. Заполним?</b><div class="sm mut">Под ${ks.length} дн. подойдёт «${sg.n}»: ${sg.why.toLowerCase()}.</div><button class="btn p" onclick="U.tday=0;openSheet('tplv',{id:'${sg.id}',key:null})">Заполнить неделю</button><button class="btn t" onclick="U.pmode='tpl';openSheet('pick',{key:${fk}})">Выбрать по дням</button></div>`:''}
  ${ks.includes(fk)||SL()[fk]?.ex?slotCard(fk):`<div class="card slot past"><div class="xs mut">${DFULL[fk]}, ${DATES[fk]} ноября</div><b>День отдыха</b><div class="sm mut">${(()=>{const n=ks.find(k=>k>fk);return n!=null?`Следующая: ${DFULL[n].toLowerCase()}`:'Восстановление тоже часть плана'})()}</div><button class="btn t" onclick="addRestDay(${fk})">Добавить тренировку в этот день</button></div>`}
@@ -140,10 +138,10 @@ SCREENS.splice(SCREENS.findIndex(s=>s.id=='c-program')+1,0,{id:'c-builder',g:'П
    Тренера можно привязать только в профиле — шторкой с кодом. */
 ['c-mode','c-code','c-wait','c-plan-coach'].forEach(id=>{const i=SCREENS.findIndex(x=>x.id==id);if(i>=0)SCREENS.splice(i,1)});
 function afterBody(){S.weights=[+String(S.w).replace(',','.')];go('c-goal')}
-function linkCode(){if(S.codeTries>=3)return;if(S.code===COACH.code){S.coach=clone(COACH);S.mode='coach';S.codeErr='';S.msgs=[['sys',`Ты привязан к тренеру ${COACH.name}`,'сейчас'],['them','Привет! Посмотрю анкету и пришлю план сегодня.','сейчас']];U.sheet=null;toast('Связались с тренером');tab('c-today')}
+function linkCode(){if(S.codeTries>=3)return;if(S.code===COACH.code){S.coach=clone(COACH);S.mode='coach';S.codeErr='';U.sheet=null;toast('Связались с тренером');tab('c-today')}
  else{S.codeTries++;S.codeErr=S.codeTries>=3?'Попыток больше нет. Попроси у тренера новый код.':`Код не найден или истёк. Осталось попыток: ${3-S.codeTries}`;commit()}}
-function coachSends(){S.program=clone(COACH_PLAN);S.week=S.program.days.map(()=>false);S.planReady=true;S.kcalAdj=0;applyFlags();S.msgs.push(['sys','Максим прислал план · версия 1','сейчас']);toast('План от тренера пришёл');tab('c-today')}
-function unlinkCoach(){S.coach=null;S.mode='solo';S.planReady=false;S.msgs=[];S.program=null;U.sheet=null;toast('Ты отвязан. Твоя неделя снова твоя')}
+function coachSends(){S.program=clone(COACH_PLAN);S.week=S.program.days.map(()=>false);S.planReady=true;S.kcalAdj=0;toast('План от тренера пришёл');tab('c-today')}
+function unlinkCoach(){S.coach=null;S.mode='solo';S.planReady=false;S.program=null;U.sheet=null;toast('Ты отвязан. Твоя неделя снова твоя')}
 SHEETS.code=()=>`<div class="h2">Код от тренера</div><div class="sm mut">Тренер найдёт его у себя в профиле. Демо-код: <b>MX7K2Q</b></div>
  <input id="codeIn" class="inp code-in" autocapitalize="characters" maxlength="6" placeholder="••••••" value="${esc(S.code)}" oninput="codeIn(this)" ${S.codeTries>=3?'disabled':''}><div class="err" id="codeErr">${esc(S.codeErr)}</div>
  <button class="btn p" id="codeGo" ${/^[A-Z0-9]{6}$/.test(S.code)&&S.codeTries<3?'':'disabled'} onclick="linkCode()">Привязать</button><button class="btn t" onclick="closeSheet()">Отмена</button>`;
@@ -151,9 +149,9 @@ SHEETS.code=()=>`<div class="h2">Код от тренера</div><div class="sm 
 /* plan screen: no loading — картинка, «Мы создадим твой персональный план», кнопка «Создать план» */
 function startBuild(){go('c-build')}
 function ensureBuild(){}
-{const st=SCREENS.find(x=>x.id=='c-build');st.t='Мы создадим твой персональный план';st.notes=['Картинка и одна фраза. Без загрузки и шагов.','«Создать план» ведёт к подписке, тренировки выбираются на «Сегодня».'];
+{const st=SCREENS.find(x=>x.id=='c-build');st.t='Мы создадим твой персональный план';st.notes=['Картинка и одна фраза. Без загрузки и шагов.','«Создать план» ведёт на «Сегодня», тренировки выбираются на «Сегодня».'];
  st.r=()=>`<div class="body col" style="justify-content:space-between;padding-top:8px"><div class="col gap16"><div class="illo" style="flex:none;min-height:220px">${ILLO.plan||''}</div><div class="h1" style="text-align:center;margin:0">Мы создадим твой персональный план</div></div>
- <button class="btn p" onclick="S.slots=S.slots||{};go('c-paywall')">Создать план</button></div>`}
+ <button class="btn p" onclick="S.slots=S.slots||{};tab('c-today')">Создать план</button></div>`}
 
 /* profile: edit name in place (sheet), no jump to onboarding */
 function ndIn(el){U.nd=el.value.replace(/[<>]/g,'').slice(0,30);const ok=U.nd.trim().length>=2;document.getElementById('ndGo').disabled=!ok;document.getElementById('ndErr').textContent=U.nd&&!ok?'Минимум 2 буквы':''}
