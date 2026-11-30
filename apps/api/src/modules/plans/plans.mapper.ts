@@ -1,5 +1,7 @@
 import {
   type CalendarEntry,
+  type DayStatus,
+  type WorkoutLogRef,
   type Plan,
   type PlanContent,
   type PlanVersionSummary,
@@ -13,7 +15,8 @@ import type { CalendarEntry as CalendarEntryRow, PlanVersion as PlanVersionRow }
 export const EMPTY_PLAN_CONTENT: PlanContent = { blocks: [] };
 
 // Who owns a link as seen by the calendar: coach may be gone (null), client is always present on an entry.
-export type LinkParty = { coachId: string | null; clientId: string };
+// paused feeds the day status: a finished day without a fact on a paused link is not a miss.
+export type LinkParty = { coachId: string | null; clientId: string; paused: boolean };
 
 // Version 0 is the empty plan and has no row.
 export const contentOf = (row: Pick<PlanVersionRow, 'content'> | null): PlanContent =>
@@ -44,6 +47,8 @@ export const toCalendarEntry = (
   row: CalendarEntryRow,
   party: LinkParty,
   location: WorkoutLocation | null,
+  dayStatus: DayStatus,
+  log: WorkoutLogRef | null,
 ): CalendarEntry => ({
   id: row.id,
   linkId: row.linkId,
@@ -53,4 +58,6 @@ export const toCalendarEntry = (
   workoutKey: row.workoutKey,
   blockTitle: location?.blockTitle ?? null,
   workout: location?.workout ?? null,
+  dayStatus,
+  log,
 });

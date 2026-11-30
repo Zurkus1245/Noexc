@@ -363,6 +363,8 @@ describe('plans and calendar', () => {
     workoutKey: WORKOUT_KEY,
     blockTitle: null,
     workout: null,
+    dayStatus: 'not_marked',
+    log: null,
   };
   const PLAN_PATH = `${BASE_URL}/v1/coach/clients/${CLIENT_ID}/plan`;
   const CALENDAR_PATH = `${BASE_URL}/v1/coach/clients/${CLIENT_ID}/calendar`;
@@ -541,5 +543,78 @@ describe('plans and calendar', () => {
     const { client } = setup(json(200, [PLAN]));
 
     await expect(client.client.listPlans()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+});
+
+describe('workout logs', () => {
+  const LOG_ID = '823e4567-e89b-42d3-a456-426614174000';
+  const SET_ID = '923e4567-e89b-42d3-a456-426614174000';
+  const ENTRY_ID = 'a23e4567-e89b-42d3-a456-426614174000';
+  const EXERCISE_KEY = 'b23e4567-e89b-42d3-a456-426614174000';
+  const CLIENT_ID = 'c23e4567-e89b-42d3-a456-426614174000';
+  const LOG = {
+    id: LOG_ID,
+    linkId: INVITE_ID,
+    clientId: CLIENT_ID,
+    calendarEntryId: ENTRY_ID,
+    date: '2026-11-30',
+    workoutKey: USER_ID,
+    planVersion: 1,
+    blockTitle: 'Strength',
+    workout: {
+      key: USER_ID,
+      title: 'Push',
+      exercises: [{ key: EXERCISE_KEY, name: 'Squat', sets: 3, repsMin: 5, repsMax: 5, weightKg: 60, restSec: 90, note: null }],
+    },
+    status: 'in_progress',
+    sets: [],
+    report: null,
+    summary: { totalSets: 0, plannedSets: 3, volumeKg: 0 },
+    startedAt: CREATED_AT,
+    completedAt: null,
+    planChangedSince: false,
+  };
+  const SET = { id: SET_ID, exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5, loggedAt: CREATED_AT };
+  const LOGS = `${BASE_URL}/v1/client/workout-logs`;
+
+  it('starts a log with the Idempotency-Key header', async () => {
+    const { client, fetch } = setup(json(201, LOG));
+
+    expect(await client.client.startWorkoutLog({ id: LOG_ID, calendarEntryId: ENTRY_ID }, { idempotencyKey: IDEMPOTENCY_KEY })).toEqual(LOG);
+    expect(fetch.mock.calls[0]?.[0]).toBe(LOGS);
+    expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)['Idempotency-Key']).toBe(IDEMPOTENCY_KEY);
+  });
+
+  it('puts a set by its id and parses the stored set', async () => {
+    const { client, fetch } = setup(json(200, SET));
+
+    expect(await client.client.putSet(LOG_ID, SET_ID, { exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5 })).toEqual(SET);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${LOGS}/${LOG_ID}/sets/${SET_ID}`);
+    expect(fetch.mock.calls[0]?.[1]?.method).toBe('PUT');
+  });
+
+  it('rejects reps out of range before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.client.putSet(LOG_ID, SET_ID, { exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 1000, weightKg: null })).rejects.toMatchObject({
+      code: 'INVALID_REQUEST',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('completes a log with the report', async () => {
+    const report = { rpe: 8, wellbeing: 'good' as const, comment: null };
+    const done = { ...LOG, status: 'completed', report, completedAt: CREATED_AT, sets: [SET] };
+    const { client, fetch } = setup(json(200, done));
+
+    expect(await client.client.completeWorkoutLog(LOG_ID, report)).toEqual(done);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${LOGS}/${LOG_ID}/complete`);
+  });
+
+  it('reads a log as the coach', async () => {
+    const { client, fetch } = setup(json(200, LOG));
+
+    expect(await client.coach.getWorkoutLog(CLIENT_ID, LOG_ID)).toEqual(LOG);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/coach/clients/${CLIENT_ID}/workout-logs/${LOG_ID}`);
   });
 });

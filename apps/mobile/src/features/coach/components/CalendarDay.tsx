@@ -1,6 +1,8 @@
 import { Button, Card, Text, borders, colors, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { DayStatusText } from '../../../shared/components/DayStatusText';
 import { t } from '../../../shared/i18n';
 import { dayLabel } from '../lib/calendar-labels';
 import { WorkoutPicker } from './WorkoutPicker';
@@ -43,34 +45,52 @@ export function CalendarDay({
             </Text>
           )}
           <Text variant="label">{entry.workout?.title ?? t('coachCalendar.unknownWorkout')}</Text>
-          <View style={styles.actions}>
-            <Button
-              label={t('coachCalendar.moveEarlier')}
-              variant="secondary"
-              disabled={busy}
-              onPress={() => onMove(entry, MOVE_EARLIER_DAYS)}
-            />
-            <Button
-              label={t('coachCalendar.moveLater')}
-              variant="secondary"
-              disabled={busy}
-              onPress={() => onMove(entry, MOVE_LATER_DAYS)}
-            />
-            <Button
-              label={t('coachCalendar.remove')}
-              variant="danger"
-              disabled={busy}
-              onPress={() => onRemove(entry)}
-            />
-          </View>
+          <DayStatusText status={entry.dayStatus} />
+          {entry.log === null ? (
+            <View style={styles.actions}>
+              <Button
+                label={t('coachCalendar.moveEarlier')}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => onMove(entry, MOVE_EARLIER_DAYS)}
+              />
+              <Button
+                label={t('coachCalendar.moveLater')}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => onMove(entry, MOVE_LATER_DAYS)}
+              />
+              <Button
+                label={t('coachCalendar.remove')}
+                variant="danger"
+                disabled={busy}
+                onPress={() => onRemove(entry)}
+              />
+            </View>
+          ) : (
+            // A logged entry is history: it opens the fact instead of offering move or remove.
+            <FactButton clientId={clientId} logId={entry.log.id} />
+          )}
         </View>
       ))}
       {assigning ? (
         <WorkoutPicker clientId={clientId} date={date} onDone={onCloseAssign} />
       ) : (
-        <Button label={t('coachCalendar.assign')} variant="secondary" disabled={busy} onPress={() => onAssign(date)} />
+        <Button
+          label={t('coachCalendar.assign')}
+          variant="secondary"
+          disabled={busy}
+          onPress={() => onAssign(date)}
+        />
       )}
     </Card>
+  );
+}
+
+function FactButton({ clientId, logId }: { readonly clientId: string; readonly logId: string }) {
+  const router = useRouter();
+  return (
+    <Button label={t('coachFact.open')} variant="secondary" onPress={() => router.push(`/clients/${clientId}/log/${logId}`)} />
   );
 }
 

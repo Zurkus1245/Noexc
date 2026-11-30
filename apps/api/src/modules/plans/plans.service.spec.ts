@@ -3,6 +3,7 @@ import type { PlanContent, User } from '@noexcuse/contracts';
 import type { AccessPolicy } from '../coaching/access-policy.service';
 import { type Db, PlansRepository } from './plans.repository';
 import { PlansService } from './plans.service';
+import type { EntryLogState } from './entry-log-reader';
 
 const COACH: User = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -37,7 +38,9 @@ const content = (...workoutKeys: string[]): PlanContent => ({
 const link = { id: LINK_ID, coachId: COACH.id, client: { id: CLIENT_ID, timezone: 'Europe/Berlin' } };
 
 // Only the collaborators a test exercises are stubbed; the transaction runs its work with a placeholder client.
-function buildService(overrides: { repo?: Partial<Record<keyof PlansRepository, unknown>>; now?: Date } = {}) {
+function buildService(
+  overrides: { repo?: Partial<Record<keyof PlansRepository, unknown>>; now?: Date; logs?: [string, EntryLogState][] } = {},
+) {
   const repo = {
     transaction: vi.fn(async (work: (tx: Db) => Promise<unknown>) => work({} as Db)),
     currentVersion: vi.fn(async () => null),
@@ -57,10 +60,12 @@ function buildService(overrides: { repo?: Partial<Record<keyof PlansRepository, 
   };
   const access = { assertClientAccess: vi.fn(async () => link), assertClientAccessLocked: vi.fn(async () => link) };
   const clock = { now: () => overrides.now ?? NOW };
+  const logs = { findByEntries: vi.fn(async () => new Map<string, EntryLogState>(overrides.logs ?? [])) };
   const service = new PlansService(
     repo as unknown as PlansRepository,
     access as unknown as AccessPolicy,
     clock,
+    logs,
   );
   return { service, repo, access };
 }
@@ -309,10 +314,14 @@ describe('PlansService keeps history fixed', () => {
 });
 
 describe('PlansService.onLinksClosed', () => {
-  it('cuts each link at its own client local today', async () => {
-    const deleteFutureEntries = vi.fn(async () => undefined);
-    const repo = { deleteFutureEntries } as unknown as PlansRepository;
-    const service = new PlansService(repo, {} as AccessPolicy, { now: () => new Date('2026-11-21T23:00:00.000Z') });
+  it('cuts each link at its own client local today and keeps entries that have a workout log', async () => {
+    const listFutureEntryIds = vi.fn(async () => ['entry-logged', 'entry-free']);
+    const deleteEntries = vi.fn(async () => undefined);
+    const repo = { listFutureEntryIds, deleteEntries } as unknown as PlansRepository;
+    const logs = {
+      findByEntries: vi.fn(async () => new Map([['entry-logged', { id: 'log', status: 'in_progress' as const, done: false, setCount: 1 }]])),
+    };
+    const service = new PlansService(repo, {} as AccessPolicy, { now: () => new Date('2026-11-21T23:00:00.000Z') }, logs);
     const tx = {} as Db;
 
     await service.onLinksClosed(tx, [
@@ -320,9 +329,10 @@ describe('PlansService.onLinksClosed', () => {
       { linkId: OTHER_KEY, clientTimezone: 'America/Los_Angeles' },
     ]);
 
-    expect(deleteFutureEntries).toHaveBeenCalledWith(tx, [
+    expect(listFutureEntryIds).toHaveBeenCalledWith(tx, [
       { linkId: LINK_ID, from: new Date('2026-11-22T00:00:00.000Z') },
       { linkId: OTHER_KEY, from: new Date('2026-11-21T00:00:00.000Z') },
     ]);
+    expect(deleteEntries).toHaveBeenCalledWith(tx, ['entry-free']);
   });
 });

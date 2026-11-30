@@ -9,6 +9,7 @@ export const API_PATHS = {
   clientLinks: '/v1/client/links',
   clientCalendar: '/v1/client/calendar',
   clientPlans: '/v1/client/plans',
+  clientWorkoutLogs: '/v1/client/workout-logs',
   links: '/v1/links',
 } as const;
 
@@ -28,6 +29,15 @@ export const coachCalendarPath = (clientId: string): string => `${coachClientPat
 
 export const coachCalendarEntryPath = (clientId: string, entryId: string): string =>
   `${coachCalendarPath(clientId)}/${entryId}`;
+
+export const coachWorkoutLogPath = (clientId: string, logId: string): string =>
+  `${coachClientPath(clientId)}/workout-logs/${logId}`;
+
+export const workoutLogPath = (logId: string): string => `${API_PATHS.clientWorkoutLogs}/${logId}`;
+
+export const workoutLogSetPath = (logId: string, setId: string): string => `${workoutLogPath(logId)}/sets/${setId}`;
+
+export const workoutLogCompletePath = (logId: string): string => `${workoutLogPath(logId)}/complete`;
 
 export const invitePath = (inviteId: string): string => `${API_PATHS.invites}/${inviteId}`;
 

@@ -30,6 +30,7 @@ import { profileRequired, SessionService } from '../auth/session/session.service
 import type { Db } from './coaching.repository';
 import { CoachingRepository } from './coaching.repository';
 import { AccessPolicy } from './access-policy.service';
+import { ProductEvents } from '../../infra/product-events/product-events.service';
 import { LINK_LIFECYCLE_HOOK, type LinkLifecycleHook } from './link-lifecycle';
 import { toClientLinkSummary, toClientSummary, toCoachClient, toOwnInvite } from './coaching.mapper';
 import { type LinkCursor, decodeCursor, encodeCursor } from './pagination';
@@ -54,6 +55,7 @@ export class CoachingService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(INVITE_CODE_GENERATOR) private readonly codes: InviteCodeGenerator,
     @Inject(LINK_LIFECYCLE_HOOK) private readonly lifecycle: LinkLifecycleHook,
+    private readonly events: ProductEvents,
   ) {}
 
   async createInvite(coach: User): Promise<CreateInviteResponse> {
@@ -63,11 +65,15 @@ export class CoachingService {
     const code = this.codes.generate();
     const createdAt = this.clock.now();
     try {
-      const invite = await this.repo.createInvite({
-        coachId: coach.id,
-        codeHash: hashInviteCode(code),
-        createdAt,
-        expiresAt: inviteExpiresAt(createdAt),
+      const invite = await this.repo.transaction(async (tx) => {
+        const created = await this.repo.createInvite(tx, {
+          coachId: coach.id,
+          codeHash: hashInviteCode(code),
+          createdAt,
+          expiresAt: inviteExpiresAt(createdAt),
+        });
+        await this.events.record(tx, { type: 'invite_created', userId: coach.id, linkId: null });
+        return created;
       });
       return { id: invite.id, code, expiresAt: invite.expiresAt.toISOString() };
     } catch (error) {
@@ -101,7 +107,9 @@ export class CoachingService {
 
         await this.repo.markInviteUsed(tx, invite.id, now);
         await this.consents.appendInTransaction(tx, client.id, consents, now);
-        return toCoachClient(await this.repo.createActiveLink(tx, invite.coachId, client.id));
+        const link = await this.repo.createActiveLink(tx, invite.coachId, client.id);
+        await this.events.record(tx, { type: 'invite_redeemed', userId: client.id, linkId: link.id });
+        return toCoachClient(link);
       });
     } catch (error) {
       // The partial unique index catches two different invites from one coach redeemed concurrently.

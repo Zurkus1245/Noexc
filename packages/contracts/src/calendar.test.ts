@@ -70,6 +70,8 @@ describe('CalendarEntrySchema', () => {
     workoutKey: uuid(5),
     blockTitle: 'Base',
     workout: { key: uuid(5), title: 'Day A', exercises: [{ key: uuid(6), name: 'Squat', sets: 3, repsMin: 5, repsMax: 8, weightKg: null, restSec: null, note: null }] },
+    dayStatus: 'not_marked',
+    log: null,
   };
 
   it('accepts a resolved entry', () => {

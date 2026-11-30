@@ -9,3 +9,4 @@ export * from './invite';
 export * from './plan';
 export * from './rate-limits';
 export * from './user';
+export * from './workout-log';

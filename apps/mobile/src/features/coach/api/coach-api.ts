@@ -35,3 +35,9 @@ export const coachCalendarQuery = (api: ApiClient, clientId: string, range: { fr
     queryKey: [...coachCalendarQueryKey(clientId), range.from, range.to] as const,
     queryFn: () => api.coach.getCalendar(clientId, range),
   });
+
+export const coachWorkoutLogQuery = (api: ApiClient, clientId: string, logId: string) =>
+  queryOptions({
+    queryKey: ['coach', 'workout-log', clientId, logId] as const,
+    queryFn: () => api.coach.getWorkoutLog(clientId, logId),
+  });

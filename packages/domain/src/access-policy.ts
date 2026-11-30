@@ -33,3 +33,10 @@ export function decideClientAccess({ actor, clientId, link, consents, scope }: C
   if (scope === 'health' && !hasValidConsent(consents, 'health_data')) return 'deny';
   return 'allow';
 }
+
+// The client records health data on their own link only while it is open and health_data consent is valid; an ended
+// link stays readable as history but takes no new facts (FR-WORK-110).
+export function decideClientOwnWrite(clientId: string, link: CoachClientLink | null, consents: readonly ConsentRecord[]): AccessDecision {
+  if (link === null || link.clientId !== clientId || !isLinkOpen(link.status)) return 'deny';
+  return hasValidConsent(consents, 'health_data') ? 'allow' : 'deny';
+}

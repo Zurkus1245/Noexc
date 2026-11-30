@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { IsoDateTimeSchema, LocalDateSchema, UuidSchema, tolerantEnum } from './common';
+import { PLAN_LIMITS, WorkoutSchema } from './plan';
+
+// Logged weight follows the plan's weight rule so plan and fact compare on one scale.
+export const LOG_LIMITS = {
+  setIndexMin: 1,
+  setIndexMax: PLAN_LIMITS.setsMax,
+  repsMin: 0,
+  repsMax: 999,
+  weightKgMin: PLAN_LIMITS.weightKgMin,
+  weightKgMax: PLAN_LIMITS.weightKgMax,
+  weightKgStep: PLAN_LIMITS.weightKgStep,
+  rpeMin: 1,
+  rpeMax: 10,
+  commentMax: 500,
+} as const;
+
+export const WELLBEING_VALUES = ['great', 'good', 'ok', 'tired', 'unwell'] as const;
+export const WellbeingSchema = tolerantEnum(WELLBEING_VALUES);
+export type Wellbeing = z.infer<typeof WellbeingSchema>;
+const WellbeingInputSchema = z.enum(WELLBEING_VALUES);
+
+export const WORKOUT_LOG_STATUSES = ['in_progress', 'completed'] as const;
+export const WorkoutLogStatusSchema = tolerantEnum(WORKOUT_LOG_STATUSES);
+export type WorkoutLogStatus = z.infer<typeof WorkoutLogStatusSchema>;
+
+export const DAY_STATUSES = ['done', 'partial', 'missed', 'paused', 'not_marked'] as const;
+export const DayStatusSchema = tolerantEnum(DAY_STATUSES);
+export type DayStatus = z.infer<typeof DayStatusSchema>;
+
+export const PutSetLogRequestSchema = z.object({
+  exerciseKey: UuidSchema,
+  setIndex: z.number().int().min(LOG_LIMITS.setIndexMin).max(LOG_LIMITS.setIndexMax),
+  reps: z.number().int().min(LOG_LIMITS.repsMin).max(LOG_LIMITS.repsMax),
+  weightKg: z
+    .number()
+    .min(LOG_LIMITS.weightKgMin)
+    .max(LOG_LIMITS.weightKgMax)
+    .multipleOf(LOG_LIMITS.weightKgStep)
+    .nullable(),
+});
+export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
+
+export const SetLogSchema = PutSetLogRequestSchema.extend({
+  id: UuidSchema,
+  loggedAt: IsoDateTimeSchema,
+});
+export type SetLog = z.infer<typeof SetLogSchema>;
+
+const reportFields = {
+  rpe: z.number().int().min(LOG_LIMITS.rpeMin).max(LOG_LIMITS.rpeMax).nullable(),
+  comment: z.string().trim().max(LOG_LIMITS.commentMax).nullable(),
+};
+
+export const CompleteWorkoutLogRequestSchema = z.object({ ...reportFields, wellbeing: WellbeingInputSchema.nullable() });
+export type CompleteWorkoutLogRequest = z.infer<typeof CompleteWorkoutLogRequestSchema>;
+
+export const WorkoutReportSchema = z.object({ ...reportFields, wellbeing: WellbeingSchema.nullable() });
+export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
+
+export const StartWorkoutLogRequestSchema = z.object({
+  id: UuidSchema,
+  calendarEntryId: UuidSchema,
+});
+export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
+
+export const WorkoutLogSummarySchema = z.object({
+  totalSets: z.number().int().min(0),
+  plannedSets: z.number().int().min(0),
+  volumeKg: z.number().min(0),
+});
+export type WorkoutLogSummary = z.infer<typeof WorkoutLogSummarySchema>;
+
+// The workout is a snapshot taken at start: later plan versions never change it.
+export const WorkoutLogSchema = z.object({
+  id: UuidSchema,
+  linkId: UuidSchema,
+  clientId: UuidSchema,
+  calendarEntryId: UuidSchema.nullable(),
+  date: LocalDateSchema,
+  workoutKey: UuidSchema,
+  planVersion: z.number().int().min(1),
+  blockTitle: z.string().nullable(),
+  workout: WorkoutSchema,
+  status: WorkoutLogStatusSchema,
+  sets: z.array(SetLogSchema),
+  report: WorkoutReportSchema.nullable(),
+  summary: WorkoutLogSummarySchema,
+  startedAt: IsoDateTimeSchema,
+  completedAt: IsoDateTimeSchema.nullable(),
+  planChangedSince: z.boolean(),
+});
+export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
+
+export const WorkoutLogRefSchema = z.object({
+  id: UuidSchema,
+  status: WorkoutLogStatusSchema,
+});
+export type WorkoutLogRef = z.infer<typeof WorkoutLogRefSchema>;

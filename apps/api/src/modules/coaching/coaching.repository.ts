@@ -28,8 +28,8 @@ export class CoachingRepository {
     return this.prisma.$transaction(work);
   }
 
-  createInvite(data: { coachId: string; codeHash: string; createdAt: Date; expiresAt: Date }) {
-    return this.prisma.invite.create({ data, select: { id: true, expiresAt: true } });
+  createInvite(tx: Db, data: { coachId: string; codeHash: string; createdAt: Date; expiresAt: Date }) {
+    return tx.invite.create({ data, select: { id: true, expiresAt: true } });
   }
 
   findOwnInvite(inviteId: string, coachId: string) {

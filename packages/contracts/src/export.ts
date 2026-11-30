@@ -5,6 +5,7 @@ import { CalendarEntrySchema } from './calendar';
 import { CoachClientSchema } from './coaching';
 import { PlanSchema } from './plan';
 import { UserSchema } from './user';
+import { WorkoutLogSchema } from './workout-log';
 
 // Invite codes and their hashes are deliberately absent: they are secrets, not personal data to hand back.
 const OwnInviteSchema = z.object({
@@ -22,8 +23,9 @@ export const AccountExportSchema = z.object({
   consents: z.array(ConsentSchema),
   links: z.array(CoachClientSchema),
   invites: z.array(OwnInviteSchema),
-  // Client's own health data: current plan of each of their links, and their calendar entries.
+  // Client's own health data: current plan of each of their links, their calendar entries and workout logs.
   plans: z.array(PlanSchema),
   calendarEntries: z.array(CalendarEntrySchema),
+  workoutLogs: z.array(WorkoutLogSchema),
 });
 export type AccountExport = z.infer<typeof AccountExportSchema>;

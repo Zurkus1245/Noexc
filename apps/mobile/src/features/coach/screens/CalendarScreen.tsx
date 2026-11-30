@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
-import { Button, Screen, ScreenHeader, spacing } from '@noexcuse/ui';
-import { addDays } from '@noexcuse/domain';
+import { Button, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
+import { addDays, weeklyAdherence } from '@noexcuse/domain';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
@@ -67,6 +67,7 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
         <Button label={t('coachCalendar.prevWeek')} variant="secondary" onPress={week.prev} style={styles.navButton} />
         <Button label={t('coachCalendar.nextWeek')} variant="secondary" onPress={week.next} style={styles.navButton} />
       </View>
+      {calendar.data === undefined ? null : <AdherenceText entries={calendar.data.items} />}
       {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {mutationError ? <ApiErrorBanner error={mutationError} /> : null}
       {calendar.isPending ? <ActivityIndicator accessibilityLabel={t('common.loading')} /> : null}
@@ -85,6 +86,16 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
         />
       ))}
     </Screen>
+  );
+}
+
+// Share of finished days done this week (coach FR-WORK-004); no finished day shows 'no data', never 0 % or 100 %.
+function AdherenceText({ entries }: { readonly entries: readonly CalendarEntry[] }) {
+  const percent = weeklyAdherence(entries.map((entry) => entry.dayStatus));
+  return (
+    <Text variant="label">
+      {percent === null ? t('coachCalendar.noAdherence') : t('coachCalendar.adherence', { percent: String(percent) })}
+    </Text>
   );
 }
 

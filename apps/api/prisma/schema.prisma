@@ -27,6 +27,11 @@ enum LinkStatus {
   ended
 }
 
+enum WorkoutLogStatus {
+  in_progress
+  completed
+}
+
 enum EndedBy {
   coach
   client
@@ -47,6 +52,8 @@ model User {
   clientLinks CoachClient[] @relation("clientLinks")
   planVersions    PlanVersion[]
   calendarEntries CalendarEntry[]
+  workoutLogs     WorkoutLog[]
+  productEvents   ProductEvent[]
 }
 
 // Append-only: a row is never updated or deleted except by account deletion.
@@ -89,6 +96,7 @@ model CoachClient {
   endedBy   EndedBy?
   planVersions    PlanVersion[]
   calendarEntries CalendarEntry[]
+  workoutLogs     WorkoutLog[]
 
   // Keyset-paged link lists: the party column, then the (createdAt, id) order; the coach list also filters on status.
   @@index([coachId, status, createdAt, id])
@@ -121,9 +129,66 @@ model CalendarEntry {
   workoutKey String      @db.Uuid
   createdAt  DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
+  workoutLog WorkoutLog?
 
   @@index([clientId, date])
   @@index([linkId, date])
+}
+
+// What the client actually did. The workout is a snapshot of the plan version current at start: plan edits never
+// reach it. Date and workout key live here, so moving or losing the calendar entry leaves the log intact.
+model WorkoutLog {
+  id              String           @id @db.Uuid
+  linkId          String           @db.Uuid
+  link            CoachClient      @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  clientId        String           @db.Uuid
+  client          User             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  calendarEntryId String?          @unique @db.Uuid
+  calendarEntry   CalendarEntry?   @relation(fields: [calendarEntryId], references: [id], onDelete: SetNull)
+  date            DateTime         @db.Date
+  workoutKey      String           @db.Uuid
+  planVersion     Int
+  blockTitle      String?          @db.VarChar(80)
+  workout         Json
+  status          WorkoutLogStatus
+  rpe             Int?             @db.SmallInt
+  wellbeing       String?          @db.VarChar(16)
+  comment         String?          @db.VarChar(500)
+  startedAt       DateTime         @default(now()) @db.Timestamptz(3)
+  completedAt     DateTime?        @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  sets            SetLog[]
+
+  @@index([clientId, date])
+  @@index([linkId, date])
+}
+
+// One logged set; (exercise, set number) is unique per log. Client-generated id makes a repeated write a replace.
+model SetLog {
+  id          String     @id @db.Uuid
+  logId       String     @db.Uuid
+  log         WorkoutLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  exerciseKey String     @db.Uuid
+  setIndex    Int        @db.SmallInt
+  reps        Int        @db.SmallInt
+  weightKg    Decimal?   @db.Decimal(6, 2)
+  loggedAt    DateTime   @db.Timestamptz(3)
+
+  @@unique([logId, exerciseKey, setIndex])
+}
+
+// Activation funnel (ADR 0010): ids, type and time only. NULL linkIds are distinct, so the unique pair allows many
+// link-less events while keeping each per-link event to one row.
+model ProductEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  type       String   @db.VarChar(48)
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkId     String?  @db.Uuid
+  occurredAt DateTime @db.Timestamptz(3)
+
+  @@unique([linkId, type])
+  @@index([type, occurredAt])
 }
 
 // Fixed-window counter; one row per (key, window) incremented atomically.

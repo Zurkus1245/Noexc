@@ -88,6 +88,8 @@ describe('CalendarScreen', () => {
             workoutKey: WORKOUT_KEY,
             blockTitle: 'Base',
             workout: plan.content.blocks[0]?.workouts[0],
+            dayStatus: 'not_marked',
+            log: null,
           },
         };
       }

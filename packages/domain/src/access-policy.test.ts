@@ -1,6 +1,6 @@
 import { CONSENT_VERSIONS, type ConsentType, type LinkStatus } from '@noexcuse/contracts';
 import { describe, expect, it } from 'vitest';
-import { decideClientAccess, type ClientAccessRequest } from './access-policy';
+import { decideClientAccess, decideClientOwnWrite, type ClientAccessRequest } from './access-policy';
 import type { ConsentRecord } from './consent';
 
 const CLIENT_ID = 'client-1';
@@ -109,5 +109,21 @@ describe('decideClientAccess: coach accessing a client', () => {
 
   it('denies another client', () => {
     expect(decideClientAccess(request({ actor: { id: OTHER_CLIENT_ID, role: 'client' }, link: null }))).toBe('deny');
+  });
+});
+
+describe('decideClientOwnWrite', () => {
+  it.each(['active', 'paused'] as const)('allows writes on an own %s link with health consent', (status) => {
+    expect(decideClientOwnWrite(CLIENT_ID, linkedLink(status), FULL_CONSENTS)).toBe('allow');
+  });
+
+  it.each([
+    ['no link', null, FULL_CONSENTS],
+    ['an ended link', linkedLink('ended'), FULL_CONSENTS],
+    ['another client\'s link', { ...linkedLink(), clientId: OTHER_CLIENT_ID }, FULL_CONSENTS],
+    ['health consent withdrawn', linkedLink(), [consent('coach_access'), consent('health_data', false, CONSENT_VERSIONS.health_data, '2026-11-02T00:00:00Z'), consent('health_data')]],
+    ['outdated health consent', linkedLink(), [consent('coach_access'), consent('health_data', true, OUTDATED_VERSION)]],
+  ] as const)('denies %s', (_label, link, consents) => {
+    expect(decideClientOwnWrite(CLIENT_ID, link, consents)).toBe('deny');
   });
 });

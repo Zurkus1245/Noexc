@@ -15,8 +15,17 @@ import {
   type PutPlanRequest,
   type User,
   CALENDAR_DATE_WINDOW_DAYS,
+  utcMsToLocalDate,
 } from '@noexcuse/contracts';
-import { findWorkout, isWithinWindow, missingScheduledKeys, todayInTimeZone, workoutKeys } from '@noexcuse/domain';
+import {
+  type WorkoutLocation,
+  dayStatus,
+  findWorkout,
+  isWithinWindow,
+  missingScheduledKeys,
+  todayInTimeZone,
+  workoutKeys,
+} from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { assertRole } from '../../common/request/assert-role';
@@ -25,6 +34,7 @@ import { AccessPolicy, type EndedLink, type LinkLifecycleHook } from '../coachin
 import { type DateRange, type Db, PlansRepository, type PlanVersionHead } from './plans.repository';
 import { type LinkParty, contentOf, toCalendarEntry, toDbDate, toPlan, toPlanVersionSummary } from './plans.mapper';
 import { decodeVersionCursor, encodeVersionCursor } from './version-cursor';
+import { ENTRY_LOG_READER, type EntryLogReader, type EntryLogState } from './entry-log-reader';
 
 const BAD_REQUEST_STATUS = 400;
 const NOT_FOUND_STATUS = 404;
@@ -33,12 +43,21 @@ const UNPROCESSABLE_STATUS = 422;
 const EMPTY_PLAN_VERSION = 0;
 
 // The coach side of a link as AccessPolicy returns it (health scope): the client profile is always present.
-export type CoachLink = { id: string; coachId: string | null; client: { id: string; timezone: string } };
+export type CoachLink = { id: string; coachId: string | null; status: string; client: { id: string; timezone: string } };
 
 // A link as the client sees it. The client id is the caller, so only the coach and the status matter here.
 export type OwnLink = { id: string; coachId: string | null; clientId: string | null; status: string };
 
 type CalendarEntryRowLike = Parameters<typeof toCalendarEntry>[0];
+
+// What the workout-logs module needs to start a log: the entry and the plan version current at that moment.
+export type LogSource = {
+  entry: CalendarEntryRowLike;
+  planVersion: number;
+  location: WorkoutLocation | null;
+};
+
+const PAUSED_STATUS = 'paused';
 
 // Plans and calendar. Coach routes reach a link through AccessPolicy; client routes take the caller's own links.
 // Implements the coaching port: link end and account deletion clean up through it.
@@ -48,6 +67,7 @@ export class PlansService implements LinkLifecycleHook {
     private readonly repo: PlansRepository,
     private readonly access: AccessPolicy,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENTRY_LOG_READER) private readonly logs: EntryLogReader,
   ) {}
 
   async getPlan(coach: User, clientId: string): Promise<Plan> {
@@ -106,7 +126,7 @@ export class PlansService implements LinkLifecycleHook {
   async listEntries(coach: User, clientId: string, range: CalendarRangeQuery): Promise<CalendarEntriesResponse> {
     const link = await this.coachLink(coach, clientId);
     const rows = await this.repo.listEntriesOfLink(link.id, toRange(range));
-    return { items: await this.toEntries(rows, new Map([[link.id, partyOf(link)]])) };
+    return { items: await this.toEntries(rows, new Map([[link.id, partyOf(link)]]), link.client.timezone) };
   }
 
   // A repeated id with the same link, date and workout is the same entry: the create is idempotent.
@@ -128,7 +148,7 @@ export class PlansService implements LinkLifecycleHook {
           date: toDbDate(body.date),
           workoutKey: body.workoutKey,
         });
-        return toCalendarEntry(row, partyOf(link), findWorkout(content, body.workoutKey));
+        return this.toEntry(row, partyOf(link), findWorkout(content, body.workoutKey), link.client.timezone, null);
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw entryIdConflict();
@@ -143,13 +163,14 @@ export class PlansService implements LinkLifecycleHook {
       const entry = await this.repo.findEntryOfLink(entryId, link.id, tx);
       if (entry === null) throw notFound();
       this.assertNotPast(entry.date, link);
+      await this.assertNotLogged(tx, entryId);
 
       const content = contentOf(await this.repo.currentVersion(link.id, tx));
       if (!workoutKeys(content).has(entry.workoutKey)) throw workoutNotInPlan();
 
       const date = toDbDate(body.date);
       if ((await this.repo.moveEntry(tx, entryId, link.id, date)) === 0) throw notFound();
-      return toCalendarEntry({ ...entry, date }, partyOf(link), findWorkout(content, entry.workoutKey));
+      return this.toEntry({ ...entry, date }, partyOf(link), findWorkout(content, entry.workoutKey), link.client.timezone, null);
     });
   }
 
@@ -159,6 +180,7 @@ export class PlansService implements LinkLifecycleHook {
       const entry = await this.repo.findEntryOfLink(entryId, link.id, tx);
       if (entry === null) throw notFound();
       this.assertNotPast(entry.date, link);
+      await this.assertNotLogged(tx, entryId);
       if ((await this.repo.deleteEntry(entryId, link.id, tx)) === 0) throw notFound();
     });
   }
@@ -166,7 +188,7 @@ export class PlansService implements LinkLifecycleHook {
   async listClientCalendar(client: User, range: CalendarRangeQuery, links: readonly OwnLink[]): Promise<CalendarEntriesResponse> {
     assertRole(client, 'client');
     const rows = await this.repo.listEntriesOfClient(client.id, toRange(range));
-    return { items: await this.toEntries(rows, partiesOf(links, client.id)) };
+    return { items: await this.toEntries(rows, partiesOf(links, client.id), client.timezone) };
   }
 
   // Open links only: an ended link's plan is no longer part of the client's training.
@@ -178,7 +200,11 @@ export class PlansService implements LinkLifecycleHook {
   }
 
   // The client's own health data across all their links: the current plan of each link that has one, and every entry.
-  async exportClientData(clientId: string, links: readonly OwnLink[]): Promise<Pick<AccountExport, 'plans' | 'calendarEntries'>> {
+  async exportClientData(
+    clientId: string,
+    timezone: string,
+    links: readonly OwnLink[],
+  ): Promise<Pick<AccountExport, 'plans' | 'calendarEntries'>> {
     const own = links.filter((link) => link.clientId === clientId);
     const byLink = await this.latestVersions(own.map((link) => link.id));
     const plans = own.flatMap((link) => {
@@ -186,17 +212,33 @@ export class PlansService implements LinkLifecycleHook {
       return row === undefined ? [] : [toPlan(link.id, clientId, row)];
     });
     const rows = await this.repo.listEntriesOfClient(clientId, null);
-    return { plans, calendarEntries: await this.toEntries(rows, partiesOf(own, clientId)) };
+    return { plans, calendarEntries: await this.toEntries(rows, partiesOf(own, clientId), timezone) };
   }
 
   // LinkLifecycleHook: link end (coach, client, or account deletion), inside the caller's transaction with the link
-  // locks held. Each link keeps its entries dated before the client's local today; the rest are removed.
+  // locks held. Each link keeps its entries dated before the client's local today and every entry that already has a
+  // workout log (today's started workout is history too); the rest are removed.
   async onLinksClosed(tx: Db, links: readonly EndedLink[]): Promise<void> {
     const now = this.clock.now();
-    await this.repo.deleteFutureEntries(
-      tx,
-      links.map(({ linkId, clientTimezone }) => ({ linkId, from: toDbDate(todayInTimeZone(clientTimezone, now)) })),
-    );
+    const cutoffs = links.map(({ linkId, clientTimezone }) => ({ linkId, from: toDbDate(todayInTimeZone(clientTimezone, now)) }));
+    const future = await this.repo.listFutureEntryIds(tx, cutoffs);
+    const logged = await this.logs.findByEntries(future, tx);
+    await this.repo.deleteEntries(tx, future.filter((id) => !logged.has(id)));
+  }
+
+  // For workout-logs: the entry with the plan as it is now, read in the caller's transaction.
+  async findLogSource(tx: Db, entryId: string): Promise<LogSource | null> {
+    const entry = await this.repo.findEntry(entryId, tx);
+    if (entry === null) return null;
+    const current = await this.repo.currentVersion(entry.linkId, tx);
+    if (current === null) return { entry, planVersion: EMPTY_PLAN_VERSION, location: null };
+    return { entry, planVersion: current.version, location: findWorkout(contentOf(current), entry.workoutKey) };
+  }
+
+  // For workout-logs: current plan version per link, to tell whether the plan changed after a log was taken.
+  async currentVersionNumbers(linkIds: readonly string[]): Promise<Map<string, number>> {
+    const latest = await this.latestVersions(linkIds);
+    return new Map([...latest].map(([linkId, row]) => [linkId, row.version]));
   }
 
   // LinkLifecycleHook: account deletion of a client, in the caller's transaction.
@@ -220,6 +262,11 @@ export class PlansService implements LinkLifecycleHook {
     return toDbDate(todayInTimeZone(link.client.timezone, this.clock.now()));
   }
 
+  // A logged entry is history: its date and workout belong to the fact, so it is neither moved nor removed.
+  private async assertNotLogged(tx: Db, entryId: string): Promise<void> {
+    if ((await this.logs.findByEntries([entryId], tx)).size > 0) throw entryLogged();
+  }
+
   // History is fixed: a past entry is neither moved nor removed, so the client's record of what was planned stays true.
   private assertNotPast(entryDate: Date, link: CoachLink): void {
     if (entryDate.getTime() < this.clientToday(link).getTime()) throw entryInPast();
@@ -234,16 +281,17 @@ export class PlansService implements LinkLifecycleHook {
   }
 
   // A stored entry answers a repeated create only for the same slot; the id is then a retry, not a clash.
-  private replayEntry(
+  private async replayEntry(
     existing: CalendarEntryRowLike,
     link: CoachLink,
     body: CreateCalendarEntryRequest,
     content: PlanContent,
-  ): CalendarEntry {
+  ): Promise<CalendarEntry> {
     if (existing.linkId !== link.id) throw notFound();
     const sameSlot = existing.date.getTime() === toDbDate(body.date).getTime() && existing.workoutKey === body.workoutKey;
     if (!sameSlot) throw entryIdConflict();
-    return toCalendarEntry(existing, partyOf(link), findWorkout(content, existing.workoutKey));
+    const log = (await this.logs.findByEntries([existing.id])).get(existing.id) ?? null;
+    return this.toEntry(existing, partyOf(link), findWorkout(content, existing.workoutKey), link.client.timezone, log);
   }
 
   // Latest version per link in one statement; links without a plan are absent from the map.
@@ -252,27 +300,47 @@ export class PlansService implements LinkLifecycleHook {
     return new Map(rows.map((row) => [row.linkId, row]));
   }
 
-  // One grouped read for the current content of every link in the response; entries resolve in memory.
+  // One grouped read for the current content of every link and one for the logs; entries resolve in memory.
+  // Every entry of a response belongs to one client, whose zone decides the day status.
   private async toEntries(
     rows: readonly CalendarEntryRowLike[],
     parties: ReadonlyMap<string, LinkParty>,
+    timezone: string,
   ): Promise<CalendarEntry[]> {
-    const latest = await this.latestVersions([...parties.keys()]);
+    const [latest, logs] = await Promise.all([
+      this.latestVersions([...parties.keys()]),
+      this.logs.findByEntries(rows.map((row) => row.id)),
+    ]);
     return rows.map((row) => {
       const party = parties.get(row.linkId);
       if (party === undefined) throw new Error(`calendar entry ${row.id} belongs to a link outside the response`);
       const content = contentOf(latest.get(row.linkId) ?? null);
-      return toCalendarEntry(row, party, findWorkout(content, row.workoutKey));
+      return this.toEntry(row, party, findWorkout(content, row.workoutKey), timezone, logs.get(row.id) ?? null);
     });
+  }
+
+  private toEntry(
+    row: CalendarEntryRowLike,
+    party: LinkParty,
+    location: WorkoutLocation | null,
+    timezone: string,
+    log: EntryLogState | null,
+  ): CalendarEntry {
+    const date = utcMsToLocalDate(row.date.getTime());
+    const today = todayInTimeZone(timezone, this.clock.now());
+    const status = dayStatus({ date, today, paused: party.paused, log });
+    return toCalendarEntry(row, party, location, status, log === null ? null : { id: log.id, status: log.status });
   }
 }
 
 function partyOf(link: CoachLink): LinkParty {
-  return { coachId: link.coachId, clientId: link.client.id };
+  return { coachId: link.coachId, clientId: link.client.id, paused: link.status === PAUSED_STATUS };
 }
 
 function partiesOf(links: readonly OwnLink[], clientId: string): Map<string, LinkParty> {
-  return new Map(links.map((link) => [link.id, { coachId: link.coachId, clientId }]));
+  return new Map(
+    links.map((link) => [link.id, { coachId: link.coachId, clientId, paused: link.status === PAUSED_STATUS }]),
+  );
 }
 
 function toRange(range: CalendarRangeQuery): DateRange {
@@ -303,6 +371,10 @@ function entryIdConflict(): ApiError {
 
 function entryInPast(): ApiError {
   return new ApiError(CONFLICT_STATUS, 'ENTRY_IN_PAST', 'Past calendar entries cannot be moved or removed');
+}
+
+function entryLogged(): ApiError {
+  return new ApiError(CONFLICT_STATUS, 'ENTRY_LOGGED', 'A calendar entry with a workout log cannot be moved or removed');
 }
 
 function notFound(): ApiError {

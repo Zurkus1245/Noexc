@@ -47,6 +47,12 @@ const EXPECTED_ROUTES = [
   'DELETE /v1/coach/clients/:clientId/calendar/:entryId',
   'GET /v1/client/calendar',
   'GET /v1/client/plans',
+  'POST /v1/client/workout-logs',
+  'GET /v1/client/workout-logs/:logId',
+  'PUT /v1/client/workout-logs/:logId/sets/:setId',
+  'DELETE /v1/client/workout-logs/:logId/sets/:setId',
+  'POST /v1/client/workout-logs/:logId/complete',
+  'GET /v1/coach/clients/:clientId/workout-logs/:logId',
 ].sort();
 
 const UNKNOWN_CODE = '7K2QM9XA';
@@ -78,6 +84,14 @@ type World = {
   readonly entryPastX: string;
   readonly entryFutureX: string;
   readonly entryZ: string;
+  // Stage 3: clientX started today's workout (one set logged) before the state was applied; clientZ did the same.
+  readonly entryTodayX: string;
+  readonly logX: string;
+  readonly setX: string;
+  readonly exerciseX: string;
+  readonly entryTodayZ: string;
+  readonly logZ: string;
+  readonly exerciseZ: string;
 };
 
 type Ctx = { readonly w: World; readonly state: LinkState; readonly caller: CallerName };
@@ -178,13 +192,22 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
   const entryPastX = randomUUID();
   const entryFutureX = randomUUID();
   const entryZ = randomUUID();
+  const entryTodayX = randomUUID();
+  const entryTodayZ = randomUUID();
+  let logX: { logId: string; setId: string; exerciseKey: string } = { logId: randomUUID(), setId: randomUUID(), exerciseKey: randomUUID() };
   if (state !== 'none') {
     await seedPlan(app, coachA, clientX, workoutX, [
       { id: entryPastX, date: dayOffset(-2) },
       { id: entryFutureX, date: dayOffset(3) },
+      { id: entryTodayX, date: dayOffset(0) },
     ]);
+    logX = await startWithSet(app, clientX, entryTodayX);
   }
-  await seedPlan(app, coachA, clientZ, randomUUID(), [{ id: entryZ, date: dayOffset(1) }]);
+  await seedPlan(app, coachA, clientZ, randomUUID(), [
+    { id: entryZ, date: dayOffset(1) },
+    { id: entryTodayZ, date: dayOffset(0) },
+  ]);
+  const logZ = await startWithSet(app, clientZ, entryTodayZ);
 
   const world: World = {
     coachA,
@@ -203,6 +226,13 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
     entryPastX,
     entryFutureX,
     entryZ,
+    entryTodayX,
+    logX: logX.logId,
+    setX: logX.setId,
+    exerciseX: logX.exerciseKey,
+    entryTodayZ,
+    logZ: logZ.logId,
+    exerciseZ: logZ.exerciseKey,
   };
   await applyState(app, world, state);
   return world;
@@ -219,6 +249,16 @@ async function seedPlan(app: INestApplication, coach: Actor, client: Actor, work
       body: { id: entry.id, date: entry.date, workoutKey },
     }).expect(201);
   }
+}
+
+// The client starts the workout of a today entry and logs its first set; returns the ids later rows address.
+async function startWithSet(app: INestApplication, client: Actor, entryId: string) {
+  const started = await call(app, client, { method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: entryId } }).expect(201);
+  const logId = started.body.id as string;
+  const exerciseKey = started.body.workout.exercises[0].key as string;
+  const setId = randomUUID();
+  await call(app, client, { method: 'put', path: setPath(logId, setId), body: { exerciseKey, setIndex: 1, reps: 5, weightKg: 60 } }).expect(200);
+  return { logId, setId, exerciseKey };
 }
 
 // The link under test (coachA <-> clientX) moves into the requested state through the public API only.
@@ -444,11 +484,12 @@ const coachWant = (open: Outcome): Record<CallerName, Expect> => ({
   clientY: FORBIDDEN_ROLE,
 });
 
-// The client keeps the past of an ended link; a withdrawn coach_access does not hide the client's own entries.
+// The client keeps the past of an ended link and today's logged entry; a withdrawn coach_access does not hide the
+// client's own entries.
 function clientXEntryIds(w: World, state: LinkState): string[] {
   if (state === 'none') return [];
-  if (state === 'ended') return [w.entryPastX];
-  return [w.entryPastX, w.entryFutureX].sort();
+  if (state === 'ended') return [w.entryPastX, w.entryTodayX].sort();
+  return [w.entryPastX, w.entryFutureX, w.entryTodayX].sort();
 }
 
 function verifyPlanOfX(version: number) {
@@ -458,7 +499,7 @@ function verifyPlanOfX(version: number) {
 }
 
 function verifyCalendarOfX(res: request.Response, { w }: Ctx): void {
-  expect(res.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX].sort());
+  expect(res.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX, w.entryTodayX].sort());
 }
 
 function ownStage2Rows(): Row[] {
@@ -583,6 +624,80 @@ function verifyClientCalendar(res: request.Response, { w, state, caller }: Ctx):
   for (const item of res.body.items) expect(item.clientId).toBe(callerId(w, caller));
 }
 
+// ---- Stage 3: workout log rows ---------------------------------------------------------------------
+
+const LOGS_PATH = '/v1/client/workout-logs';
+const logPath = (logId: string): string => `${LOGS_PATH}/${logId}`;
+const setPath = (logId: string, setId: string): string => `${logPath(logId)}/sets/${setId}`;
+const coachLogPath = (client: { id: string }, logId: string): string => `/v1/coach/clients/${client.id}/workout-logs/${logId}`;
+const WORKOUT_ALREADY_LOGGED: Outcome = { status: 409, code: 'WORKOUT_ALREADY_LOGGED' };
+const ENTRY_NOT_TODAY: Outcome = { status: 422, code: 'ENTRY_NOT_TODAY' };
+// The client writes facts on an open link with health consent; a withdrawn coach_access does not stop that.
+const WRITABLE_STATES: readonly LinkState[] = ['active', 'paused', 'consentRevoked'];
+const onWritableLink = (outcome: Outcome): Expect => (state) => (WRITABLE_STATES.includes(state) ? outcome : NOT_FOUND);
+
+// Client routes: clientX on the own log by state; every other client sees 404; coaches are refused by role.
+const clientLogWant = (x: Expect): Record<CallerName, Expect> => ({
+  ...GATES,
+  coachA: FORBIDDEN_ROLE,
+  coachB: FORBIDDEN_ROLE,
+  clientX: x,
+  clientY: NOT_FOUND,
+});
+
+function verifyLogX(res: request.Response, { w }: Ctx): void {
+  expect(res.body).toMatchObject({ id: w.logX, clientId: w.clientX.id, linkId: w.linkX, calendarEntryId: w.entryTodayX, planVersion: 2 });
+}
+
+function stage3Rows(): Row[] {
+  const setBody = (w: World, exerciseKey = w.exerciseX) => ({ exerciseKey, setIndex: 2, reps: 5, weightKg: 62.5 });
+  const report = { rpe: 8, wellbeing: 'good', comment: null };
+  return [
+    ...rowsOf('read own log', (w) => ({ method: 'get', path: logPath(w.logX) }), clientLogWant((s) => (s === 'none' ? NOT_FOUND : OK)), verifyLogX),
+    ...rowsOf('read log of client Z', (w) => ({ method: 'get', path: logPath(w.logZ) }), clientLogWant(NOT_FOUND)),
+    ...rowsOf('log a set on own log', (w) => ({ method: 'put', path: setPath(w.logX, randomUUID()), body: setBody(w) }), clientLogWant(onWritableLink(OK))),
+    ...rowsOf(
+      'log a set on the log of client Z',
+      (w) => ({ method: 'put', path: setPath(w.logZ, randomUUID()), body: setBody(w, w.exerciseZ) }),
+      clientLogWant(NOT_FOUND),
+    ),
+    ...rowsOf('delete a set of own log', (w) => ({ method: 'delete', path: setPath(w.logX, w.setX) }), clientLogWant(onWritableLink(NO_CONTENT))),
+    ...rowsOf('delete own set through the log of client Z', (w) => ({ method: 'delete', path: setPath(w.logZ, w.setX) }), clientLogWant(NOT_FOUND)),
+    ...rowsOf(
+      'complete own log',
+      (w) => ({ method: 'post', path: `${logPath(w.logX)}/complete`, body: report }),
+      clientLogWant(onWritableLink(OK)),
+      (res) => expect(res.body).toMatchObject({ status: 'completed', report }),
+    ),
+    ...rowsOf('complete the log of client Z', (w) => ({ method: 'post', path: `${logPath(w.logZ)}/complete`, body: report }), clientLogWant(NOT_FOUND)),
+    ...rowsOf(
+      'start an already started own workout',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.entryTodayX } }),
+      clientLogWant(onWritableLink(WORKOUT_ALREADY_LOGGED)),
+    ),
+    ...rowsOf(
+      'start an own workout that is not today',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.entryFutureX } }),
+      clientLogWant(onWritableLink(ENTRY_NOT_TODAY)),
+    ),
+    ...rowsOf(
+      'start the workout of client Z',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.entryTodayZ } }),
+      clientLogWant(NOT_FOUND),
+    ),
+    ...rowsOf('coach reads the log of X', (w) => ({ method: 'get', path: coachLogPath(w.clientX, w.logX) }), coachWant(OK), verifyLogX),
+    ...rowsOf('coach reads the log of Z through client X', (w) => ({ method: 'get', path: coachLogPath(w.clientX, w.logZ) }), coachWant(NOT_FOUND)),
+    ...rowsOf('coach reads the log of X through client Z', (w) => ({ method: 'get', path: coachLogPath(w.clientZ, w.logX) }), {
+      ...GATES,
+      coachA: NOT_FOUND,
+      coachB: NOT_FOUND,
+      clientX: FORBIDDEN_ROLE,
+      clientY: FORBIDDEN_ROLE,
+    }),
+    ...rowsOf('coach reads the log of X through unlinked client Y', (w) => ({ method: 'get', path: coachLogPath(w.clientY, w.logX) }), coachWant(NOT_FOUND)),
+  ];
+}
+
 function verifyClientPlans(res: request.Response, { w, state, caller }: Ctx): void {
   const hasOpenPlan = caller === 'clientX' && state !== 'none' && state !== 'ended';
   expect(res.body.items.map((plan: { linkId: string }) => plan.linkId)).toEqual(hasOpenPlan ? [w.linkX] : []);
@@ -678,6 +793,7 @@ describe('IDOR and authorization matrix', () => {
       ...ownStage2Rows(),
       ...unlinkedStage2Rows(),
       ...clientStage2Rows(),
+      ...stage3Rows(),
     ];
 
     it.each(rows)('$caller: $label', async (row) => {
@@ -907,14 +1023,14 @@ describe('IDOR and authorization matrix', () => {
       const ofY = await call(app, w.coachA, { method: 'get', path: `${calendarPath(w.clientY)}?from=${dayOffset(4)}&to=${dayOffset(4)}` }).expect(200);
       expect(ofY.body.items).toEqual([expect.objectContaining({ id: entryY, date: dayOffset(4), workoutKey: workoutY })]);
       const ofX = await call(app, w.coachA, { method: 'get', path: `${calendarPath(w.clientX)}?${dateRangeOf()}` }).expect(200);
-      expect(ofX.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX].sort());
+      expect(ofX.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX, w.entryTodayX].sort());
     });
 
     it('shows each client only its own entries and plans', async () => {
       const x = await call(app, w.clientX, { method: 'get', path: `/v1/client/calendar?${dateRangeOf()}` }).expect(200);
       const z = await call(app, w.clientZ, { method: 'get', path: `/v1/client/calendar?${dateRangeOf()}` }).expect(200);
-      expect(x.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX].sort());
-      expect(z.body.items.map((item: { id: string }) => item.id)).toEqual([w.entryZ]);
+      expect(x.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryPastX, w.entryFutureX, w.entryTodayX].sort());
+      expect(z.body.items.map((item: { id: string }) => item.id).sort()).toEqual([w.entryZ, w.entryTodayZ].sort());
 
       const xPlans = await call(app, w.clientX, { method: 'get', path: '/v1/client/plans' }).expect(200);
       const zPlans = await call(app, w.clientZ, { method: 'get', path: '/v1/client/plans' }).expect(200);

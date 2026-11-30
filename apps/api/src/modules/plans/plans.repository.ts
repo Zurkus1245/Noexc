@@ -104,11 +104,18 @@ export class PlansRepository {
   }
 
   // Entries dated on or after each link's cutoff date; one statement for all links of an account.
-  async deleteFutureEntries(tx: Db, cutoffs: readonly { linkId: string; from: Date }[]): Promise<void> {
-    if (cutoffs.length === 0) return;
-    await tx.calendarEntry.deleteMany({
+  async listFutureEntryIds(tx: Db, cutoffs: readonly { linkId: string; from: Date }[]): Promise<string[]> {
+    if (cutoffs.length === 0) return [];
+    const rows = await tx.calendarEntry.findMany({
       where: { OR: cutoffs.map((cutoff) => ({ linkId: cutoff.linkId, date: { gte: cutoff.from } })) },
+      select: { id: true },
     });
+    return rows.map((row) => row.id);
+  }
+
+  async deleteEntries(tx: Db, entryIds: readonly string[]): Promise<void> {
+    if (entryIds.length === 0) return;
+    await tx.calendarEntry.deleteMany({ where: { id: { in: [...entryIds] } } });
   }
 
   // Health data of a deleted client: every calendar entry and plan version of links the client is party to.

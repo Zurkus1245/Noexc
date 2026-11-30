@@ -27,7 +27,7 @@ export function CalendarDay({ date, entries, isToday }: CalendarDayProps) {
         ) : null}
       </View>
       {entries.map((entry) => (
-        <CalendarEntryCard key={entry.id} entry={entry} />
+        <CalendarEntryCard key={entry.id} entry={entry} isToday={isToday} />
       ))}
     </View>
   );

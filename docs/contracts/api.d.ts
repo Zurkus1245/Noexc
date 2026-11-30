@@ -41,6 +41,20 @@ export declare const CalendarEntrySchema: z.ZodObject<{
             note: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>>;
     }, z.core.$strip>>;
+    dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        done: "done";
+        partial: "partial";
+        missed: "missed";
+        paused: "paused";
+        not_marked: "not_marked";
+    }>, z.ZodLiteral<"unknown">]>>;
+    log: z.ZodNullable<z.ZodObject<{
+        id: z.ZodUUID;
+        status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            in_progress: "in_progress";
+            completed: "completed";
+        }>, z.ZodLiteral<"unknown">]>>;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 export type CalendarEntry = z.infer<typeof CalendarEntrySchema>;
 export declare const CalendarEntriesResponseSchema: z.ZodObject<{
@@ -66,6 +80,20 @@ export declare const CalendarEntriesResponseSchema: z.ZodObject<{
                 note: z.ZodNullable<z.ZodString>;
             }, z.core.$strip>>;
         }, z.core.$strip>>;
+        dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            done: "done";
+            partial: "partial";
+            missed: "missed";
+            paused: "paused";
+            not_marked: "not_marked";
+        }>, z.ZodLiteral<"unknown">]>>;
+        log: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                in_progress: "in_progress";
+                completed: "completed";
+            }>, z.ZodLiteral<"unknown">]>>;
+        }, z.core.$strip>>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type CalendarEntriesResponse = z.infer<typeof CalendarEntriesResponseSchema>;
@@ -84,8 +112,8 @@ export type MoveCalendarEntryRequest = z.infer<typeof MoveCalendarEntryRequestSc
 import { z } from 'zod';
 export declare const LINK_STATUSES: readonly ["active", "paused", "ended"];
 export declare const LinkStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-    active: "active";
     paused: "paused";
+    active: "active";
     ended: "ended";
 }>, z.ZodLiteral<"unknown">]>>;
 export type LinkStatus = z.infer<typeof LinkStatusSchema>;
@@ -101,8 +129,8 @@ export declare const CoachClientSchema: z.ZodObject<{
     coachId: z.ZodNullable<z.ZodUUID>;
     clientId: z.ZodNullable<z.ZodUUID>;
     status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-        active: "active";
         paused: "paused";
+        active: "active";
         ended: "ended";
     }>, z.ZodLiteral<"unknown">]>>;
     createdAt: z.ZodISODateTime;
@@ -119,8 +147,8 @@ export declare const CoachClientSummarySchema: z.ZodObject<{
     clientId: z.ZodUUID;
     displayName: z.ZodString;
     status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-        active: "active";
         paused: "paused";
+        active: "active";
         ended: "ended";
     }>, z.ZodLiteral<"unknown">]>>;
     createdAt: z.ZodISODateTime;
@@ -132,8 +160,8 @@ export declare const CoachClientPageSchema: z.ZodObject<{
         clientId: z.ZodUUID;
         displayName: z.ZodString;
         status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-            active: "active";
             paused: "paused";
+            active: "active";
             ended: "ended";
         }>, z.ZodLiteral<"unknown">]>>;
         createdAt: z.ZodISODateTime;
@@ -147,8 +175,8 @@ export declare const CoachClientDetailSchema: z.ZodObject<{
         coachId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodNullable<z.ZodUUID>;
         status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-            active: "active";
             paused: "paused";
+            active: "active";
             ended: "ended";
         }>, z.ZodLiteral<"unknown">]>>;
         createdAt: z.ZodISODateTime;
@@ -171,8 +199,8 @@ export declare const ClientLinkSummarySchema: z.ZodObject<{
     coachId: z.ZodNullable<z.ZodUUID>;
     coachDisplayName: z.ZodNullable<z.ZodString>;
     status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-        active: "active";
         paused: "paused";
+        active: "active";
         ended: "ended";
     }>, z.ZodLiteral<"unknown">]>>;
     createdAt: z.ZodISODateTime;
@@ -184,8 +212,8 @@ export declare const ClientLinksPageSchema: z.ZodObject<{
         coachId: z.ZodNullable<z.ZodUUID>;
         coachDisplayName: z.ZodNullable<z.ZodString>;
         status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-            active: "active";
             paused: "paused";
+            active: "active";
             ended: "ended";
         }>, z.ZodLiteral<"unknown">]>>;
         createdAt: z.ZodISODateTime;
@@ -267,7 +295,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -286,6 +314,10 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     WORKOUT_NOT_IN_PLAN: "WORKOUT_NOT_IN_PLAN";
     ENTRY_ID_CONFLICT: "ENTRY_ID_CONFLICT";
     ENTRY_IN_PAST: "ENTRY_IN_PAST";
+    ENTRY_LOGGED: "ENTRY_LOGGED";
+    ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
+    WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
+    LOG_EMPTY: "LOG_EMPTY";
     INTERNAL: "INTERNAL";
 }>, z.ZodLiteral<"unknown">]>>;
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
@@ -316,6 +348,10 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         WORKOUT_NOT_IN_PLAN: "WORKOUT_NOT_IN_PLAN";
         ENTRY_ID_CONFLICT: "ENTRY_ID_CONFLICT";
         ENTRY_IN_PAST: "ENTRY_IN_PAST";
+        ENTRY_LOGGED: "ENTRY_LOGGED";
+        ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
+        WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
+        LOG_EMPTY: "LOG_EMPTY";
         INTERNAL: "INTERNAL";
     }>, z.ZodLiteral<"unknown">]>>;
     detail: z.ZodString;
@@ -359,8 +395,8 @@ export declare const AccountExportSchema: z.ZodObject<{
         coachId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodNullable<z.ZodUUID>;
         status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-            active: "active";
             paused: "paused";
+            active: "active";
             ended: "ended";
         }>, z.ZodLiteral<"unknown">]>>;
         createdAt: z.ZodISODateTime;
@@ -427,6 +463,75 @@ export declare const AccountExportSchema: z.ZodObject<{
                 note: z.ZodNullable<z.ZodString>;
             }, z.core.$strip>>;
         }, z.core.$strip>>;
+        dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            done: "done";
+            partial: "partial";
+            missed: "missed";
+            paused: "paused";
+            not_marked: "not_marked";
+        }>, z.ZodLiteral<"unknown">]>>;
+        log: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                in_progress: "in_progress";
+                completed: "completed";
+            }>, z.ZodLiteral<"unknown">]>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    workoutLogs: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        linkId: z.ZodUUID;
+        clientId: z.ZodUUID;
+        calendarEntryId: z.ZodNullable<z.ZodUUID>;
+        date: z.ZodString;
+        workoutKey: z.ZodUUID;
+        planVersion: z.ZodNumber;
+        blockTitle: z.ZodNullable<z.ZodString>;
+        workout: z.ZodObject<{
+            key: z.ZodUUID;
+            title: z.ZodString;
+            exercises: z.ZodArray<z.ZodObject<{
+                key: z.ZodUUID;
+                name: z.ZodString;
+                sets: z.ZodNumber;
+                repsMin: z.ZodNumber;
+                repsMax: z.ZodNumber;
+                weightKg: z.ZodNullable<z.ZodNumber>;
+                restSec: z.ZodNullable<z.ZodNumber>;
+                note: z.ZodNullable<z.ZodString>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            in_progress: "in_progress";
+            completed: "completed";
+        }>, z.ZodLiteral<"unknown">]>>;
+        sets: z.ZodArray<z.ZodObject<{
+            exerciseKey: z.ZodUUID;
+            setIndex: z.ZodNumber;
+            reps: z.ZodNumber;
+            weightKg: z.ZodNullable<z.ZodNumber>;
+            id: z.ZodUUID;
+            loggedAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        report: z.ZodNullable<z.ZodObject<{
+            wellbeing: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                great: "great";
+                good: "good";
+                ok: "ok";
+                tired: "tired";
+                unwell: "unwell";
+            }>, z.ZodLiteral<"unknown">]>>>;
+            rpe: z.ZodNullable<z.ZodNumber>;
+            comment: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+        summary: z.ZodObject<{
+            totalSets: z.ZodNumber;
+            plannedSets: z.ZodNumber;
+            volumeKg: z.ZodNumber;
+        }, z.core.$strip>;
+        startedAt: z.ZodISODateTime;
+        completedAt: z.ZodNullable<z.ZodISODateTime>;
+        planChangedSince: z.ZodBoolean;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type AccountExport = z.infer<typeof AccountExportSchema>;
@@ -443,6 +548,7 @@ export * from './invite';
 export * from './plan';
 export * from './rate-limits';
 export * from './user';
+export * from './workout-log';
 
 // invite.d.ts
 import { z } from 'zod';
@@ -719,3 +825,157 @@ export declare const UpdateProfileRequestSchema: z.ZodObject<{
     timezone: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
+// workout-log.d.ts
+import { z } from 'zod';
+export declare const LOG_LIMITS: {
+    readonly setIndexMin: 1;
+    readonly setIndexMax: 20;
+    readonly repsMin: 0;
+    readonly repsMax: 999;
+    readonly weightKgMin: 0;
+    readonly weightKgMax: 500;
+    readonly weightKgStep: 0.25;
+    readonly rpeMin: 1;
+    readonly rpeMax: 10;
+    readonly commentMax: 500;
+};
+export declare const WELLBEING_VALUES: readonly ["great", "good", "ok", "tired", "unwell"];
+export declare const WellbeingSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    great: "great";
+    good: "good";
+    ok: "ok";
+    tired: "tired";
+    unwell: "unwell";
+}>, z.ZodLiteral<"unknown">]>>;
+export type Wellbeing = z.infer<typeof WellbeingSchema>;
+export declare const WORKOUT_LOG_STATUSES: readonly ["in_progress", "completed"];
+export declare const WorkoutLogStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    in_progress: "in_progress";
+    completed: "completed";
+}>, z.ZodLiteral<"unknown">]>>;
+export type WorkoutLogStatus = z.infer<typeof WorkoutLogStatusSchema>;
+export declare const DAY_STATUSES: readonly ["done", "partial", "missed", "paused", "not_marked"];
+export declare const DayStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    done: "done";
+    partial: "partial";
+    missed: "missed";
+    paused: "paused";
+    not_marked: "not_marked";
+}>, z.ZodLiteral<"unknown">]>>;
+export type DayStatus = z.infer<typeof DayStatusSchema>;
+export declare const PutSetLogRequestSchema: z.ZodObject<{
+    exerciseKey: z.ZodUUID;
+    setIndex: z.ZodNumber;
+    reps: z.ZodNumber;
+    weightKg: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
+export declare const SetLogSchema: z.ZodObject<{
+    exerciseKey: z.ZodUUID;
+    setIndex: z.ZodNumber;
+    reps: z.ZodNumber;
+    weightKg: z.ZodNullable<z.ZodNumber>;
+    id: z.ZodUUID;
+    loggedAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type SetLog = z.infer<typeof SetLogSchema>;
+export declare const CompleteWorkoutLogRequestSchema: z.ZodObject<{
+    wellbeing: z.ZodNullable<z.ZodEnum<{
+        great: "great";
+        good: "good";
+        ok: "ok";
+        tired: "tired";
+        unwell: "unwell";
+    }>>;
+    rpe: z.ZodNullable<z.ZodNumber>;
+    comment: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type CompleteWorkoutLogRequest = z.infer<typeof CompleteWorkoutLogRequestSchema>;
+export declare const WorkoutReportSchema: z.ZodObject<{
+    wellbeing: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        great: "great";
+        good: "good";
+        ok: "ok";
+        tired: "tired";
+        unwell: "unwell";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    rpe: z.ZodNullable<z.ZodNumber>;
+    comment: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
+export declare const StartWorkoutLogRequestSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    calendarEntryId: z.ZodUUID;
+}, z.core.$strip>;
+export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
+export declare const WorkoutLogSummarySchema: z.ZodObject<{
+    totalSets: z.ZodNumber;
+    plannedSets: z.ZodNumber;
+    volumeKg: z.ZodNumber;
+}, z.core.$strip>;
+export type WorkoutLogSummary = z.infer<typeof WorkoutLogSummarySchema>;
+export declare const WorkoutLogSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    linkId: z.ZodUUID;
+    clientId: z.ZodUUID;
+    calendarEntryId: z.ZodNullable<z.ZodUUID>;
+    date: z.ZodString;
+    workoutKey: z.ZodUUID;
+    planVersion: z.ZodNumber;
+    blockTitle: z.ZodNullable<z.ZodString>;
+    workout: z.ZodObject<{
+        key: z.ZodUUID;
+        title: z.ZodString;
+        exercises: z.ZodArray<z.ZodObject<{
+            key: z.ZodUUID;
+            name: z.ZodString;
+            sets: z.ZodNumber;
+            repsMin: z.ZodNumber;
+            repsMax: z.ZodNumber;
+            weightKg: z.ZodNullable<z.ZodNumber>;
+            restSec: z.ZodNullable<z.ZodNumber>;
+            note: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        in_progress: "in_progress";
+        completed: "completed";
+    }>, z.ZodLiteral<"unknown">]>>;
+    sets: z.ZodArray<z.ZodObject<{
+        exerciseKey: z.ZodUUID;
+        setIndex: z.ZodNumber;
+        reps: z.ZodNumber;
+        weightKg: z.ZodNullable<z.ZodNumber>;
+        id: z.ZodUUID;
+        loggedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    report: z.ZodNullable<z.ZodObject<{
+        wellbeing: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            great: "great";
+            good: "good";
+            ok: "ok";
+            tired: "tired";
+            unwell: "unwell";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        rpe: z.ZodNullable<z.ZodNumber>;
+        comment: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+    summary: z.ZodObject<{
+        totalSets: z.ZodNumber;
+        plannedSets: z.ZodNumber;
+        volumeKg: z.ZodNumber;
+    }, z.core.$strip>;
+    startedAt: z.ZodISODateTime;
+    completedAt: z.ZodNullable<z.ZodISODateTime>;
+    planChangedSince: z.ZodBoolean;
+}, z.core.$strip>;
+export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
+export declare const WorkoutLogRefSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        in_progress: "in_progress";
+        completed: "completed";
+    }>, z.ZodLiteral<"unknown">]>>;
+}, z.core.$strip>;
+export type WorkoutLogRef = z.infer<typeof WorkoutLogRefSchema>;

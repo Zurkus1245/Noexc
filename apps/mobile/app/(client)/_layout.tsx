@@ -13,6 +13,8 @@ export default function ClientLayout() {
         <Tabs.Screen name="calendar" options={{ title: t('tabs.calendar') }} />
         <Tabs.Screen name="redeem" options={{ title: t('tabs.redeem') }} />
         <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+        {/* Opened from the calendar, not a tab of its own. */}
+        <Tabs.Screen name="workout/[logId]" options={{ href: null, title: t('workout.reportTitle') }} />
       </Tabs>
     </RoleGate>
   );

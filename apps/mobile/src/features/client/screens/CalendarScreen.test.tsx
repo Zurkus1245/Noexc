@@ -7,8 +7,15 @@ jest.mock('expo-localization', () => ({
   getCalendars: () => [{ timeZone: 'Europe/Berlin' }],
 }));
 
+const mockPush = jest.fn();
+const mockUuids = ['77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888'];
+let mockUuidCall = 0;
+
+jest.mock('expo-crypto', () => ({ randomUUID: () => mockUuids[mockUuidCall++ % mockUuids.length] }));
+
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
+  useRouter: () => ({ push: mockPush }),
 }));
 
 // Wednesday of the week 2026-11-16 .. 2026-11-22 in Europe/Berlin.
@@ -50,7 +57,30 @@ const entry = {
       { key: EXERCISE_KEY, name: EXERCISE_NAME, sets: 3, repsMin: 5, repsMax: 8, weightKg: 100, restSec: 180, note: null },
     ],
   },
+  dayStatus: 'not_marked',
+  log: null,
 };
+
+const LOG_ID = '66666666-6666-4666-8666-666666666666';
+
+const startedLog = (id: string) => ({
+  id,
+  linkId: USER_ID,
+  clientId: CLIENT_ID,
+  calendarEntryId: ENTRY_ID,
+  date: entry.date,
+  workoutKey: WORKOUT_KEY,
+  planVersion: 1,
+  blockTitle: BLOCK_TITLE,
+  workout: entry.workout,
+  status: 'in_progress',
+  sets: [],
+  report: null,
+  summary: { totalSets: 0, plannedSets: 3, volumeKg: 0 },
+  startedAt: '2026-11-18T12:00:00.000Z',
+  completedAt: null,
+  planChangedSince: false,
+});
 
 const calendarHandler = (items: unknown[]) => (request: RecordedRequest) => {
   if (request.path === '/v1/me') return { body: profile };
@@ -82,6 +112,37 @@ describe('CalendarScreen', () => {
     expect(screen.getByText('3 sets × 5–8 reps')).toBeTruthy();
     expect(screen.getByText('100 kg · 180 s rest')).toBeTruthy();
     expect(requests.find((request) => request.path === CALENDAR_PATH)?.query).toEqual({ from: WEEK_FROM, to: WEEK_TO });
+  });
+
+  it('starts today\x27s workout and opens its log', async () => {
+    const requests = stubFetch((request) => {
+      if (request.method === 'POST' && request.path === '/v1/client/workout-logs') {
+        const body = request.body as { id: string };
+        return { status: 201, body: startedLog(body.id) };
+      }
+      return calendarHandler([entry])(request);
+    });
+    await renderWithApi(<CalendarScreen />);
+
+    expect(await screen.findByText('Not marked')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    const start = requests.find((request) => request.method === 'POST');
+    expect(start?.body).toMatchObject({ calendarEntryId: ENTRY_ID });
+    expect(start?.idempotencyKey).toBeDefined();
+    expect(mockPush).toHaveBeenCalledWith(`/workout/${(start?.body as { id: string }).id}`);
+  });
+
+  it('offers to view a recorded past workout instead of starting it', async () => {
+    const past = { ...entry, date: '2026-11-17', dayStatus: 'done', log: { id: LOG_ID, status: 'completed' } };
+    stubFetch(calendarHandler([past]));
+    await renderWithApi(<CalendarScreen />);
+
+    expect(await screen.findByText('Done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'View' }));
+    expect(mockPush).toHaveBeenCalledWith(`/workout/${LOG_ID}`);
   });
 
   it('shows the empty state when the week has no entries', async () => {

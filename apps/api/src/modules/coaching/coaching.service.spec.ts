@@ -7,6 +7,7 @@ import type { ConsentService } from '../consent/consent.service';
 import type { SessionService } from '../auth/session/session.service';
 import type { RateLimiter } from '../../infra/rate-limit/rate-limiter.service';
 import type { LinkLifecycleHook } from './link-lifecycle';
+import type { ProductEvents } from '../../infra/product-events/product-events.service';
 
 const COACH: User = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -34,7 +35,12 @@ function buildService(overrides: {
   access?: Partial<Record<keyof AccessPolicy, unknown>>;
   session?: Partial<Record<keyof SessionService, unknown>>;
 }) {
-  const repo = { listOpenLinksOfCoach: vi.fn(), createInvite: vi.fn(), ...overrides.repo };
+  const repo = {
+    listOpenLinksOfCoach: vi.fn(),
+    createInvite: vi.fn(),
+    transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({})),
+    ...overrides.repo,
+  };
   const access = { filterVisibleLinks: vi.fn(async (_coachId: string, rows: unknown[]) => rows), ...overrides.access };
   const session = { findPublicProfiles: vi.fn(), ...overrides.session };
   const rateLimiter = { consume: vi.fn(async () => undefined) };
@@ -49,6 +55,7 @@ function buildService(overrides: {
     clock,
     codes,
     {} as LinkLifecycleHook,
+    { record: vi.fn(async () => undefined) } as unknown as ProductEvents,
   );
 }
 

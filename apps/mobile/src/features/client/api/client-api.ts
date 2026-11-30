@@ -30,3 +30,11 @@ export const linksQuery = (api: ApiClient) =>
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
+
+export const workoutLogQueryKey = (logId: string) => ['client', 'workout-log', logId] as const;
+
+export const workoutLogQuery = (api: ApiClient, logId: string) =>
+  queryOptions({
+    queryKey: workoutLogQueryKey(logId),
+    queryFn: () => api.client.getWorkoutLog(logId),
+  });

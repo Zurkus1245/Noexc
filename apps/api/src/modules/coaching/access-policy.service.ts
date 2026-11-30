@@ -7,6 +7,7 @@ import {
   type ConsentRecord,
   type CoachClientLink,
   decideClientAccess,
+  decideClientOwnWrite,
 } from '@noexcuse/domain';
 import { ConsentService } from '../consent/consent.service';
 import { SessionService } from '../auth/session/session.service';
@@ -14,6 +15,7 @@ import { CoachingRepository, type Db } from './coaching.repository';
 
 const NOT_FOUND_STATUS = 404;
 const ACCESS_CONSENT_TYPES = ['coach_access', 'health_data'] as const satisfies readonly ConsentType[];
+const OWN_WRITE_CONSENT_TYPES = ['health_data'] as const satisfies readonly ConsentType[];
 const LIST_CONSENT_TYPES = ['coach_access'] as const satisfies readonly ConsentType[];
 
 // The only path to client data: a deny is indistinguishable from a missing client (404, no existence leak).
@@ -51,6 +53,19 @@ export class AccessPolicy {
       throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
     }
     return { ...link, client };
+  }
+
+  // Client writers of health data on their own link: locked like coach writers, so a link ending meanwhile answers 404.
+  async assertOwnLinkWritableLocked(tx: Db, clientId: string, linkId: string) {
+    await this.repo.lockLinks(tx, [linkId]);
+    const [link, consents] = await Promise.all([
+      this.repo.findLinkById(linkId, tx),
+      this.consents.findConsents(clientId, OWN_WRITE_CONSENT_TYPES),
+    ]);
+    if (link === null || decideClientOwnWrite(clientId, link, consents) === 'deny') {
+      throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
+    }
+    return link;
   }
 
   // The list-page form of the profile decision: the same rule as assertClientAccess, one consent query per page.

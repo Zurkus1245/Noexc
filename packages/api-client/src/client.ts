@@ -9,6 +9,7 @@ import {
   CoachClientDetailSchema,
   CoachClientPageSchema,
   CoachClientSchema,
+  CompleteWorkoutLogRequestSchema,
   ConsentSchema,
   CreateCalendarEntryRequestSchema,
   CreateInviteResponseSchema,
@@ -22,10 +23,14 @@ import {
   PlanVersionSummarySchema,
   PlanVersionsPageSchema,
   PutPlanRequestSchema,
+  PutSetLogRequestSchema,
   RedeemInviteRequestSchema,
+  SetLogSchema,
+  StartWorkoutLogRequestSchema,
   UpdateProfileRequestSchema,
   UserSchema,
   UuidSchema,
+  WorkoutLogSchema,
 } from '@noexcuse/contracts';
 import {
   API_PATHS,
@@ -35,9 +40,13 @@ import {
   coachPlanPath,
   coachPlanVersionPath,
   coachPlanVersionsPath,
+  coachWorkoutLogPath,
   invitePath,
   linkActionPath,
   type LinkAction,
+  workoutLogCompletePath,
+  workoutLogPath,
+  workoutLogSetPath,
 } from './paths';
 import { createTransport, type FetchLike } from './transport';
 import { parseRequest, parseResponse } from './validation';
@@ -281,6 +290,11 @@ export const createApiClient = (options: ApiClientOptions) => {
           auth: AUTHENTICATED,
         });
       },
+      getWorkoutLog: async (clientId: string, logId: string) =>
+        parseResponse(
+          WorkoutLogSchema,
+          await send({ method: 'GET', path: coachWorkoutLogPath(idOf(clientId), idOf(logId)), auth: AUTHENTICATED }),
+        ),
     },
 
     client: {
@@ -298,6 +312,44 @@ export const createApiClient = (options: ApiClientOptions) => {
         parseResponse(
           ClientPlansResponseSchema,
           await send({ method: 'GET', path: API_PATHS.clientPlans, auth: AUTHENTICATED }),
+        ),
+      startWorkoutLog: async (body: z.input<typeof StartWorkoutLogRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          WorkoutLogSchema,
+          await send({
+            method: 'POST',
+            path: API_PATHS.clientWorkoutLogs,
+            auth: AUTHENTICATED,
+            body: parseRequest(StartWorkoutLogRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
+        ),
+      getWorkoutLog: async (logId: string) =>
+        parseResponse(WorkoutLogSchema, await send({ method: 'GET', path: workoutLogPath(idOf(logId)), auth: AUTHENTICATED })),
+      // PUT by the client-generated set id: a retry with the same id replaces, never duplicates.
+      putSet: async (logId: string, setId: string, body: z.input<typeof PutSetLogRequestSchema>) =>
+        parseResponse(
+          SetLogSchema,
+          await send({
+            method: 'PUT',
+            path: workoutLogSetPath(idOf(logId), idOf(setId)),
+            auth: AUTHENTICATED,
+            body: parseRequest(PutSetLogRequestSchema, body),
+          }),
+        ),
+      deleteSet: async (logId: string, setId: string): Promise<void> => {
+        await send({ method: 'DELETE', path: workoutLogSetPath(idOf(logId), idOf(setId)), auth: AUTHENTICATED });
+      },
+      completeWorkoutLog: async (logId: string, body: z.input<typeof CompleteWorkoutLogRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          WorkoutLogSchema,
+          await send({
+            method: 'POST',
+            path: workoutLogCompletePath(idOf(logId)),
+            auth: AUTHENTICATED,
+            body: parseRequest(CompleteWorkoutLogRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
         ),
     },
 
