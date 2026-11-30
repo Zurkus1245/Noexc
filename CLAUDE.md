@@ -15,6 +15,7 @@ Architecture change or new dependency → ADR + explicit user approval.
 Ambiguity touching architecture/security/data integrity → ask, don't guess.
 
 ## 3. Stack (change only via ADR)
+Target stack. What is built today is listed in §15; never assume a listed piece exists.
 - Monorepo: pnpm workspaces + Turborepo. TypeScript `strict` everywhere. Node LTS.
 - Mobile `apps/mobile`: Expo (RN, New Arch) + EAS Build/Submit, Expo Router, TanStack Query (server state),
   Zustand (minimal client state), React Hook Form + zod, expo-secure-store (tokens), MMKV (prefs),
@@ -115,3 +116,17 @@ Concise, technical.
 ## 14. Definition of Done
 Matches requested behavior; fits architecture & contract; tests pass; edge cases/errors handled;
 no unrelated changes; no hardcode/hacks; verification reported honestly.
+
+## 15. Current state (update with every stage)
+As of 2026-11-30, branch `feat/stage2-plan-calendar`. Rules above stay binding; this section says what exists.
+- Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
+- API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
+  links + `AccessPolicy`, versioned plans, calendar; idempotency, rate limit, problem+json, security headers.
+  Prisma + Postgres 17, 7 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+- Mobile: Expo Router feature screens on TanStack Query; token in SecureStore; dark theme only (ADR 0007, proposed).
+- CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
+- Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
+  push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
+  production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
+  `WorkoutLog` with plan snapshot (stage 3), light theme, brand fonts, rename of app id/strings from NoExcuse.
+- Product decisions: MVP is free (no payments, see §3); market Russia (ADR 0008). Subscription economics not worked out.
