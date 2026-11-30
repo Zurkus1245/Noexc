@@ -8,6 +8,7 @@ import {
   type CoachClientLink,
   decideClientAccess,
   decideClientOwnWrite,
+  hasValidConsent,
 } from '@noexcuse/domain';
 import { ConsentService } from '../consent/consent.service';
 import { SessionService } from '../auth/session/session.service';
@@ -66,6 +67,32 @@ export class AccessPolicy {
       throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
     }
     return link;
+  }
+
+  // Client-owned health records (nutrition, body) need no link, only the client's own valid health_data consent.
+  async assertOwnHealthConsent(clientId: string): Promise<void> {
+    const consents = await this.consents.findConsents(clientId, OWN_WRITE_CONSENT_TYPES);
+    if (!hasValidConsent(consents, 'health_data')) throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
+  }
+
+  // Whether any coach of the client passes the health access rule right now (FR-PROG-104).
+  async isHealthVisibleToAnyCoach(clientId: string): Promise<boolean> {
+    const [links, consents] = await Promise.all([
+      this.repo.listAllLinksOfClient(clientId),
+      this.consents.findConsents(clientId, ACCESS_CONSENT_TYPES),
+    ]);
+    return links.some(
+      (link) =>
+        link.coachId !== null &&
+        decideClientAccess({ actor: { id: link.coachId, role: 'coach' }, clientId, link, consents, scope: 'health' }) === 'allow',
+    );
+  }
+
+  // Of the given clients, those whose health data the coach may see now (health_data valid; coach_access is the
+  // caller's list filter). Training status is health data, so the coach list shows it only for these.
+  async healthVisibleClients(clientIds: readonly string[]): Promise<Set<string>> {
+    const consents = await this.consents.findConsentsOfUsers(clientIds, OWN_WRITE_CONSENT_TYPES);
+    return new Set(clientIds.filter((id) => hasValidConsent(consents.filter((consent) => consent.userId === id), 'health_data')));
   }
 
   // The list-page form of the profile decision: the same rule as assertClientAccess, one consent query per page.

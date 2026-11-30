@@ -53,6 +53,17 @@ const EXPECTED_ROUTES = [
   'DELETE /v1/client/workout-logs/:logId/sets/:setId',
   'POST /v1/client/workout-logs/:logId/complete',
   'GET /v1/coach/clients/:clientId/workout-logs/:logId',
+  'GET /v1/coach/clients/:clientId/nutrition',
+  'PUT /v1/coach/clients/:clientId/nutrition/target',
+  'GET /v1/coach/clients/:clientId/body',
+  'GET /v1/coach/today',
+  'GET /v1/client/nutrition',
+  'PUT /v1/client/nutrition/days/:date',
+  'DELETE /v1/client/nutrition/days/:date',
+  'GET /v1/client/body',
+  'PUT /v1/client/body/:date',
+  'DELETE /v1/client/body/:date',
+  'GET /v1/client/progress',
 ].sort();
 
 const UNKNOWN_CODE = '7K2QM9XA';
@@ -208,6 +219,12 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
     { id: entryTodayZ, date: dayOffset(0) },
   ]);
   const logZ = await startWithSet(app, clientZ, entryTodayZ);
+  // Stage 3b: clientX's own records dated yesterday, i.e. before the link started today (outside the coach window).
+  // Under 'none' clientX never redeemed an invite, so holds no health consent and cannot write records.
+  if (state !== 'none') {
+    await call(app, clientX, { method: 'put', path: `/v1/client/nutrition/days/${dayOffset(-1)}`, body: NUTRITION_DAY }).expect(200);
+    await call(app, clientX, { method: 'put', path: `/v1/client/body/${dayOffset(-1)}`, body: BODY_ENTRY }).expect(200);
+  }
 
   const world: World = {
     coachA,
@@ -698,6 +715,109 @@ function stage3Rows(): Row[] {
   ];
 }
 
+// ---- Stage 3b: nutrition, body, statuses ---------------------------------------------------------
+
+const NUTRITION_DAY = { kcal: 1800, proteinG: 120, fatG: 60, carbsG: 200 };
+const BODY_ENTRY = { weightKg: 78.4, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null };
+const NUTRITION_TARGET = { kcal: 2000, proteinG: 150, fatG: 70, carbsG: 200, text: null };
+// Client-owned records: a client writes their own with valid health_data consent, with or without a coach; clientY has
+// never redeemed an invite, so holds no health consent and gets 404. Coaches are refused by role.
+// clientX holds health consent in every state except 'none'.
+const withConsent = (outcome: Outcome): Expect => (state) => (state === 'none' ? NOT_FOUND : outcome);
+const ownRecordWant = (x: Expect, y: Expect): Record<CallerName, Expect> => ({
+  ...GATES,
+  coachA: FORBIDDEN_ROLE,
+  coachB: FORBIDDEN_ROLE,
+  clientX: x,
+  clientY: y,
+});
+
+function stage3bRows(): Row[] {
+  const nutritionOf = (client: { id: string }) => `/v1/coach/clients/${client.id}/nutrition`;
+  const bodyOf = (client: { id: string }) => `/v1/coach/clients/${client.id}/body`;
+  return [
+    ...rowsOf(
+      'coach reads nutrition of X',
+      (w) => ({ method: 'get', path: `${nutritionOf(w.clientX)}?${dateRangeOf()}` }),
+      coachWant(OK),
+      // The records predate the link: the coach window starts at the link, so none is visible.
+      (res) => expect(res.body).toMatchObject({ days: [], target: { version: 0, content: null, minKcalWarning: null } }),
+    ),
+    ...rowsOf(
+      'coach sets the nutrition target of X',
+      (w) => ({ method: 'put', path: `${nutritionOf(w.clientX)}/target`, body: { baseVersion: 0, content: NUTRITION_TARGET } }),
+      coachWant(OK),
+      (res, { w }) => expect(res.body).toMatchObject({ version: 1, clientId: w.clientX.id, content: NUTRITION_TARGET }),
+    ),
+    ...rowsOf('coach reads body entries of X', (w) => ({ method: 'get', path: bodyOf(w.clientX) }), coachWant(OK), (res) =>
+      expect(res.body).toEqual({ items: [], nextCursor: null }),
+    ),
+    ...rowsOf('coach reads nutrition of unlinked Y', (w) => ({ method: 'get', path: `${nutritionOf(w.clientY)}?${dateRangeOf()}` }), coachWant(NOT_FOUND)),
+    ...rowsOf(
+      'coach sets the nutrition target of unlinked Y',
+      (w) => ({ method: 'put', path: `${nutritionOf(w.clientY)}/target`, body: { baseVersion: 0, content: NUTRITION_TARGET } }),
+      coachWant(NOT_FOUND),
+    ),
+    ...rowsOf('coach reads body entries of unlinked Y', (w) => ({ method: 'get', path: bodyOf(w.clientY) }), coachWant(NOT_FOUND)),
+    ...rowsOf(
+      'coach reads the Today queue',
+      () => ({ method: 'get', path: '/v1/coach/today' }),
+      { ...GATES, coachA: OK, coachB: OK, clientX: FORBIDDEN_ROLE, clientY: FORBIDDEN_ROLE },
+      verifyTodayQueue,
+    ),
+    ...rowsOf('client reads own nutrition', () => ({ method: 'get', path: `/v1/client/nutrition?${dateRangeOf()}` }), ownRecordWant(OK, OK), verifyOwnNutrition),
+    ...rowsOf(
+      'client saves own nutrition day',
+      () => ({ method: 'put', path: `/v1/client/nutrition/days/${dayOffset(0)}`, body: NUTRITION_DAY }),
+      ownRecordWant(withConsent(OK), NOT_FOUND),
+      (res) => expect(res.body).toMatchObject({ date: dayOffset(0), ...NUTRITION_DAY }),
+    ),
+    ...rowsOf(
+      'client saves a nutrition day in the future',
+      () => ({ method: 'put', path: `/v1/client/nutrition/days/${dayOffset(2)}`, body: NUTRITION_DAY }),
+      ownRecordWant(VALIDATION_FAILED, VALIDATION_FAILED),
+    ),
+    ...rowsOf('client deletes own nutrition day', () => ({ method: 'delete', path: `/v1/client/nutrition/days/${dayOffset(-1)}` }), ownRecordWant(withConsent(NO_CONTENT), NOT_FOUND)),
+    ...rowsOf('client lists own body entries', () => ({ method: 'get', path: '/v1/client/body' }), ownRecordWant(OK, OK), verifyOwnBody),
+    ...rowsOf(
+      'client saves own body entry',
+      () => ({ method: 'put', path: `/v1/client/body/${dayOffset(0)}`, body: BODY_ENTRY }),
+      ownRecordWant(withConsent(OK), NOT_FOUND),
+      (res) => expect(res.body).toMatchObject({ date: dayOffset(0), weightKg: 78.4 }),
+    ),
+    ...rowsOf(
+      'client saves an empty body entry',
+      () => ({ method: 'put', path: `/v1/client/body/${dayOffset(0)}`, body: { ...BODY_ENTRY, weightKg: null } }),
+      // The body is validated before any role or consent check, as for every route.
+      { anon: UNAUTHENTICATED, noProfile: VALIDATION_FAILED, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED },
+    ),
+    ...rowsOf('client deletes own body entry', () => ({ method: 'delete', path: `/v1/client/body/${dayOffset(-1)}` }), ownRecordWant(withConsent(NO_CONTENT), NOT_FOUND)),
+    ...rowsOf('client reads coach visibility', () => ({ method: 'get', path: '/v1/client/progress' }), ownRecordWant(OK, OK), (res, { state, caller }) =>
+      expect(res.body).toEqual({ coachSeesHealthData: caller === 'clientX' && OPEN_STATES.includes(state) }),
+    ),
+  ];
+}
+
+// clientX missed the workout two days ago; only an open link with consents puts X into coachA's queue.
+// clientZ has today's workout started and nothing finished, so Z is active and never queued.
+function verifyTodayQueue(res: request.Response, { w, state, caller }: Ctx): void {
+  const expected = caller === 'coachA' && state === 'active' ? [w.clientX.id] : [];
+  expect(res.body.items.map((item: { clientId: string }) => item.clientId)).toEqual(expected);
+  for (const item of res.body.items) expect(item).toMatchObject({ clientStatus: 'missed', since: dayOffset(-2) });
+}
+
+function verifyOwnNutrition(res: request.Response, { w, state, caller }: Ctx): void {
+  const dates = res.body.days.map((day: { date: string }) => day.date);
+  expect(dates).toEqual(caller === 'clientX' && state !== 'none' ? [dayOffset(-1)] : []);
+  const targetLinks = res.body.targets.map((target: { linkId: string }) => target.linkId);
+  const xLinks = OPEN_STATES.includes(state) || state === 'consentRevoked' ? [w.linkX] : [];
+  expect(targetLinks).toEqual(caller === 'clientX' ? xLinks : []);
+}
+
+function verifyOwnBody(res: request.Response, { state, caller }: Ctx): void {
+  expect(res.body.items.map((entry: { date: string }) => entry.date)).toEqual(caller === 'clientX' && state !== 'none' ? [dayOffset(-1)] : []);
+}
+
 function verifyClientPlans(res: request.Response, { w, state, caller }: Ctx): void {
   const hasOpenPlan = caller === 'clientX' && state !== 'none' && state !== 'ended';
   expect(res.body.items.map((plan: { linkId: string }) => plan.linkId)).toEqual(hasOpenPlan ? [w.linkX] : []);
@@ -794,6 +914,7 @@ describe('IDOR and authorization matrix', () => {
       ...unlinkedStage2Rows(),
       ...clientStage2Rows(),
       ...stage3Rows(),
+      ...stage3bRows(),
     ];
 
     it.each(rows)('$caller: $label', async (row) => {

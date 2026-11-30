@@ -3,7 +3,9 @@ import { IsoDateTimeSchema, UuidSchema } from './common';
 import { ConsentSchema } from './consent';
 import { CalendarEntrySchema } from './calendar';
 import { CoachClientSchema } from './coaching';
+import { NutritionDaySchema, NutritionTargetSchema } from './nutrition';
 import { PlanSchema } from './plan';
+import { BodyEntrySchema } from './progress';
 import { UserSchema } from './user';
 import { WorkoutLogSchema } from './workout-log';
 
@@ -23,9 +25,12 @@ export const AccountExportSchema = z.object({
   consents: z.array(ConsentSchema),
   links: z.array(CoachClientSchema),
   invites: z.array(OwnInviteSchema),
-  // Client's own health data: current plan of each of their links, their calendar entries and workout logs.
+  // Client's own health data: current plan of each of their links, their calendar entries, workout logs, nutrition and body records.
   plans: z.array(PlanSchema),
   calendarEntries: z.array(CalendarEntrySchema),
   workoutLogs: z.array(WorkoutLogSchema),
+  nutritionTargets: z.array(NutritionTargetSchema),
+  nutritionDays: z.array(NutritionDaySchema),
+  bodyEntries: z.array(BodyEntrySchema),
 });
 export type AccountExport = z.infer<typeof AccountExportSchema>;

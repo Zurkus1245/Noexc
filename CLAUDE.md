@@ -118,20 +118,24 @@ Matches requested behavior; fits architecture & contract; tests pass; edge cases
 no unrelated changes; no hardcode/hacks; verification reported honestly.
 
 ## 15. Current state (update with every stage)
-As of 2026-11-30, branch `feat/stage2-plan-calendar` (stages 1–3; stage 3 spec: `docs/stage3-spec.md`).
+As of 2026-11-30, branch `feat/stage2-plan-calendar` (stages 1–3b; specs: `docs/stage3-spec.md`, `docs/stage3b-spec.md`).
 Rules above stay binding; this section says what exists.
 - Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
 - API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
   set-by-set writes, completion with report RPE/wellbeing/comment; coach reads via `AccessPolicy`), activation events
-  (`ProductEvent`, ADR 0010, `docs/metrics.md`); idempotency, rate limit, problem+json, security headers.
-  Prisma + Postgres 17, 8 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (manual, versioned), client nutrition days and
+  body entries (client-owned; coach reads from link start), client status + coach "Today" queue; idempotency, rate limit,
+  problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
+  Prisma + Postgres 17, 10 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
-  coach plan-vs-fact screen and weekly adherence; token in SecureStore; dark theme only (ADR 0007, proposed).
+  coach plan-vs-fact screen and weekly adherence; client Nutrition and Progress tabs; coach Today tab, client status,
+  nutrition target and measurements on client detail; token in SecureStore; dark theme only (ADR 0007, proposed).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
-  workout (FR-WORK-005), personal records, offline outbox (ADR 0006 T2), light theme, brand fonts, rename of app id/strings from NoExcuse.
+  workout (FR-WORK-005), personal records, offline outbox (ADR 0006 T2), automatic kcal calculation (removed from MVP),
+  food database/diary, progress charts, client "Today" screen, consent flow for a client without a coach, light theme, brand fonts, rename of app id/strings from NoExcuse.
 - Product decisions: MVP is free (no payments, see §3); market Russia (ADR 0008). Subscription economics not worked out.

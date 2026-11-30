@@ -30,7 +30,14 @@ import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { assertRole } from '../../common/request/assert-role';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors';
-import { AccessPolicy, type EndedLink, type LinkLifecycleHook } from '../coaching';
+import {
+  AccessPolicy,
+  type ActivityRequest,
+  type ClientActivityReader,
+  type EndedLink,
+  type LinkActivity,
+  type LinkLifecycleHook,
+} from '../coaching';
 import { type DateRange, type Db, PlansRepository, type PlanVersionHead } from './plans.repository';
 import { type LinkParty, contentOf, toCalendarEntry, toDbDate, toPlan, toPlanVersionSummary } from './plans.mapper';
 import { decodeVersionCursor, encodeVersionCursor } from './version-cursor';
@@ -62,7 +69,7 @@ const PAUSED_STATUS = 'paused';
 // Plans and calendar. Coach routes reach a link through AccessPolicy; client routes take the caller's own links.
 // Implements the coaching port: link end and account deletion clean up through it.
 @Injectable()
-export class PlansService implements LinkLifecycleHook {
+export class PlansService implements LinkLifecycleHook, ClientActivityReader {
   constructor(
     private readonly repo: PlansRepository,
     private readonly access: AccessPolicy,
@@ -226,6 +233,23 @@ export class PlansService implements LinkLifecycleHook {
     await this.repo.deleteEntries(tx, future.filter((id) => !logged.has(id)));
   }
 
+  // ClientActivityReader for coaching: whether each link has a plan ahead and how its last finished day went.
+  async findActivity(links: readonly ActivityRequest[]): Promise<Map<string, LinkActivity>> {
+    const now = this.clock.now();
+    const dated = links.map((link) => ({ link, today: todayInTimeZone(link.clientTimezone, now) }));
+    const cutoffs = dated.map(({ link, today }) => ({ linkId: link.linkId, from: toDbDate(today) }));
+    const [ahead, latest] = await Promise.all([this.repo.linksWithEntryFrom(cutoffs), this.repo.latestEntriesBefore(cutoffs)]);
+    const logs = await this.logs.findByEntries(latest.map((entry) => entry.id));
+    const latestByLink = new Map(latest.map((entry) => [entry.linkId, entry]));
+    return new Map(
+      dated.map(({ link, today }) => {
+        const entry = latestByLink.get(link.linkId);
+        const lastFinished = entry === undefined ? null : finishedDay(entry, today, link.paused, logs.get(entry.id) ?? null);
+        return [link.linkId, { hasEntryFromToday: ahead.has(link.linkId), lastFinished }];
+      }),
+    );
+  }
+
   // For workout-logs: the entry with the plan as it is now, read in the caller's transaction.
   async findLogSource(tx: Db, entryId: string): Promise<LogSource | null> {
     const entry = await this.repo.findEntry(entryId, tx);
@@ -331,6 +355,11 @@ export class PlansService implements LinkLifecycleHook {
     const status = dayStatus({ date, today, paused: party.paused, log });
     return toCalendarEntry(row, party, location, status, log === null ? null : { id: log.id, status: log.status });
   }
+}
+
+function finishedDay(entry: { date: Date }, today: LocalDate, paused: boolean, log: EntryLogState | null) {
+  const date = utcMsToLocalDate(entry.date.getTime());
+  return { date, status: dayStatus({ date, today, paused, log }) };
 }
 
 function partyOf(link: CoachLink): LinkParty {

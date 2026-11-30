@@ -41,3 +41,25 @@ export const coachWorkoutLogQuery = (api: ApiClient, clientId: string, logId: st
     queryKey: ['coach', 'workout-log', clientId, logId] as const,
     queryFn: () => api.coach.getWorkoutLog(clientId, logId),
   });
+
+export const todayQueueQueryKey = ['coach', 'today'] as const;
+
+export const todayQueueQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: todayQueueQueryKey,
+    queryFn: () => api.coach.getToday(),
+  });
+
+export const coachNutritionQueryKey = (clientId: string) => ['coach', 'nutrition', clientId] as const;
+
+export const coachNutritionQuery = (api: ApiClient, clientId: string, range: { from: LocalDate; to: LocalDate }) =>
+  queryOptions({
+    queryKey: [...coachNutritionQueryKey(clientId), range.from, range.to] as const,
+    queryFn: () => api.coach.getNutrition(clientId, range),
+  });
+
+export const coachBodyQuery = (api: ApiClient, clientId: string) =>
+  queryOptions({
+    queryKey: ['coach', 'body', clientId] as const,
+    queryFn: () => api.coach.listBodyEntries(clientId),
+  });

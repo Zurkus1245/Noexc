@@ -54,6 +54,10 @@ model User {
   calendarEntries CalendarEntry[]
   workoutLogs     WorkoutLog[]
   productEvents   ProductEvent[]
+  nutritionTargetsByCoach  NutritionTargetVersion[] @relation("nutritionTargetsByCoach")
+  nutritionTargetsOfClient NutritionTargetVersion[] @relation("nutritionTargetsOfClient")
+  nutritionDays   NutritionDay[]
+  bodyEntries     BodyEntry[]
 }
 
 // Append-only: a row is never updated or deleted except by account deletion.
@@ -97,6 +101,7 @@ model CoachClient {
   planVersions    PlanVersion[]
   calendarEntries CalendarEntry[]
   workoutLogs     WorkoutLog[]
+  nutritionTargetVersions NutritionTargetVersion[]
 
   // Keyset-paged link lists: the party column, then the (createdAt, id) order; the coach list also filters on status.
   @@index([coachId, status, createdAt, id])
@@ -189,6 +194,53 @@ model ProductEvent {
 
   @@unique([linkId, type])
   @@index([type, occurredAt])
+}
+
+// The coach's daily calorie and macro target for one link: immutable versions, like PlanVersion.
+// clientId is the link's client (never changes): deleting that account deletes the targets, which are health data.
+model NutritionTargetVersion {
+  id          String      @id @default(uuid()) @db.Uuid
+  linkId      String      @db.Uuid
+  link        CoachClient @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  clientId    String      @db.Uuid
+  client      User        @relation("nutritionTargetsOfClient", fields: [clientId], references: [id], onDelete: Cascade)
+  version     Int
+  content     Json
+  createdById String?     @db.Uuid
+  createdBy   User?       @relation("nutritionTargetsByCoach", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([linkId, version])
+  @@index([clientId])
+}
+
+// What the client ate on one local date; owned by the client, so it lives with or without a coach.
+model NutritionDay {
+  clientId  String   @db.Uuid
+  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  kcal      Int
+  proteinG  Decimal  @db.Decimal(5, 1)
+  fatG      Decimal  @db.Decimal(5, 1)
+  carbsG    Decimal  @db.Decimal(5, 1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@id([clientId, date])
+}
+
+// Weight and the MVP measurements on one local date; each optional, at least one present (CHECK in migration).
+model BodyEntry {
+  clientId  String   @db.Uuid
+  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  weightKg  Decimal? @db.Decimal(4, 1)
+  waistCm   Decimal? @db.Decimal(4, 1)
+  chestCm   Decimal? @db.Decimal(4, 1)
+  hipsCm    Decimal? @db.Decimal(4, 1)
+  bicepsCm  Decimal? @db.Decimal(4, 1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@id([clientId, date])
 }
 
 // Fixed-window counter; one row per (key, window) incremented atomically.

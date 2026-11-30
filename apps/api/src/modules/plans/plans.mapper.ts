@@ -5,10 +5,9 @@ import {
   type Plan,
   type PlanContent,
   type PlanVersionSummary,
-  type LocalDate,
-  localDateToUtcMs,
   utcMsToLocalDate,
 } from '@noexcuse/contracts';
+export { toDbDate } from '../../common/prisma/db-date';
 import type { WorkoutLocation } from '@noexcuse/domain';
 import type { CalendarEntry as CalendarEntryRow, PlanVersion as PlanVersionRow } from '../../generated/prisma/client';
 
@@ -39,9 +38,6 @@ export const toPlanVersionSummary = (row: Pick<PlanVersionRow, 'version' | 'crea
   version: row.version,
   createdAt: row.createdAt.toISOString(),
 });
-
-// Calendar dates are stored as @db.Date: midnight UTC of the local calendar date.
-export const toDbDate = (date: LocalDate): Date => new Date(localDateToUtcMs(date));
 
 export const toCalendarEntry = (
   row: CalendarEntryRow,

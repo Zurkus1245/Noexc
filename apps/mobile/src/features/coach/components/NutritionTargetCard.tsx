@@ -1,0 +1,122 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+import { Button, Card, Text, TextField } from '@noexcuse/ui';
+import { NUTRITION_LIMITS, NutritionTargetContentSchema, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
+import { addDays, hasMacroMismatch, isBelowMinKcal, macroKcal, macroMismatchPct } from '@noexcuse/domain';
+import { useApi } from '../../../shared/api/api-context';
+import { isVersionConflictError } from '../../../shared/api/api-error';
+import { useIdempotencyKey } from '../../../shared/api/idempotency';
+import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
+import { MacroFields } from '../../../shared/components/MacroFields';
+import { confirmLowKcal } from '../../../shared/components/confirm';
+import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroFormValues } from '../../../shared/forms/macro-form';
+import { parseDecimal } from '../../../shared/forms/number-input';
+import { t } from '../../../shared/i18n';
+import { coachNutritionQuery, coachNutritionQueryKey } from '../api/coach-api';
+
+const INTAKE_DAYS = 14;
+
+type TargetFormValues = MacroFormValues & { text: string };
+
+const targetFormSchema = macroFormSchema('target').extend({ text: z.string().max(NUTRITION_LIMITS.textMax) });
+
+interface NutritionTargetCardProps {
+  readonly clientId: string;
+  readonly today: LocalDate;
+}
+
+// The coach sets the daily target by hand (no automatic calculation in MVP) and sees the client's recent intake.
+export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProps) {
+  const api = useApi();
+  const nutrition = useQuery(coachNutritionQuery(api, clientId, { from: addDays(today, 1 - INTAKE_DAYS), to: today }));
+
+  if (nutrition.isError) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
+  if (nutrition.data === undefined) return null;
+
+  const { target, days } = nutrition.data;
+  return (
+    <Card>
+      <Text variant="heading">{t('nutrition.coachTitle')}</Text>
+      <Text variant="caption" tone="muted">
+        {t('nutrition.disclaimer')}
+      </Text>
+      {/* Remounts on a new version, so the form always starts from the stored target. */}
+      <TargetForm key={target.version} clientId={clientId} target={target} />
+      <Text variant="label">{t('nutrition.intake')}</Text>
+      {days.length === 0 ? <Text tone="muted">{t('nutrition.noDays')}</Text> : null}
+      {[...days].reverse().map((day) => (
+        <Text key={day.date}>{`${day.date} · ${macroLine(day)}`}</Text>
+      ))}
+    </Card>
+  );
+}
+
+function TargetForm({ clientId, target }: { readonly clientId: string; readonly target: NutritionTarget }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const key = useIdempotencyKey();
+  const save = useMutation({
+    mutationFn: (content: z.infer<typeof NutritionTargetContentSchema>) => {
+      const body = { baseVersion: target.version, content };
+      return api.coach.putNutritionTarget(clientId, body, { idempotencyKey: key.keyFor(body) });
+    },
+    onSettled: (_data, error) => {
+      key.settle(error);
+      // Success shows the new version; a conflict reloads the current one (stage 2 rule).
+      if (error === null || isVersionConflictError(error)) void queryClient.invalidateQueries({ queryKey: coachNutritionQueryKey(clientId) });
+    },
+  });
+  const form = useForm<TargetFormValues>({
+    resolver: zodResolver(targetFormSchema),
+    defaultValues: { ...macroFormValues(target.content), text: target.content?.text ?? '' },
+  });
+  const watched = useWatch({ control: form.control });
+
+  const submit = form.handleSubmit(async (values) => {
+    const content = { ...toMacroValues(values), text: values.text.trim() === '' ? null : values.text.trim() };
+    if (target.minKcalWarning !== null && isBelowMinKcal(content.kcal, target.minKcalWarning) && !(await confirmLowKcal(target.minKcalWarning))) {
+      return;
+    }
+    save.mutate(content);
+  });
+
+  return (
+    <>
+      {target.content === null ? <Text tone="muted">{t('nutrition.noTarget')}</Text> : null}
+      <MacroFields control={form.control} limits="target" />
+      <MismatchHint values={watched} />
+      <Controller
+        control={form.control}
+        name="text"
+        render={({ field, fieldState }) => (
+          <TextField
+            label={t('nutrition.text')}
+            value={field.value}
+            onChangeText={field.onChange}
+            maxLength={NUTRITION_LIMITS.textMax}
+            multiline
+            error={fieldState.error === undefined ? undefined : t('form.invalid')}
+          />
+        )}
+      />
+      {save.isError ? <ApiErrorBanner error={save.error} /> : null}
+      <Button label={t('common.save')} loading={save.isPending} onPress={() => void submit()} />
+    </>
+  );
+}
+
+// FR-NUT-003: a neutral consistency hint (4P + 4C + 9F against the entered kcal); it never changes the target.
+function MismatchHint({ values }: { readonly values: Partial<TargetFormValues> }) {
+  const numbers = [values.kcal, values.proteinG, values.fatG, values.carbsG].map((value) => parseDecimal(value ?? ''));
+  if (numbers.some((value) => !Number.isFinite(value))) return null;
+  const [kcal = 0, proteinG = 0, fatG = 0, carbsG = 0] = numbers;
+  const macros = { proteinG, fatG, carbsG };
+  if (!hasMacroMismatch(kcal, macros)) return null;
+  return (
+    <Text variant="caption" tone="muted">
+      {t('nutrition.mismatch', { kcal: String(macroKcal(macros)), pct: String(macroMismatchPct(kcal, macros)) })}
+    </Text>
+  );
+}

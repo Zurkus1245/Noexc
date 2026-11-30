@@ -1,4 +1,4 @@
-import type { ClientLinkSummary, CoachClient, CoachClientSummary, AccountExport } from '@noexcuse/contracts';
+import type { ClientLinkSummary, ClientStatus, CoachClient, CoachClientSummary, AccountExport } from '@noexcuse/contracts';
 import type {
   CoachClient as CoachClientRow,
   Invite as InviteRow,
@@ -27,13 +27,18 @@ export const toOwnInvite = (
 });
 
 // Only open links are listed to a coach, and an open link always has its client (DB check constraint).
-export const toClientSummary = (row: CoachClientRow, client: { displayName: string }): CoachClientSummary => {
+export const toClientSummary = (
+  row: CoachClientRow,
+  client: { displayName: string },
+  clientStatus: ClientStatus | null,
+): CoachClientSummary => {
   if (row.clientId === null) throw new Error(`open link ${row.id} has no client`);
   return {
     id: row.id,
     clientId: row.clientId,
     displayName: client.displayName,
     status: row.status,
+    clientStatus,
     createdAt: row.createdAt.toISOString(),
   };
 };

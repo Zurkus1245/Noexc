@@ -11,6 +11,8 @@ export default function ClientLayout() {
         <Tabs.Screen name="links" options={{ title: t('tabs.links') }} />
         <Tabs.Screen name="plan" options={{ title: t('tabs.plan') }} />
         <Tabs.Screen name="calendar" options={{ title: t('tabs.calendar') }} />
+        <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition') }} />
+        <Tabs.Screen name="progress" options={{ title: t('tabs.progress') }} />
         <Tabs.Screen name="redeem" options={{ title: t('tabs.redeem') }} />
         <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
         {/* Opened from the calendar, not a tab of its own. */}

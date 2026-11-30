@@ -41,7 +41,11 @@ function buildService(overrides: {
     transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({})),
     ...overrides.repo,
   };
-  const access = { filterVisibleLinks: vi.fn(async (_coachId: string, rows: unknown[]) => rows), ...overrides.access };
+  const access = {
+    filterVisibleLinks: vi.fn(async (_coachId: string, rows: unknown[]) => rows),
+    healthVisibleClients: vi.fn(async () => new Set<string>()),
+    ...overrides.access,
+  };
   const session = { findPublicProfiles: vi.fn(), ...overrides.session };
   const rateLimiter = { consume: vi.fn(async () => undefined) };
   const clock = { now: () => NOW };
@@ -56,6 +60,7 @@ function buildService(overrides: {
     codes,
     {} as LinkLifecycleHook,
     { record: vi.fn(async () => undefined) } as unknown as ProductEvents,
+    { findActivity: vi.fn(async () => new Map()) },
   );
 }
 

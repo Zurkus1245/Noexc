@@ -618,3 +618,48 @@ describe('workout logs', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/coach/clients/${CLIENT_ID}/workout-logs/${LOG_ID}`);
   });
 });
+
+describe('nutrition and body', () => {
+  const CLIENT_ID = 'c23e4567-e89b-42d3-a456-426614174000';
+  const DAY = { kcal: 1800, proteinG: 120.5, fatG: 60, carbsG: 200 };
+  const BODY = { weightKg: 78.4, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null };
+
+  it('puts a nutrition day by date', async () => {
+    const { client, fetch } = setup(json(200, { ...DAY, date: '2026-11-30', updatedAt: CREATED_AT }));
+
+    expect(await client.client.putNutritionDay('2026-11-30', DAY)).toMatchObject(DAY);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/client/nutrition/days/2026-11-30`);
+    expect(fetch.mock.calls[0]?.[1]?.method).toBe('PUT');
+  });
+
+  it('rejects an impossible date and kcal out of range before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.client.putNutritionDay('2026-02-30', DAY)).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await expect(client.client.putNutritionDay('2026-11-30', { ...DAY, kcal: 10001 })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a body entry without any measurement before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.client.putBodyEntry('2026-11-30', { ...BODY, weightKg: null })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('pages body entries with the cursor', async () => {
+    const page = { items: [{ ...BODY, date: '2026-11-30', updatedAt: CREATED_AT }], nextCursor: null };
+    const { client, fetch } = setup(json(200, page));
+
+    expect(await client.client.listBodyEntries({ cursor: 'abc' })).toEqual(page);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/client/body?limit=20&cursor=abc`);
+  });
+
+  it('reads the coach Today queue', async () => {
+    const queue = { items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-29' }] };
+    const { client, fetch } = setup(json(200, queue));
+
+    expect(await client.coach.getToday()).toEqual(queue);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/coach/today`);
+  });
+});

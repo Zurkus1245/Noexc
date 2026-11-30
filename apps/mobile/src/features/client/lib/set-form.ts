@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { LOG_LIMITS, PutSetLogRequestSchema, type Exercise, type PutSetLogRequest, type SetLog } from '@noexcuse/contracts';
+import { parseDecimal as toNumber } from '../../../shared/forms/number-input';
 
-// Text inputs hold strings; the contract schema decides validity after conversion, so form and API share one rule.
-// Decimal comma is accepted: Russian keyboards type «62,5».
-const toNumber = (value: string): number => (value.trim() === '' ? Number.NaN : Number(value.replace(',', '.')));
-
+// The contract schema decides validity after conversion, so form and API share one rule.
 export const SetFormSchema = z.object({
   reps: z.string().refine((value) => PutSetLogRequestSchema.shape.reps.safeParse(toNumber(value)).success),
   weight: z

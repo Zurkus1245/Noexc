@@ -142,6 +142,14 @@ export declare const CoachClientSchema: z.ZodObject<{
     }>, z.ZodLiteral<"unknown">]>>>;
 }, z.core.$strip>;
 export type CoachClient = z.infer<typeof CoachClientSchema>;
+export declare const CLIENT_STATUSES: readonly ["active", "missed", "waiting_plan", "paused"];
+export declare const ClientStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    missed: "missed";
+    paused: "paused";
+    active: "active";
+    waiting_plan: "waiting_plan";
+}>, z.ZodLiteral<"unknown">]>>;
+export type ClientStatus = z.infer<typeof ClientStatusSchema>;
 export declare const CoachClientSummarySchema: z.ZodObject<{
     id: z.ZodUUID;
     clientId: z.ZodUUID;
@@ -151,6 +159,12 @@ export declare const CoachClientSummarySchema: z.ZodObject<{
         active: "active";
         ended: "ended";
     }>, z.ZodLiteral<"unknown">]>>;
+    clientStatus: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        missed: "missed";
+        paused: "paused";
+        active: "active";
+        waiting_plan: "waiting_plan";
+    }>, z.ZodLiteral<"unknown">]>>>;
     createdAt: z.ZodISODateTime;
 }, z.core.$strip>;
 export type CoachClientSummary = z.infer<typeof CoachClientSummarySchema>;
@@ -164,6 +178,12 @@ export declare const CoachClientPageSchema: z.ZodObject<{
             active: "active";
             ended: "ended";
         }>, z.ZodLiteral<"unknown">]>>;
+        clientStatus: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            missed: "missed";
+            paused: "paused";
+            active: "active";
+            waiting_plan: "waiting_plan";
+        }>, z.ZodLiteral<"unknown">]>>>;
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
     nextCursor: z.ZodNullable<z.ZodString>;
@@ -221,6 +241,32 @@ export declare const ClientLinksPageSchema: z.ZodObject<{
     nextCursor: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export type ClientLinksPage = z.infer<typeof ClientLinksPageSchema>;
+export declare const TodayQueueItemSchema: z.ZodObject<{
+    clientId: z.ZodUUID;
+    displayName: z.ZodString;
+    clientStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        missed: "missed";
+        paused: "paused";
+        active: "active";
+        waiting_plan: "waiting_plan";
+    }>, z.ZodLiteral<"unknown">]>>;
+    since: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type TodayQueueItem = z.infer<typeof TodayQueueItemSchema>;
+export declare const TodayQueueResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        clientId: z.ZodUUID;
+        displayName: z.ZodString;
+        clientStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            missed: "missed";
+            paused: "paused";
+            active: "active";
+            waiting_plan: "waiting_plan";
+        }>, z.ZodLiteral<"unknown">]>>;
+        since: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type TodayQueueResponse = z.infer<typeof TodayQueueResponseSchema>;
 
 // common.d.ts
 import { z } from 'zod';
@@ -533,6 +579,37 @@ export declare const AccountExportSchema: z.ZodObject<{
         completedAt: z.ZodNullable<z.ZodISODateTime>;
         planChangedSince: z.ZodBoolean;
     }, z.core.$strip>>;
+    nutritionTargets: z.ZodArray<z.ZodObject<{
+        linkId: z.ZodUUID;
+        clientId: z.ZodUUID;
+        version: z.ZodNumber;
+        content: z.ZodNullable<z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+            text: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+        updatedAt: z.ZodNullable<z.ZodISODateTime>;
+        minKcalWarning: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+    nutritionDays: z.ZodArray<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        date: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    bodyEntries: z.ZodArray<z.ZodObject<{
+        weightKg: z.ZodNullable<z.ZodNumber>;
+        waistCm: z.ZodNullable<z.ZodNumber>;
+        chestCm: z.ZodNullable<z.ZodNumber>;
+        hipsCm: z.ZodNullable<z.ZodNumber>;
+        bicepsCm: z.ZodNullable<z.ZodNumber>;
+        date: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 export type AccountExport = z.infer<typeof AccountExportSchema>;
 
@@ -545,7 +622,9 @@ export * from './consent';
 export * from './errors';
 export * from './export';
 export * from './invite';
+export * from './nutrition';
 export * from './plan';
+export * from './progress';
 export * from './rate-limits';
 export * from './user';
 export * from './workout-log';
@@ -592,6 +671,120 @@ export declare const RedeemInviteRequestSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type RedeemInviteRequest = z.infer<typeof RedeemInviteRequestSchema>;
+
+// nutrition.d.ts
+import { z } from 'zod';
+export declare const NUTRITION_LIMITS: {
+    readonly kcalMin: 0;
+    readonly kcalMax: 10000;
+    readonly macroMinG: 0;
+    readonly targetMacroMaxG: 500;
+    readonly dayMacroMaxG: 1000;
+    readonly macroStepG: 0.1;
+    readonly textMax: 2000;
+    readonly macroTolerancePct: 10;
+};
+export declare const NutritionTargetContentSchema: z.ZodObject<{
+    kcal: z.ZodNumber;
+    proteinG: z.ZodNumber;
+    fatG: z.ZodNumber;
+    carbsG: z.ZodNumber;
+    text: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type NutritionTargetContent = z.infer<typeof NutritionTargetContentSchema>;
+export declare const NutritionTargetSchema: z.ZodObject<{
+    linkId: z.ZodUUID;
+    clientId: z.ZodUUID;
+    version: z.ZodNumber;
+    content: z.ZodNullable<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+    updatedAt: z.ZodNullable<z.ZodISODateTime>;
+    minKcalWarning: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+export type NutritionTarget = z.infer<typeof NutritionTargetSchema>;
+export declare const PutNutritionTargetRequestSchema: z.ZodObject<{
+    baseVersion: z.ZodNumber;
+    content: z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+export type PutNutritionTargetRequest = z.infer<typeof PutNutritionTargetRequestSchema>;
+export declare const NutritionDayValuesSchema: z.ZodObject<{
+    kcal: z.ZodNumber;
+    proteinG: z.ZodNumber;
+    fatG: z.ZodNumber;
+    carbsG: z.ZodNumber;
+}, z.core.$strip>;
+export type NutritionDayValues = z.infer<typeof NutritionDayValuesSchema>;
+export declare const NutritionDaySchema: z.ZodObject<{
+    kcal: z.ZodNumber;
+    proteinG: z.ZodNumber;
+    fatG: z.ZodNumber;
+    carbsG: z.ZodNumber;
+    date: z.ZodString;
+    updatedAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type NutritionDay = z.infer<typeof NutritionDaySchema>;
+export declare const ClientNutritionResponseSchema: z.ZodObject<{
+    targets: z.ZodArray<z.ZodObject<{
+        linkId: z.ZodUUID;
+        clientId: z.ZodUUID;
+        version: z.ZodNumber;
+        content: z.ZodNullable<z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+            text: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+        updatedAt: z.ZodNullable<z.ZodISODateTime>;
+        minKcalWarning: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+    days: z.ZodArray<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        date: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    minKcalWarning: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+export type ClientNutritionResponse = z.infer<typeof ClientNutritionResponseSchema>;
+export declare const CoachNutritionResponseSchema: z.ZodObject<{
+    target: z.ZodObject<{
+        linkId: z.ZodUUID;
+        clientId: z.ZodUUID;
+        version: z.ZodNumber;
+        content: z.ZodNullable<z.ZodObject<{
+            kcal: z.ZodNumber;
+            proteinG: z.ZodNumber;
+            fatG: z.ZodNumber;
+            carbsG: z.ZodNumber;
+            text: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+        updatedAt: z.ZodNullable<z.ZodISODateTime>;
+        minKcalWarning: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+    days: z.ZodArray<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        date: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type CoachNutritionResponse = z.infer<typeof CoachNutritionResponseSchema>;
 
 // plan.d.ts
 import { z } from 'zod';
@@ -772,6 +965,53 @@ export declare const ClientPlansResponseSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type ClientPlansResponse = z.infer<typeof ClientPlansResponseSchema>;
+
+// progress.d.ts
+import { z } from 'zod';
+export declare const BODY_LIMITS: {
+    readonly weightKgMin: 20;
+    readonly weightKgMax: 400;
+    readonly cmMin: 10;
+    readonly cmMax: 250;
+    readonly step: 0.1;
+};
+export declare const BODY_MEASUREMENTS: readonly ["weightKg", "waistCm", "chestCm", "hipsCm", "bicepsCm"];
+export type BodyMeasurement = (typeof BODY_MEASUREMENTS)[number];
+export declare const BodyEntryValuesSchema: z.ZodObject<{
+    weightKg: z.ZodNullable<z.ZodNumber>;
+    waistCm: z.ZodNullable<z.ZodNumber>;
+    chestCm: z.ZodNullable<z.ZodNumber>;
+    hipsCm: z.ZodNullable<z.ZodNumber>;
+    bicepsCm: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+export type BodyEntryValues = z.infer<typeof BodyEntryValuesSchema>;
+export declare const BodyEntrySchema: z.ZodObject<{
+    weightKg: z.ZodNullable<z.ZodNumber>;
+    waistCm: z.ZodNullable<z.ZodNumber>;
+    chestCm: z.ZodNullable<z.ZodNumber>;
+    hipsCm: z.ZodNullable<z.ZodNumber>;
+    bicepsCm: z.ZodNullable<z.ZodNumber>;
+    date: z.ZodString;
+    updatedAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type BodyEntry = z.infer<typeof BodyEntrySchema>;
+export declare const BodyEntriesPageSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        weightKg: z.ZodNullable<z.ZodNumber>;
+        waistCm: z.ZodNullable<z.ZodNumber>;
+        chestCm: z.ZodNullable<z.ZodNumber>;
+        hipsCm: z.ZodNullable<z.ZodNumber>;
+        bicepsCm: z.ZodNullable<z.ZodNumber>;
+        date: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    nextCursor: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type BodyEntriesPage = z.infer<typeof BodyEntriesPageSchema>;
+export declare const ClientProgressResponseSchema: z.ZodObject<{
+    coachSeesHealthData: z.ZodBoolean;
+}, z.core.$strip>;
+export type ClientProgressResponse = z.infer<typeof ClientProgressResponseSchema>;
 
 // rate-limits.d.ts
 export declare const RATE_LIMITS: {

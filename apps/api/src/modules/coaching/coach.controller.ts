@@ -5,6 +5,7 @@ import {
   type PageQuery,
   PageQuerySchema,
   UuidSchema,
+  type TodayQueueResponse,
   type User,
 } from '@noexcuse/contracts';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
@@ -29,5 +30,15 @@ export class CoachClientsController {
     @Param('clientId', new ZodValidationPipe(UuidSchema)) clientId: string,
   ): Promise<CoachClientDetail> {
     return this.coaching.getClientDetail(user, clientId);
+  }
+}
+
+@Controller('coach/today')
+export class CoachTodayController {
+  constructor(private readonly coaching: CoachingService) {}
+
+  @Get()
+  queue(@CurrentUser() user: User): Promise<TodayQueueResponse> {
+    return this.coaching.todayQueue(user);
   }
 }

@@ -8,6 +8,8 @@ import { CoachingService } from '../coaching/coaching.service';
 import { profileRequired, SessionService } from '../auth/session/session.service';
 import { toUser } from '../auth/session/user.mapper';
 import { PlansService } from '../plans/plans.service';
+import { NutritionService } from '../nutrition/nutrition.service';
+import { ProgressService } from '../progress/progress.service';
 import { WorkoutLogsService } from '../workout-logs/workout-logs.service';
 import { IdentityRepository } from './identity.repository';
 
@@ -23,6 +25,8 @@ export class IdentityService {
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly plans: PlansService,
     private readonly workoutLogs: WorkoutLogsService,
+    private readonly nutrition: NutritionService,
+    private readonly progress: ProgressService,
   ) {}
 
   async createProfile(authSubject: string, profile: CreateProfileRequest): Promise<User> {
@@ -48,9 +52,11 @@ export class IdentityService {
 
   async exportAccount(user: User): Promise<AccountExport> {
     const [consents, coaching] = await Promise.all([this.consents.list(user.id), this.coaching.exportAccountData(user.id)]);
-    const [health, logs] = await Promise.all([
+    const [health, logs, nutrition, body] = await Promise.all([
       this.plans.exportClientData(user.id, user.timezone, coaching.links),
       this.workoutLogs.exportClientData(user.id),
+      this.nutrition.exportClientData(user.id, coaching.links),
+      this.progress.exportClientData(user.id),
     ]);
     return {
       exportedAt: this.clock.now().toISOString(),
@@ -61,6 +67,8 @@ export class IdentityService {
       plans: health.plans,
       calendarEntries: health.calendarEntries,
       workoutLogs: logs.workoutLogs,
+      ...nutrition,
+      ...body,
     };
   }
 

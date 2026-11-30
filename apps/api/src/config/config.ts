@@ -21,6 +21,8 @@ const EnvSchema = z
     AUTH_AUDIENCE: z.string().min(1),
     AUTH_JWKS_URL: z.url({ protocol: /^https?$/ }),
     LOCAL_AUTH_PRIVATE_KEY_PEM: z.string().optional(),
+    // Specialist-approved low-calorie threshold (BR-NUT-001, BR-SAFETY-003). Unset: the warning is off everywhere.
+    NUTRITION_MIN_KCAL: z.coerce.number().int().positive().optional(),
   })
   .superRefine((env, ctx) => {
     if (!isAllowedJwksUrl(env.AUTH_JWKS_URL, env.AUTH_MODE)) {
@@ -78,6 +80,7 @@ export type AppConfig = {
     jwksUrl: string;
   };
   localAuthPrivateKeyPem: string | undefined;
+  nutritionMinKcal: number | null;
 };
 
 export const CONFIG = Symbol('CONFIG');
@@ -110,5 +113,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       jwksUrl: data.AUTH_JWKS_URL,
     },
     localAuthPrivateKeyPem: data.LOCAL_AUTH_PRIVATE_KEY_PEM,
+    nutritionMinKcal: data.NUTRITION_MIN_KCAL ?? null,
   };
 }

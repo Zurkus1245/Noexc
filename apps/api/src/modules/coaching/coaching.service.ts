@@ -4,16 +4,21 @@ import {
   type ClientLinksPage,
   type CoachClient,
   type CoachClientDetail,
+  type ClientStatus,
   type CoachClientPage,
   type CreateInviteResponse,
+  type LocalDate,
   type PageQuery,
   RATE_LIMITS,
   RedeemInviteBodySchema,
+  type TodayQueueItem,
+  type TodayQueueResponse,
   type User,
 } from '@noexcuse/contracts';
 import {
   type LinkAction,
   type LinkActor,
+  clientStatus,
   inviteExpiresAt,
   inviteState,
   missingRequiredForRedeem,
@@ -32,6 +37,7 @@ import { CoachingRepository } from './coaching.repository';
 import { AccessPolicy } from './access-policy.service';
 import { ProductEvents } from '../../infra/product-events/product-events.service';
 import { LINK_LIFECYCLE_HOOK, type LinkLifecycleHook } from './link-lifecycle';
+import { CLIENT_ACTIVITY_READER, type ClientActivityReader } from './client-activity';
 import { toClientLinkSummary, toClientSummary, toCoachClient, toOwnInvite } from './coaching.mapper';
 import { type LinkCursor, decodeCursor, encodeCursor } from './pagination';
 import { type InviteCodeGenerator, INVITE_CODE_GENERATOR, hashInviteCode } from './invite-code';
@@ -41,6 +47,12 @@ const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
 // Upper bound on batches one list request reads while skipping clients who withdrew coach_access.
 export const MAX_LINK_SCAN_BATCHES = 5;
+
+// Reasons that put a client into the Today queue, in display order (misses first).
+const QUEUE_ORDER: readonly ClientStatus[] = ['missed', 'waiting_plan'];
+const QUEUE_STATUSES: ReadonlySet<ClientStatus> = new Set(QUEUE_ORDER);
+const byQueueOrder = (a: TodayQueueItem, b: TodayQueueItem): number =>
+  QUEUE_ORDER.indexOf(a.clientStatus) - QUEUE_ORDER.indexOf(b.clientStatus) || a.displayName.localeCompare(b.displayName);
 
 type OpenLinkRow = Awaited<ReturnType<CoachingRepository['listOpenLinksOfCoach']>>[number];
 
@@ -56,6 +68,7 @@ export class CoachingService {
     @Inject(INVITE_CODE_GENERATOR) private readonly codes: InviteCodeGenerator,
     @Inject(LINK_LIFECYCLE_HOOK) private readonly lifecycle: LinkLifecycleHook,
     private readonly events: ProductEvents,
+    @Inject(CLIENT_ACTIVITY_READER) private readonly activity: ClientActivityReader,
   ) {}
 
   async createInvite(coach: User): Promise<CreateInviteResponse> {
@@ -125,14 +138,57 @@ export class CoachingService {
     const after = query.cursor === undefined ? null : decodeCursor(query.cursor);
     const page = await this.visibleLinkPage(coach.id, after, query.limit);
     const clients = await this.session.findPublicProfiles(presentIds(page.items.map((row) => row.clientId)));
+    const statuses = await this.statusesOf(page.items, clients);
     return {
       items: page.items.flatMap((row) => {
         // The client deleted their account after the link was read; that deletion has already ended the link.
         const client = row.clientId === null ? undefined : clients.get(row.clientId);
-        return client === undefined ? [] : [toClientSummary(row, client)];
+        return client === undefined ? [] : [toClientSummary(row, client, statuses.get(row.id)?.clientStatus ?? null)];
       }),
       nextCursor: page.next === null ? null : encodeCursor(page.next),
     };
+  }
+
+  // "Today — who needs a reaction": every visible client with a miss or without a plan ahead, misses first.
+  // Computed live on each request, so the answer is never a stale stored counter.
+  async todayQueue(coach: User): Promise<TodayQueueResponse> {
+    assertRole(coach, 'coach');
+    const links = await this.access.filterVisibleLinks(coach.id, await this.repo.listAllOpenLinksOfCoach(coach.id));
+    const clients = await this.session.findPublicProfiles(presentIds(links.map((row) => row.clientId)));
+    const statuses = await this.statusesOf(links, clients);
+    const items = links.flatMap((row) => {
+      const client = row.clientId === null ? undefined : clients.get(row.clientId);
+      const status = statuses.get(row.id);
+      if (client === undefined || status === undefined || !QUEUE_STATUSES.has(status.clientStatus)) return [];
+      return [{ clientId: client.id, displayName: client.displayName, clientStatus: status.clientStatus, since: status.since }];
+    });
+    return { items: items.sort(byQueueOrder) };
+  }
+
+  // Client status per link, only for clients whose health data the coach may see (training status is health data).
+  private async statusesOf(
+    rows: readonly OpenLinkRow[],
+    clients: ReadonlyMap<string, { id: string; timezone: string }>,
+  ): Promise<Map<string, { clientStatus: ClientStatus; since: LocalDate | null }>> {
+    const healthVisible = await this.access.healthVisibleClients(presentIds(rows.map((row) => row.clientId)));
+    const requests = rows.flatMap((row) => {
+      const client = row.clientId === null ? undefined : clients.get(row.clientId);
+      if (client === undefined || !healthVisible.has(client.id)) return [];
+      return [{ linkId: row.id, clientTimezone: client.timezone, paused: row.status === 'paused', linkStatus: row.status }];
+    });
+    const activity = await this.activity.findActivity(requests);
+    return new Map(
+      requests.map((request) => {
+        const found = activity.get(request.linkId);
+        const status = clientStatus({
+          linkStatus: request.linkStatus,
+          lastFinishedAssigned: found?.lastFinished?.status ?? null,
+          hasEntryFromToday: found?.hasEntryFromToday ?? false,
+        });
+        const since = status === 'missed' ? (found?.lastFinished?.date ?? null) : null;
+        return [request.linkId, { clientStatus: status, since }];
+      }),
+    );
   }
 
   // Keyset scan that skips links whose client no longer grants coach_access, so a page holds only visible clients.

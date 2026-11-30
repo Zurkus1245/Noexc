@@ -9,10 +9,12 @@ import { CoachingModule } from './modules/coaching/coaching.module';
 import { LocalAuthModule } from './modules/auth/local/local-auth.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PlansModule } from './modules/plans/plans.module';
+import { NutritionModule } from './modules/nutrition/nutrition.module';
+import { ProgressModule } from './modules/progress/progress.module';
 import { WorkoutLogsModule } from './modules/workout-logs/workout-logs.module';
 
 @Module({
-  imports: [ClockModule, CommonModule, InfraModule, AuthModule, IdentityModule, CoachingModule, PlansModule, WorkoutLogsModule],
+  imports: [ClockModule, CommonModule, InfraModule, AuthModule, IdentityModule, CoachingModule, PlansModule, WorkoutLogsModule, NutritionModule, ProgressModule],
 })
 export class AppModule {
   // The config is passed in, not read here: the environment is validated once, before any module is wired.

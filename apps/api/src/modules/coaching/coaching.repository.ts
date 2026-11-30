@@ -94,6 +94,14 @@ export class CoachingRepository {
     });
   }
 
+  // Every open link of a coach, for the Today queue (computed over the whole client base on each request).
+  listAllOpenLinksOfCoach(coachId: string) {
+    return this.prisma.coachClient.findMany({
+      where: { coachId, status: { not: 'ended' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
   // Ended links stay visible to their client, so this list is not filtered by status.
   listLinksOfClient(clientId: string, after: LinkCursor | null, take: number) {
     return this.prisma.coachClient.findMany({

@@ -5,3 +5,6 @@ export * from './link';
 export * from './plan';
 export * from './access-policy';
 export * from './workout-log';
+export * from './client-status';
+export * from './nutrition';
+export * from './progress';

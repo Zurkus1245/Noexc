@@ -123,4 +123,31 @@ export class PlansRepository {
     await tx.planVersion.deleteMany({ where: { link: { is: { clientId } } } });
     await tx.calendarEntry.deleteMany({ where: { clientId } });
   }
+
+  // Links (of the given cutoffs) that have an entry dated on or after their cutoff: one statement.
+  async linksWithEntryFrom(cutoffs: readonly { linkId: string; from: Date }[]): Promise<Set<string>> {
+    if (cutoffs.length === 0) return new Set();
+    const rows = await this.prisma.$queryRaw<{ linkId: string }[]>`
+      SELECT DISTINCT e."linkId"
+      FROM "CalendarEntry" e
+      JOIN (VALUES ${cutoffValues(cutoffs)}) AS c("linkId", "from")
+        ON e."linkId" = c."linkId" AND e."date" >= c."from"`;
+    return new Set(rows.map((row) => row.linkId));
+  }
+
+  // The latest entry dated before each link's cutoff (the last finished assigned day): one statement.
+  latestEntriesBefore(cutoffs: readonly { linkId: string; from: Date }[]) {
+    if (cutoffs.length === 0) return Promise.resolve([]);
+    return this.prisma.$queryRaw<{ id: string; linkId: string; date: Date }[]>`
+      SELECT DISTINCT ON (e."linkId") e."id", e."linkId", e."date"
+      FROM "CalendarEntry" e
+      JOIN (VALUES ${cutoffValues(cutoffs)}) AS c("linkId", "from")
+        ON e."linkId" = c."linkId" AND e."date" < c."from"
+      ORDER BY e."linkId", e."date" DESC, e."createdAt" DESC`;
+  }
+}
+
+// Per-link cutoff dates as a VALUES list, bound as parameters.
+function cutoffValues(cutoffs: readonly { linkId: string; from: Date }[]) {
+  return Prisma.join(cutoffs.map((cutoff) => Prisma.sql`(${cutoff.linkId}::uuid, ${cutoff.from}::date)`));
 }

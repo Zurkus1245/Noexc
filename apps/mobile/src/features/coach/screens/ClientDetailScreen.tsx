@@ -1,11 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Avatar, Button, Card, ListRow, Screen, Text, spacing } from '@noexcuse/ui';
+import { todayInTimeZone } from '@noexcuse/domain';
 import { StyleSheet, View } from 'react-native';
 import { isNotFoundError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
+import { BodyEntriesCard } from '../components/BodyEntriesCard';
+import { NutritionTargetCard } from '../components/NutritionTargetCard';
 import { useCoachClient } from '../hooks/useCoachActions';
 
 export function ClientDetailScreen() {
@@ -33,7 +36,7 @@ export function ClientDetailScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scroll>
       <View style={styles.profile}>
         <Avatar name={detail.data.client.displayName} size="lg" />
         <Text variant="title" accessibilityRole="header">
@@ -52,6 +55,8 @@ export function ClientDetailScreen() {
           onPress={() => router.push({ pathname: '/clients/[clientId]/calendar', params: { clientId } })}
         />
       </Card>
+      <NutritionTargetCard clientId={clientId} today={todayInTimeZone(detail.data.client.timezone, new Date())} />
+      <BodyEntriesCard clientId={clientId} />
     </Screen>
   );
 }

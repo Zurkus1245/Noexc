@@ -38,3 +38,27 @@ export const workoutLogQuery = (api: ApiClient, logId: string) =>
     queryKey: workoutLogQueryKey(logId),
     queryFn: () => api.client.getWorkoutLog(logId),
   });
+
+export const nutritionQueryKey = ['client', 'nutrition'] as const;
+export const bodyQueryKey = ['client', 'body'] as const;
+export const progressQueryKey = ['client', 'progress'] as const;
+
+export const nutritionQuery = (api: ApiClient, range: CalendarRange) =>
+  queryOptions({
+    queryKey: [...nutritionQueryKey, range.from, range.to],
+    queryFn: () => api.client.getNutrition(range),
+  });
+
+export const bodyQuery = (api: ApiClient) =>
+  infiniteQueryOptions({
+    queryKey: bodyQueryKey,
+    queryFn: ({ pageParam }) => api.client.listBodyEntries({ cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+
+export const progressQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: progressQueryKey,
+    queryFn: () => api.client.getProgress(),
+  });

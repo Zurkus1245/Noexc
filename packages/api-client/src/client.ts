@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import {
   AccountExportSchema,
+  BodyEntriesPageSchema,
+  BodyEntrySchema,
+  BodyEntryValuesSchema,
   CalendarEntriesResponseSchema,
   CalendarEntrySchema,
   CalendarRangeQuerySchema,
+  ClientNutritionResponseSchema,
   ClientPlansResponseSchema,
+  ClientProgressResponseSchema,
+  CoachNutritionResponseSchema,
   ClientLinksPageSchema,
   CoachClientDetailSchema,
   CoachClientPageSchema,
@@ -15,18 +21,24 @@ import {
   CreateInviteResponseSchema,
   CreateProfileRequestSchema,
   GrantConsentRequestSchema,
+  LocalDateSchema,
   LocalTokenRequestSchema,
   LocalTokenResponseSchema,
   MoveCalendarEntryRequestSchema,
+  NutritionDaySchema,
+  NutritionDayValuesSchema,
+  NutritionTargetSchema,
   PageQuerySchema,
   PlanSchema,
   PlanVersionSummarySchema,
   PlanVersionsPageSchema,
+  PutNutritionTargetRequestSchema,
   PutPlanRequestSchema,
   PutSetLogRequestSchema,
   RedeemInviteRequestSchema,
   SetLogSchema,
   StartWorkoutLogRequestSchema,
+  TodayQueueResponseSchema,
   UpdateProfileRequestSchema,
   UserSchema,
   UuidSchema,
@@ -34,6 +46,11 @@ import {
 } from '@noexcuse/contracts';
 import {
   API_PATHS,
+  bodyEntryPath,
+  coachBodyPath,
+  coachNutritionPath,
+  coachNutritionTargetPath,
+  nutritionDayPath,
   coachCalendarEntryPath,
   coachCalendarPath,
   coachClientPath,
@@ -78,6 +95,7 @@ export const createApiClient = (options: ApiClientOptions) => {
     opts?.idempotencyKey === undefined ? undefined : parseRequest(UuidSchema, opts.idempotencyKey);
   const idOf = (id: string): string => parseRequest(UuidSchema, id);
   const versionOf = (version: number): number => parseRequest(PlanVersionSummarySchema.shape.version, version);
+  const dateOf = (date: string): string => parseRequest(LocalDateSchema, date);
 
   const pageParams = (query: z.input<typeof PageQuerySchema>): URLSearchParams => {
     const page = parseRequest(PageQuerySchema, query);
@@ -295,6 +313,29 @@ export const createApiClient = (options: ApiClientOptions) => {
           WorkoutLogSchema,
           await send({ method: 'GET', path: coachWorkoutLogPath(idOf(clientId), idOf(logId)), auth: AUTHENTICATED }),
         ),
+      getNutrition: async (clientId: string, range: z.input<typeof CalendarRangeQuerySchema>) =>
+        parseResponse(
+          CoachNutritionResponseSchema,
+          await send({ method: 'GET', path: coachNutritionPath(idOf(clientId)), auth: AUTHENTICATED, query: rangeParams(range) }),
+        ),
+      putNutritionTarget: async (clientId: string, body: z.input<typeof PutNutritionTargetRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          NutritionTargetSchema,
+          await send({
+            method: 'PUT',
+            path: coachNutritionTargetPath(idOf(clientId)),
+            auth: AUTHENTICATED,
+            body: parseRequest(PutNutritionTargetRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
+        ),
+      listBodyEntries: async (clientId: string, query: z.input<typeof PageQuerySchema> = {}) =>
+        parseResponse(
+          BodyEntriesPageSchema,
+          await send({ method: 'GET', path: coachBodyPath(idOf(clientId)), auth: AUTHENTICATED, query: pageParams(query) }),
+        ),
+      getToday: async () =>
+        parseResponse(TodayQueueResponseSchema, await send({ method: 'GET', path: API_PATHS.coachToday, auth: AUTHENTICATED })),
     },
 
     client: {
@@ -340,6 +381,35 @@ export const createApiClient = (options: ApiClientOptions) => {
       deleteSet: async (logId: string, setId: string): Promise<void> => {
         await send({ method: 'DELETE', path: workoutLogSetPath(idOf(logId), idOf(setId)), auth: AUTHENTICATED });
       },
+      getNutrition: async (range: z.input<typeof CalendarRangeQuerySchema>) =>
+        parseResponse(
+          ClientNutritionResponseSchema,
+          await send({ method: 'GET', path: API_PATHS.clientNutrition, auth: AUTHENTICATED, query: rangeParams(range) }),
+        ),
+      // PUT by date: the date is the record's identity, so a retry replaces, never duplicates.
+      putNutritionDay: async (date: string, body: z.input<typeof NutritionDayValuesSchema>) =>
+        parseResponse(
+          NutritionDaySchema,
+          await send({ method: 'PUT', path: nutritionDayPath(dateOf(date)), auth: AUTHENTICATED, body: parseRequest(NutritionDayValuesSchema, body) }),
+        ),
+      deleteNutritionDay: async (date: string): Promise<void> => {
+        await send({ method: 'DELETE', path: nutritionDayPath(dateOf(date)), auth: AUTHENTICATED });
+      },
+      listBodyEntries: async (query: z.input<typeof PageQuerySchema> = {}) =>
+        parseResponse(
+          BodyEntriesPageSchema,
+          await send({ method: 'GET', path: API_PATHS.clientBody, auth: AUTHENTICATED, query: pageParams(query) }),
+        ),
+      putBodyEntry: async (date: string, body: z.input<typeof BodyEntryValuesSchema>) =>
+        parseResponse(
+          BodyEntrySchema,
+          await send({ method: 'PUT', path: bodyEntryPath(dateOf(date)), auth: AUTHENTICATED, body: parseRequest(BodyEntryValuesSchema, body) }),
+        ),
+      deleteBodyEntry: async (date: string): Promise<void> => {
+        await send({ method: 'DELETE', path: bodyEntryPath(dateOf(date)), auth: AUTHENTICATED });
+      },
+      getProgress: async () =>
+        parseResponse(ClientProgressResponseSchema, await send({ method: 'GET', path: API_PATHS.clientProgress, auth: AUTHENTICATED })),
       completeWorkoutLog: async (logId: string, body: z.input<typeof CompleteWorkoutLogRequestSchema>, opts?: MutationOptions) =>
         parseResponse(
           WorkoutLogSchema,
