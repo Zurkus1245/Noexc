@@ -17,7 +17,8 @@ const styles = StyleSheet.create({
 });
 
 const VARIANT_STYLE = StyleSheet.create({
-  solid: { backgroundColor: colors.surface },
+  // The prototype's glass card: a solid surface with a lighter top edge.
+  solid: { backgroundColor: colors.surface, borderTopWidth: borders.hairline, borderTopColor: colors.highlight },
   // Empty states: a dashed frame reads as "nothing here yet" rather than as content.
   outline: { borderWidth: borders.control, borderStyle: 'dashed', borderColor: colors.border },
   accent: {

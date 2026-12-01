@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     backgroundColor: colors.accent,
   },
-  todayText: { color: colors.accentContrast, fontWeight: typography.heading.fontWeight },
+  todayText: { color: colors.accentContrast, fontFamily: typography.heading.fontFamily },
 });

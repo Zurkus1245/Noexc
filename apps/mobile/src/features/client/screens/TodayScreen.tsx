@@ -1,36 +1,40 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
-import type { LocalDate } from '@noexcuse/contracts';
+import { Avatar, Button, Card, Meter, Screen, ScreenHeader, Text, WeekStrip, spacing } from '@noexcuse/ui';
+import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { dayIntakeKcal } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
+import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
 import { t } from '../../../shared/i18n';
-import { MyTodayGate } from '../../account/components/MyTodayGate';
+import { weekEnd } from '../../../shared/week';
+import { useMe } from '../../account/hooks/useMe';
 import { CalendarEntryCard } from '../components/CalendarEntryCard';
 import { formatDayHeading } from '../lib/calendar-format';
+import { groupByDate, toWeekDays, weekProgress } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { useBodyEntries, useMyNutrition } from '../hooks/useHealthRecords';
 
-// The client's home: today's workouts, food eaten against the target, last weight. Every block reads existing data.
+// The client's home (prototype c-today): the week at a glance, the chosen day's workouts, food eaten against the
+// target, the latest weight. Every block reads existing data and fails on its own.
 export function TodayScreen() {
-  return <MyTodayGate>{(today) => <Today today={today} />}</MyTodayGate>;
+  const me = useMe(true);
+  if (me.isError) {
+    return (
+      <Screen>
+        <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
+      </Screen>
+    );
+  }
+  if (me.data === undefined) return <LoadingView />;
+  return <Today timeZone={me.data.timezone} name={me.data.displayName} />;
 }
 
-function Today({ today }: { readonly today: LocalDate }) {
-  return (
-    <Screen scroll>
-      <ScreenHeader title={t('tabs.today')} eyebrow={formatDayHeading(today)} />
-      <WorkoutBlock today={today} />
-      <FoodBlock today={today} />
-      <WeightBlock />
-    </Screen>
-  );
-}
-
-function WorkoutBlock({ today }: { readonly today: LocalDate }) {
-  const calendar = useMyCalendar({ from: today, to: today });
+function Today({ timeZone, name }: { readonly timeZone: string; readonly name: string }) {
+  const { weekStart, days, today } = useWeekNavigation(timeZone);
+  const [selected, setSelected] = useState<LocalDate>(today);
+  const calendar = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
   // The coach may schedule or move a workout while the app is elsewhere: each focus refetches.
   useFocusEffect(
     useCallback(() => {
@@ -38,9 +42,38 @@ function WorkoutBlock({ today }: { readonly today: LocalDate }) {
     }, [calendar.refetch]),
   );
 
-  if (calendar.isError) return <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} />;
-  if (calendar.data === undefined) return <LoadingView />;
-  const entries = calendar.data.items;
+  const entries = calendar.data?.items ?? [];
+  const entriesByDate = groupByDate(entries);
+  const progress = weekProgress(entries);
+  return (
+    <Screen scroll>
+      <ScreenHeader
+        title={t('tabs.today')}
+        eyebrow={formatDayHeading(today)}
+        trailing={<Avatar name={name} />}
+      />
+      {calendar.isSuccess ? (
+        <Text variant="caption" tone="muted">
+          {t('clientToday.weekProgress', { done: String(progress.done), total: String(progress.total) })}
+        </Text>
+      ) : null}
+      <WeekStrip days={toWeekDays(days, entriesByDate, today)} selectedKey={selected} onSelect={setSelected} />
+      {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+      {calendar.isPending ? <LoadingView /> : null}
+      {calendar.isSuccess ? <DayWorkouts date={selected} today={today} entries={entriesByDate.get(selected) ?? []} /> : null}
+      <FoodCard today={today} />
+      <WeightCard />
+    </Screen>
+  );
+}
+
+interface DayWorkoutsProps {
+  readonly date: LocalDate;
+  readonly today: LocalDate;
+  readonly entries: readonly CalendarEntry[];
+}
+
+function DayWorkouts({ date, today, entries }: DayWorkoutsProps) {
   if (entries.length === 0) {
     return (
       <Card variant="outline">
@@ -50,43 +83,45 @@ function WorkoutBlock({ today }: { readonly today: LocalDate }) {
   }
   return (
     <View style={styles.block}>
-      <Text variant="label">{t('clientToday.workout')}</Text>
       {entries.map((entry) => (
-        <CalendarEntryCard key={entry.id} entry={entry} isToday />
+        <CalendarEntryCard key={entry.id} entry={entry} isToday={date === today} />
       ))}
     </View>
   );
 }
 
-function FoodBlock({ today }: { readonly today: LocalDate }) {
+function FoodCard({ today }: { readonly today: LocalDate }) {
   const router = useRouter();
   const nutrition = useMyNutrition({ from: today, to: today });
 
   if (nutrition.isError) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
-  if (nutrition.data === undefined) return <LoadingView />;
+  if (nutrition.data === undefined) return null;
   const { entries, days, targets } = nutrition.data;
-  const eaten = String(dayIntakeKcal(entries, days.find((day) => day.date === today)?.kcal ?? null));
+  const eaten = dayIntakeKcal(entries, days.find((day) => day.date === today)?.kcal ?? null);
   const target = targets[0]?.content?.kcal;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/nutrition')}>
       <Card>
         <View style={styles.row}>
           <Text variant="label">{t('clientToday.food')}</Text>
-          <Text tone="muted">
-            {target === undefined ? t('clientToday.eatenNoTarget', { eaten }) : t('clientToday.eaten', { eaten, target: String(target) })}
+          <Text variant="caption" tone="muted">
+            {target === undefined
+              ? t('clientToday.eatenNoTarget', { eaten: String(eaten) })
+              : t('clientToday.eaten', { eaten: String(eaten), target: String(target) })}
           </Text>
         </View>
+        {target === undefined ? null : <Meter value={eaten / target} accessibilityLabel={t('clientToday.foodMeter')} />}
       </Card>
     </Pressable>
   );
 }
 
-function WeightBlock() {
+function WeightCard() {
   const router = useRouter();
   const body = useBodyEntries();
 
   if (body.isError) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
-  if (body.data === undefined) return <LoadingView />;
+  if (body.data === undefined) return null;
   // Entries come newest first; the latest one with a weight is the current weight.
   const weightKg = body.data.pages.flatMap((page) => page.items).find((entry) => entry.weightKg !== null)?.weightKg ?? null;
   return (
@@ -94,7 +129,9 @@ function WeightBlock() {
       <View style={styles.row}>
         <View>
           <Text variant="label">{t('clientToday.weight')}</Text>
-          <Text tone="muted">{weightKg === null ? t('clientToday.noWeight') : t('clientToday.weightValue', { kg: String(weightKg) })}</Text>
+          <Text variant="caption" tone="muted">
+            {weightKg === null ? t('clientToday.noWeight') : t('clientToday.weightValue', { kg: String(weightKg) })}
+          </Text>
         </View>
         <Button label={t('clientToday.addWeight')} variant="secondary" onPress={() => router.navigate('/progress')} />
       </View>

@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
-import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
@@ -11,6 +10,7 @@ import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
 import { CalendarDay } from '../components/CalendarDay';
 import { formatWeekRange } from '../lib/calendar-format';
+import { groupByDate } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 
 export function CalendarScreen() {
@@ -92,13 +92,6 @@ function WeekCalendar({ timeZone }: WeekCalendarProps) {
   );
 }
 
-function groupByDate(entries: readonly CalendarEntry[]): Map<LocalDate, CalendarEntry[]> {
-  const grouped = new Map<LocalDate, CalendarEntry[]>();
-  for (const entry of entries) {
-    grouped.set(entry.date, [...(grouped.get(entry.date) ?? []), entry]);
-  }
-  return grouped;
-}
 
 const styles = StyleSheet.create({
   list: { gap: spacing.lg, paddingBottom: spacing.xl },

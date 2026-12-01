@@ -1,4 +1,12 @@
+import {
+  GolosText_400Regular,
+  GolosText_500Medium,
+  GolosText_600SemiBold,
+  GolosText_700Bold,
+} from '@expo-google-fonts/golos-text';
+import { Oswald_600SemiBold } from '@expo-google-fonts/oswald';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { STATUS_BAR_STYLE } from '@noexcuse/ui';
 import { Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -9,11 +17,23 @@ import { queryClient } from '../src/shared/query/query-client';
 import { hydrateSession } from '../src/shared/session/session-store';
 import { navigationTheme } from '../src/shared/theme/navigation-theme';
 
+// The family names here are the ones `fonts` in @noexcuse/ui refers to (ADR 0013).
+const BRAND_FONTS = {
+  GolosText_400Regular,
+  GolosText_500Medium,
+  GolosText_600SemiBold,
+  GolosText_700Bold,
+  Oswald_600SemiBold,
+};
+
 export default function RootLayout() {
+  // A font that fails to load falls back to the system font: the app stays usable, so only loading blocks.
+  const [fontsLoaded, fontError] = useFonts(BRAND_FONTS);
   useEffect(() => {
     void hydrateSession();
   }, []);
 
+  if (!fontsLoaded && fontError === null) return null;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>

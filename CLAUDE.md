@@ -132,12 +132,17 @@ Rules above stay binding; this section says what exists.
   Prisma + Postgres 17, 11 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
   coach plan-vs-fact screen and weekly adherence; client Nutrition and Progress tabs; coach Today tab, client status,
-  nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food); token in SecureStore; dark theme only (ADR 0007, proposed).
+  nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
+  GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
+  Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,
+  WeekStrip); browser preview for development (ADR 0012); token in SecureStore (memory on web); dark theme only (ADR 0007).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
   workout (FR-WORK-005), personal records, offline outbox (ADR 0006 T2), automatic kcal calculation (removed from MVP),
-  barcode scanning (API exists, no camera dependency), progress charts, client "Today" screen, consent flow for a client without a coach, light theme, brand fonts, rename of app id/strings from NoExcuse.
+  barcode scanning (API exists, no camera dependency), progress charts, consent flow for a client without a coach,
+  light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
+  web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).
 - Product decisions: MVP is free (no payments, see §3); market Russia (ADR 0008). Subscription economics not worked out.

@@ -64,7 +64,8 @@ describe('client TodayScreen', () => {
     });
     await renderWithApi(<TodayScreen />);
 
-    expect(await screen.findByText('No workouts today')).toBeTruthy();
+    expect(await screen.findByText('No workouts on this day')).toBeTruthy();
+    expect(await screen.findByText('0 of 0 this week')).toBeTruthy();
     expect(await screen.findByText('750 / 2000 kcal')).toBeTruthy();
     expect(await screen.findByText('72.5 kg')).toBeTruthy();
   });

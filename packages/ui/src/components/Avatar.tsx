@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, radii } from '../tokens';
+import { borders, colors, radii } from '../tokens';
 import { Text } from './Text';
 
 const SIZE = { md: 40, lg: 72 } as const;
@@ -20,7 +20,7 @@ const initialsOf = (name: string): string =>
     .map((word) => word.charAt(0).toUpperCase())
     .join('');
 
-// Initials on the blue accent: blue marks people, orange marks actions. Decorative: the name is always shown beside it.
+// Initials on a raised surface with a hairline ring (prototype "av"). Decorative: the name is always shown beside it.
 export function Avatar({ name, size = 'md' }: AvatarProps) {
   const dimension = SIZE[size];
   return (
@@ -41,7 +41,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.info,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: borders.hairline,
+    borderColor: colors.highlight,
   },
-  initials: { color: colors.infoContrast },
+  initials: { color: colors.text },
 });

@@ -13,7 +13,8 @@
   },
   "peerDependencies": {
     "react": "catalog:",
-    "react-native": "catalog:"
+    "react-native": "catalog:",
+    "react-native-svg": "catalog:"
   },
   "dependencies": {
     "react-native-safe-area-context": "catalog:"
@@ -24,6 +25,7 @@
     "react": "catalog:",
     "react-native": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "react-native-svg": "catalog:"
   }
 }

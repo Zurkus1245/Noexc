@@ -10,6 +10,9 @@ export {
   typography,
   borders,
   tabBar,
+  fonts,
+  layout,
+  icon,
   TOUCH_TARGET_MIN_HEIGHT,
 } from './tokens';
 export type { Tokens, ColorToken, Palette, TypographyVariant } from './tokens';
@@ -25,3 +28,9 @@ export { Avatar, type AvatarProps, type AvatarSize } from './components/Avatar';
 export { Wordmark } from './components/Wordmark';
 export { OptionCard, type OptionCardProps } from './components/OptionCard';
 export { ListRow, type ListRowProps } from './components/ListRow';
+export { Icon, type IconProps } from './components/Icon';
+export { ICONS, type IconName } from './components/icons';
+export { Meter, type MeterProps } from './components/Meter';
+export { Pill, type PillProps } from './components/Pill';
+export { Stepper, type StepperProps } from './components/Stepper';
+export { WeekStrip, type WeekDay, type WeekDayMark, type WeekStripProps } from './components/WeekStrip';
