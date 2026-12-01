@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radii, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
+import { colors, glass, radii, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -11,17 +11,35 @@ export interface StepperProps {
   readonly decrementLabel: string;
   readonly incrementLabel: string;
   readonly disabled?: boolean;
+  // Shown after the value in muted text ("кг", "г").
+  readonly unit?: string;
+  // compact: small glass buttons for dense rows (workout sets, prototype "mini-stp"); regular: 48 pt (prototype "stp").
+  readonly size?: 'regular' | 'compact';
 }
 
+const COMPACT_BUTTON = 32;
+const COMPACT_ICON = 16;
+const REGULAR_ICON = 22;
+
 // − value + without the keyboard (weight, reps, grams). The caller owns the value, its step and its limits.
-export function Stepper({ value, onDecrement, onIncrement, decrementLabel, incrementLabel, disabled = false }: StepperProps) {
+export function Stepper({ value, onDecrement, onIncrement, decrementLabel, incrementLabel, disabled = false, unit, size = 'regular' }: StepperProps) {
+  const compact = size === 'compact';
+  const button = { width: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT, height: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT };
+  const iconSize = compact ? COMPACT_ICON : REGULAR_ICON;
   return (
     <View style={styles.row}>
-      <StepButton icon="minus" label={decrementLabel} onPress={onDecrement} disabled={disabled} />
-      <Text variant="label" style={styles.value}>
-        {value}
-      </Text>
-      <StepButton icon="plus" label={incrementLabel} onPress={onIncrement} disabled={disabled} />
+      <StepButton icon="minus" label={decrementLabel} onPress={onDecrement} disabled={disabled} style={button} iconSize={iconSize} />
+      <View style={[styles.valueBox, compact ? styles.compactValue : styles.regularValue]}>
+        <Text variant={compact ? 'label' : 'heading'} style={styles.number}>
+          {value}
+        </Text>
+        {unit === undefined ? null : (
+          <Text variant="micro" tone="muted">
+            {unit}
+          </Text>
+        )}
+      </View>
+      <StepButton icon="plus" label={incrementLabel} onPress={onIncrement} disabled={disabled} style={button} iconSize={iconSize} />
     </View>
   );
 }
@@ -31,9 +49,11 @@ interface StepButtonProps {
   readonly label: string;
   readonly onPress: () => void;
   readonly disabled: boolean;
+  readonly style: { width: number; height: number };
+  readonly iconSize: number;
 }
 
-function StepButton({ icon, label, onPress, disabled }: StepButtonProps) {
+function StepButton({ icon, label, onPress, disabled, style, iconSize }: StepButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,23 +61,23 @@ function StepButton({ icon, label, onPress, disabled }: StepButtonProps) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      hitSlop={(TOUCH_TARGET_MIN_HEIGHT - style.height) / 2}
+      style={({ pressed }) => [styles.button, style, pressed && styles.pressed]}
     >
-      <Icon name={icon} color={disabled ? colors.disabledText : colors.text} />
+      <Icon name={icon} size={iconSize} color={disabled ? colors.disabledText : colors.text} />
     </Pressable>
   );
 }
 
+const MIN_VALUE_COMPACT = 34;
+const MIN_VALUE_REGULAR = 64;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  value: { minWidth: TOUCH_TARGET_MIN_HEIGHT, textAlign: 'center' },
-  button: {
-    width: TOUCH_TARGET_MIN_HEIGHT,
-    height: TOUCH_TARGET_MIN_HEIGHT,
-    borderRadius: radii.full,
-    backgroundColor: colors.surfaceRaised,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  valueBox: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: spacing.xxs },
+  compactValue: { minWidth: MIN_VALUE_COMPACT },
+  regularValue: { minWidth: MIN_VALUE_REGULAR },
+  number: { fontVariant: ['tabular-nums'] },
+  button: { borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', ...glass.surface },
   pressed: { opacity: 0.85 },
 });

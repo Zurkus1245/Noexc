@@ -334,4 +334,25 @@ export const ru: Record<MessageKey, string> = {
   'food.disclaimer': "Значения справочные, это не медицинская рекомендация.",
   'food.coachDay': "{date} · по продуктам: {line}",
   'food.addTitle': "Добавить продукт",
+
+  // stage4:entry — keys for this area go below this line.
+
+
+  // stage4:client-today — keys for this area go below this line.
+
+
+  // stage4:workout — keys for this area go below this line.
+
+
+  // stage4:food — keys for this area go below this line.
+
+
+  // stage4:progress — keys for this area go below this line.
+
+
+  // stage4:profile — keys for this area go below this line.
+
+
+  // stage4:coach — keys for this area go below this line.
+
 };

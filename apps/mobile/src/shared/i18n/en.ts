@@ -332,6 +332,27 @@ export const en = {
   'food.disclaimer': "Values are reference data, not medical advice.",
   'food.coachDay': "{date} · from foods: {line}",
   'food.addTitle': "Add food",
+
+  // stage4:entry — keys for this area go below this line.
+
+
+  // stage4:client-today — keys for this area go below this line.
+
+
+  // stage4:workout — keys for this area go below this line.
+
+
+  // stage4:food — keys for this area go below this line.
+
+
+  // stage4:progress — keys for this area go below this line.
+
+
+  // stage4:profile — keys for this area go below this line.
+
+
+  // stage4:coach — keys for this area go below this line.
+
 } as const;
 
 export type MessageKey = keyof typeof en;
