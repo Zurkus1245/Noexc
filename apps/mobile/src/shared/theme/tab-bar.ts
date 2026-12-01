@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { Icon, borders, colors, layout, radii, tabBar, typography, type IconName } from '@noexcuse/ui';
+import { Icon, colors, glass, layout, radii, tabBar, typography, type IconName } from '@noexcuse/ui';
 import type { BottomTabNavigationOptions } from 'expo-router/tabs';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,15 +25,11 @@ export function useTabBarOptions(): BottomTabNavigationOptions {
       alignSelf: 'center',
       marginBottom: bottom + tabBar.inset,
       borderRadius: radii.full,
-      overflow: 'hidden',
-      borderTopWidth: borders.hairline,
-      borderWidth: borders.hairline,
-      borderColor: colors.divider,
-      borderTopColor: colors.highlight,
+      // Glass capsule as in the prototype; the navigator's default top border is removed.
+      borderTopWidth: 0,
       backgroundColor: colors.surface,
+      ...glass.surface,
     },
-    tabBarItemStyle: { borderRadius: radii.full },
-    tabBarActiveBackgroundColor: colors.surfaceRaised,
   };
 }
 

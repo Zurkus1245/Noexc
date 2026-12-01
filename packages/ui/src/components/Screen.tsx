@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, layout, spacing } from '../tokens';
+import { colors, glass, layout, spacing } from '../tokens';
 
 export interface ScreenProps extends ViewProps {
   readonly scroll?: boolean;
@@ -27,7 +27,8 @@ export function Screen({ scroll = false, style, children, ...rest }: ScreenProps
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  // The lit backdrop the glass surfaces catch light from (prototype phone background).
+  root: { flex: 1, backgroundColor: colors.background, ...glass.screen },
   content: {
     flexGrow: 1,
     width: '100%',

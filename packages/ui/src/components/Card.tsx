@@ -1,5 +1,5 @@
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import { borders, colors, radii, spacing } from '../tokens';
+import { borders, colors, glass, radii, spacing } from '../tokens';
 
 export type CardVariant = 'solid' | 'outline' | 'accent';
 
@@ -17,8 +17,8 @@ const styles = StyleSheet.create({
 });
 
 const VARIANT_STYLE = StyleSheet.create({
-  // The prototype's glass card: a solid surface with a lighter top edge.
-  solid: { backgroundColor: colors.surface, borderTopWidth: borders.hairline, borderTopColor: colors.highlight },
+  // Liquid glass from the prototypes; it needs the lit screen behind it (Screen) to read as glass.
+  solid: glass.surface,
   // Empty states: a dashed frame reads as "nothing here yet" rather than as content.
   outline: { borderWidth: borders.control, borderStyle: 'dashed', borderColor: colors.border },
   accent: {

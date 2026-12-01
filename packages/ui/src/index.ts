@@ -13,6 +13,7 @@ export {
   fonts,
   layout,
   icon,
+  glass,
   TOUCH_TARGET_MIN_HEIGHT,
 } from './tokens';
 export type { Tokens, ColorToken, Palette, TypographyVariant } from './tokens';

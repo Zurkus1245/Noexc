@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radii, spacing } from '../tokens';
+import { colors, glass, radii, spacing } from '../tokens';
 import { Text } from './Text';
 
 export interface SegmentedOption<T extends string> {
@@ -27,7 +27,7 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.selected]}
           >
-            <Text variant="label" style={{ color: selected ? colors.primaryText : colors.textMuted }}>
+            <Text variant="label" style={{ color: selected ? colors.text : colors.textMuted }}>
               {option.label}
             </Text>
           </Pressable>
@@ -40,7 +40,7 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
 const SEGMENT_HEIGHT = 40;
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radii.full, padding: spacing.xs, gap: spacing.xs },
+  track: { flexDirection: 'row', borderRadius: radii.full, padding: spacing.xs, gap: spacing.xs, ...glass.surface },
   segment: { flex: 1, minHeight: SEGMENT_HEIGHT, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
-  selected: { backgroundColor: colors.primary },
+  selected: glass.selected,
 });

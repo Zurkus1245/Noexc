@@ -6,8 +6,6 @@ export const darkColors = {
   background: '#0A0A0B',
   surface: '#161618',
   surfaceRaised: '#202023',
-  // Top edge of a card: the prototype's glass highlight, drawn as a hairline.
-  highlight: '#3A3A3E',
   text: '#F4F4F5',
   textMuted: '#8E9099',
   primary: '#F2F2F4',
@@ -36,7 +34,6 @@ export const lightColors: Palette = {
   background: '#F2EFE6',
   surface: '#FFFFFF',
   surfaceRaised: '#E9E5DA',
-  highlight: '#FFFFFF',
   text: '#121318',
   textMuted: '#5F616B',
   primary: '#121318',
@@ -120,6 +117,42 @@ export const tabBar = {
   iconSize: 22,
 } as const;
 
+// Liquid glass from the GymBro prototypes (computed styles of the rendered prototype). Surfaces are translucent white
+// gradients with a bright top edge, inner glow and a soft drop shadow, laid over a screen lit from the top. React Native
+// renders these CSS values natively (backgroundImage, boxShadow with inset) and on web.
+const GLASS_SHADOW = [
+  'inset 0 1px 0 0 rgba(255,255,255,0.26)',
+  'inset 0 0 0 0.5px rgba(255,255,255,0.07)',
+  'inset 0 -1px 0 0 rgba(255,255,255,0.035)',
+  'inset 0 14px 22px -16px rgba(255,255,255,0.22)',
+  'inset 0 -10px 18px -14px rgba(255,255,255,0.06)',
+  '0 14px 34px -18px rgba(0,0,0,0.6)',
+  '0 2px 6px -2px rgba(0,0,0,0.25)',
+].join(', ');
+
+export const glass = {
+  surface: {
+    backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.075) 0%, rgba(255,255,255,0.035) 45%, rgba(255,255,255,0.02) 100%)',
+    boxShadow: GLASS_SHADOW,
+  },
+  // The chosen segment or tab: a brighter pane of the same glass.
+  selected: {
+    backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.1))',
+    boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.4), 0 0 0 0.5px rgba(255,255,255,0.2), 0 3px 10px -4px rgba(0,0,0,0.45)',
+  },
+  primary: {
+    backgroundImage: 'linear-gradient(180deg, #FFFFFF 0%, #EDEEF1 55%, #E1E2E6 100%)',
+    boxShadow: 'inset 0 1px 0 0 #FFFFFF, inset 0 -6px 12px -8px rgba(0,0,0,0.18), 0 14px 30px -16px rgba(0,0,0,0.6)',
+  },
+  // The light the glass catches: a glow from the top and a faint one on the right, over a dark vertical fade.
+  screen: {
+    backgroundImage:
+      'radial-gradient(110% 45% at 50% -8%, rgba(255,255,255,0.16), rgba(0,0,0,0) 70%), ' +
+      'radial-gradient(70% 40% at 100% 70%, rgba(255,255,255,0.06), rgba(0,0,0,0) 70%), ' +
+      'linear-gradient(180deg, #141416, #0A0A0B)',
+  },
+} as const;
+
 // Wide screens (web, tablets): content keeps a readable column instead of stretching edge to edge.
 export const layout = {
   contentMaxWidth: 720,
@@ -130,7 +163,7 @@ export const icon = {
   stroke: 1.75,
 } as const;
 
-export const tokens = { colors, fonts, spacing, radii, typography, borders, tabBar, layout, icon, TOUCH_TARGET_MIN_HEIGHT } as const;
+export const tokens = { colors, fonts, spacing, radii, typography, borders, tabBar, layout, icon, glass, TOUCH_TARGET_MIN_HEIGHT } as const;
 export type Tokens = typeof tokens;
 export type ColorToken = keyof typeof darkColors;
 export type TypographyVariant = keyof typeof typography;

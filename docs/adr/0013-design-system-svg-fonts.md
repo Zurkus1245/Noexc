@@ -15,8 +15,10 @@ own SVG icon family and the Golos Text / Oswald fonts; the app had neither.
   bundle, nothing is fetched from Google at runtime. Typography tokens name one family per weight (no `fontWeight`
   with custom fonts). A font that fails to load falls back to the system font.
 - Final prototype theme values (computed styles of the rendered prototype, not the layered CSS source) become the dark
-  palette in `tokens.ts`. Glass gradients and inset shadows are approximated by a solid surface with a lighter top
-  hairline: React Native has no inset shadows, and a gradient dependency is not worth it for that effect.
+  palette in `tokens.ts`. The liquid glass is ported as the prototype's own CSS values in `glass` tokens: translucent
+  gradients and layered inset/outer shadows on surfaces (`backgroundImage`, `boxShadow`, rendered natively by React
+  Native 0.88 and on web, no dependency) over a screen lit by radial gradients. Corrected 2026-12-01: the first version
+  wrongly assumed React Native had no inset shadows and flattened the glass to solid surfaces.
 - Shared components added to `packages/ui`: `Icon`, `Meter`, `Pill`, `Stepper`, `WeekStrip`; `Button` gains `ghost`;
   `Screen` and the tab bar keep a centred column (`layout.contentMaxWidth`) on wide screens.
 

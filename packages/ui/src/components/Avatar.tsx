@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { borders, colors, radii } from '../tokens';
+import { colors, glass, radii } from '../tokens';
 import { Text } from './Text';
 
 const SIZE = { md: 40, lg: 72 } as const;
@@ -20,7 +20,7 @@ const initialsOf = (name: string): string =>
     .map((word) => word.charAt(0).toUpperCase())
     .join('');
 
-// Initials on a raised surface with a hairline ring (prototype "av"). Decorative: the name is always shown beside it.
+// Initials on a glass disc (prototype "av"). Decorative: the name is always shown beside it.
 export function Avatar({ name, size = 'md' }: AvatarProps) {
   const dimension = SIZE[size];
   return (
@@ -41,9 +41,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: borders.hairline,
-    borderColor: colors.highlight,
+    ...glass.surface,
   },
   initials: { color: colors.text },
 });
