@@ -28,7 +28,10 @@ export function ClientsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('coach.clientsTitle')} />
+      <ScreenHeader
+        title={t('coach.clientsTitle')}
+        trailing={<Button label={t('coach.addClient')} variant="secondary" onPress={() => router.navigate('/invite')} />}
+      />
       {clients.isError ? <ApiErrorBanner error={clients.error} onRetry={() => void clients.refetch()} /> : null}
       <FlatList
         data={items}

@@ -59,3 +59,9 @@ export function sumTotals(items: readonly FoodTotals[]): FoodTotals {
 
 // Search key: case and ё/е differences must not split results ("Творог" = "творог", "ёгурт" = "егурт").
 export const normalizeFoodName = (name: string): string => name.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е').trim();
+
+// What the client ate on a day: the food log when it has entries, otherwise the manual day total (stage 3b), else 0.
+export function dayIntakeKcal(entries: readonly { totals: FoodTotals }[], manualKcal: number | null): number {
+  if (entries.length > 0) return sumTotals(entries.map((entry) => entry.totals)).kcal;
+  return manualKcal ?? 0;
+}

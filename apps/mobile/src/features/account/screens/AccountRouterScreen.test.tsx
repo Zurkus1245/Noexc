@@ -66,12 +66,12 @@ describe('AccountRouterScreen consent gate', () => {
   it('routes a client with current mandatory consents to the client home', async () => {
     stubAccount('client', [currentTos(), currentHealth()]);
     await renderWithApi(<AccountRouterScreen />);
-    expect(await screen.findByText('redirect:/links')).toBeTruthy();
+    expect(await screen.findByText('redirect:/today')).toBeTruthy();
   });
 
   it('routes a coach with current terms to the coach home', async () => {
     stubAccount('coach', [currentTos()]);
     await renderWithApi(<AccountRouterScreen />);
-    expect(await screen.findByText('redirect:/clients')).toBeTruthy();
+    expect(await screen.findByText('redirect:/today')).toBeTruthy();
   });
 });

@@ -21,9 +21,10 @@ function CoachTabs() {
   return (
     <Tabs screenOptions={tabBarOptions}>
       <Tabs.Screen name="today" options={{ title: t('tabs.today'), tabBarBadge: count > 0 ? count : undefined }} />
-      <Tabs.Screen name="invite" options={{ title: t('tabs.invite') }} />
       <Tabs.Screen name="clients" options={{ title: t('tabs.clients') }} />
-      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
+      {/* Opened from Clients and Profile. */}
+      <Tabs.Screen name="invite" options={{ href: null, title: t('tabs.invite') }} />
     </Tabs>
   );
 }

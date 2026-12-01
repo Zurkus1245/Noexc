@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessFoodValues, entryTotals, normalizeFoodName, sumTotals } from './food';
+import { assessFoodValues, dayIntakeKcal, entryTotals, normalizeFoodName, sumTotals } from './food';
 
 const raw = { kcal: 165, kj: null, proteinG: 31, fatG: 3.6, carbsG: 0 };
 
@@ -53,5 +53,18 @@ describe('entry math', () => {
 describe('normalizeFoodName', () => {
   it('folds case and ё', () => {
     expect(normalizeFoodName('  Творог Ёжик ')).toBe('творог ежик');
+  });
+});
+
+describe('dayIntakeKcal', () => {
+  const entry = (kcal: number) => ({ totals: { kcal, proteinG: 0, fatG: 0, carbsG: 0 } });
+
+  it('prefers the food log over the manual day total', () => {
+    expect(dayIntakeKcal([entry(300), entry(250)], 2000)).toBe(550);
+  });
+
+  it('falls back to the manual total, then to zero', () => {
+    expect(dayIntakeKcal([], 1800)).toBe(1800);
+    expect(dayIntakeKcal([], null)).toBe(0);
   });
 });

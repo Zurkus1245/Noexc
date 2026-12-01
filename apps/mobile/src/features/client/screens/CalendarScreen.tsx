@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
@@ -33,6 +33,7 @@ interface WeekCalendarProps {
 }
 
 function WeekCalendar({ timeZone }: WeekCalendarProps) {
+  const router = useRouter();
   const { weekStart, days, today, prev, next } = useWeekNavigation(timeZone);
   const calendar = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
 
@@ -59,7 +60,8 @@ function WeekCalendar({ timeZone }: WeekCalendarProps) {
         refreshControl={<RefreshControl refreshing={calendar.isRefetching} onRefresh={() => void calendar.refetch()} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <ScreenHeader title={t('clientCalendar.title')} eyebrow={formatWeekRange(weekStart, weekEnd(weekStart))} />
+            <ScreenHeader title={t('tabs.program')} eyebrow={formatWeekRange(weekStart, weekEnd(weekStart))} />
+            <Button label={t('program.openPlan')} variant="secondary" onPress={() => router.navigate('/plan')} />
             <View style={styles.navigation}>
               <Button
                 label={t('clientCalendar.prevWeek')}

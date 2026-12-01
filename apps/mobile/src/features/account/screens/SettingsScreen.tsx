@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Alert } from 'react-native';
 import { Avatar, Button, Card, ErrorBanner, Screen, ScreenHeader, Text } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -9,6 +10,7 @@ import { useDeleteAccount, useExportData, useShareExport, useSignOut } from '../
 const EXPORT_INDENT = 2;
 
 export function SettingsScreen() {
+  const router = useRouter();
   const me = useMe(true).data;
   const role = me?.role;
   const exportData = useExportData();
@@ -27,10 +29,21 @@ export function SettingsScreen() {
   return (
     <Screen scroll>
       <ScreenHeader
-        title={t('account.settingsTitle')}
+        title={t('tabs.profile')}
         eyebrow={me?.displayName}
         trailing={me === undefined ? undefined : <Avatar name={me.displayName} />}
       />
+
+      {role === 'client' ? (
+        <Card>
+          <Text variant="label">{t('profile.coachSection')}</Text>
+          <Button label={t('profile.myCoaches')} variant="secondary" onPress={() => router.navigate('/links')} />
+          <Button label={t('profile.enterCode')} variant="secondary" onPress={() => router.navigate('/redeem')} />
+        </Card>
+      ) : null}
+      {role === 'coach' ? (
+        <Button label={t('profile.inviteClient')} onPress={() => router.navigate('/invite')} />
+      ) : null}
 
       {role === 'coach' || role === 'client' ? (
         <Card>
