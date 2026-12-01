@@ -1,16 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Avatar, Button, Card, ListRow, Screen, Segmented, Text, spacing } from '@noexcuse/ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, Icon, ListRow, Screen, Segmented, Text, TOUCH_TARGET_MIN_HEIGHT, colors, spacing } from '@noexcuse/ui';
 import { todayInTimeZone } from '@noexcuse/domain';
-import { StyleSheet, View } from 'react-native';
 import { isNotFoundError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
+import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
 import { BodyEntriesCard } from '../components/BodyEntriesCard';
+import { ManageClientSheet } from '../components/ManageClientSheet';
 import { NutritionTargetCard } from '../components/NutritionTargetCard';
-import { useCoachClient } from '../hooks/useCoachActions';
+import { useCoachBody, useCoachClient } from '../hooks/useCoachActions';
 
 type Section = 'plan' | 'food' | 'progress';
 
@@ -19,7 +21,9 @@ export function ClientDetailScreen() {
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const router = useRouter();
   const detail = useCoachClient(clientId);
+  const body = useCoachBody(clientId);
   const [section, setSection] = useState<Section>('plan');
+  const [manageOpen, setManageOpen] = useState(false);
   const goBack = () => router.back();
 
   if (detail.isPending) return <LoadingView />;
@@ -37,6 +41,11 @@ export function ClientDetailScreen() {
   }
 
   const { client, link } = detail.data;
+  // Entries come newest first; the header shows the latest weigh-in, if any.
+  const latestWeight = body.data?.items.find((entry) => entry.weightKg !== null)?.weightKg ?? null;
+  const statusText = t(statusLabelKey(link.status));
+  const subtitle = latestWeight === null ? statusText : `${statusText} · ${t('workout.kg', { value: formatNumber(latestWeight) })}`;
+  const today = todayInTimeZone(client.timezone, new Date());
   return (
     <Screen scroll>
       <View style={styles.profile}>
@@ -46,9 +55,18 @@ export function ClientDetailScreen() {
             {client.displayName}
           </Text>
           <Text variant="caption" tone="muted">
-            {t(statusLabelKey(link.status))}
+            {subtitle}
           </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('coach.manage')}
+          onPress={() => setManageOpen(true)}
+          hitSlop={spacing.sm}
+          style={styles.more}
+        >
+          <Icon name="more" size={24} color={colors.text} />
+        </Pressable>
       </View>
       <Segmented
         options={[
@@ -60,8 +78,9 @@ export function ClientDetailScreen() {
         onChange={setSection}
       />
       {section === 'plan' ? <PlanSection clientId={clientId} /> : null}
-      {section === 'food' ? <NutritionTargetCard clientId={clientId} today={todayInTimeZone(client.timezone, new Date())} /> : null}
-      {section === 'progress' ? <BodyEntriesCard clientId={clientId} /> : null}
+      {section === 'food' ? <NutritionTargetCard clientId={clientId} today={today} /> : null}
+      {section === 'progress' ? <BodyEntriesCard clientId={clientId} today={today} /> : null}
+      <ManageClientSheet visible={manageOpen} clientId={clientId} link={link} onClose={() => setManageOpen(false)} />
     </Screen>
   );
 }
@@ -84,4 +103,5 @@ function PlanSection({ clientId }: { readonly clientId: string }) {
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   text: { flex: 1, gap: spacing.xxs },
+  more: { width: TOUCH_TARGET_MIN_HEIGHT, height: TOUCH_TARGET_MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
 });

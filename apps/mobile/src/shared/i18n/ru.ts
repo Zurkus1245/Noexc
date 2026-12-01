@@ -354,5 +354,29 @@ export const ru: Record<MessageKey, string> = {
 
 
   // stage4:coach — keys for this area go below this line.
+  'coach.manage': "Управление",
+  'coach.pause': "Поставить на паузу",
+  'coach.resume': "Возобновить ведение",
+  'coach.unlink': "Отвязать клиента",
+  'coach.unlinkTitle': "Отвязать клиента?",
+  'coach.unlinkBody': "Доступ к данным клиента закроется сразу.",
+  'coach.unlinkConfirm': "Отвязать",
+  'coach.linkEnded': "Связь завершена.",
+  'coach.eatenToday': "Сегодня съедено",
+  'coach.eatenValue': "{eaten} / {target} ккал",
+  'coach.protein': "Белок",
+  'coach.proteinValue': "{protein} / {target} г",
+  'coach.weightTrend': "Тренд за {days} дней",
+  'coach.adherence': "План",
+  'coach.adherenceHint': "Выполнено из запланированных за {days} дней",
+  'coach.percent': "{value}%",
+  'coach.increase': "{label} больше",
+  'coach.decrease': "{label} меньше",
+  'coach.stepSets': "подх.",
+  'coach.stepRepsMin': "повт. мин",
+  'coach.stepRepsMax': "повт. макс",
+  'coach.stepWeight': "кг",
+  'coach.stepRest': "отдых",
+  'coach.stepRestUnit': "с",
 
 };
