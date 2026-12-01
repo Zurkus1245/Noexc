@@ -391,7 +391,6 @@ export const ru: Record<MessageKey, string> = {
   'coach.eatenValue': "{eaten} / {target} ккал",
   'coach.protein': "Белок",
   'coach.proteinValue': "{protein} / {target} г",
-  'coach.weightTrend': "Тренд за {days} дней",
   'coach.adherence': "План",
   'coach.adherenceHint': "Выполнено из запланированных за {days} дней",
   'coach.percent': "{value}%",

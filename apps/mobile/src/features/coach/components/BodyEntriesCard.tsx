@@ -1,15 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import { Card, Kpi, LineChart, Text, spacing } from '@noexcuse/ui';
-import { localDateToUtcMs, type LocalDate } from '@noexcuse/contracts';
+import { Card, Kpi, Text, spacing } from '@noexcuse/ui';
+import type { LocalDate } from '@noexcuse/contracts';
 import { addDays, bodyDeltas } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
-import { formatNumber } from '../../../shared/format/number';
-import { currentLocale, t } from '../../../shared/i18n';
+import { WeightChart } from '../../../shared/components/WeightChart';
+import { t } from '../../../shared/i18n';
 import { useCoachCalendar } from '../hooks/useCoachCalendar';
 import { useCoachBody } from '../hooks/useCoachActions';
 import { adherencePercent } from '../lib/adherence';
-import { TREND_WINDOW_DAYS, trailingMean } from '../lib/trailing-mean';
 
 const ADHERENCE_WINDOW_DAYS = 7;
 
@@ -27,25 +26,12 @@ export function BodyEntriesCard({ clientId, today }: BodyEntriesCardProps) {
   if (week.isError) return <ApiErrorBanner error={week.error} onRetry={() => void week.refetch()} />;
   if (body.data === undefined) return null;
 
-  // Entries arrive newest first; the chart needs time order.
-  const weights = body.data.items
-    .flatMap((entry) => (entry.weightKg === null ? [] : [{ t: localDateToUtcMs(entry.date), value: entry.weightKg }]))
-    .reverse();
   const adherence = week.data === undefined ? null : adherencePercent(week.data.items);
   const deltas = bodyDeltas(body.data.items);
   return (
     <Card>
       <Text variant="heading">{t('progress.coachTitle')}</Text>
-      {weights.length === 0 ? null : (
-        <LineChart
-          points={weights}
-          trend={trailingMean(weights)}
-          caption={t('coach.weightTrend', { days: String(TREND_WINDOW_DAYS) })}
-          formatValue={(value) => t('workout.kg', { value: formatNumber(value) })}
-          formatDate={(time) => new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(time)}
-          accessibilityLabel={t('progress.weight')}
-        />
-      )}
+      <WeightChart entries={body.data.items} />
       <View style={styles.row}>
         <Kpi label={t('coach.adherence')} value={adherence === null ? '—' : t('coach.percent', { value: String(adherence) })} />
       </View>

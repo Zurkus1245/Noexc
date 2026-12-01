@@ -18,21 +18,23 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
   const { bottom } = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={title}>
-        {/* The panel swallows presses so tapping inside does not close the sheet. */}
-        <Pressable style={[styles.panel, { paddingBottom: bottom + spacing.xl }]} onPress={() => undefined} accessible={false}>
+      <View style={styles.root}>
+        {/* The backdrop is a sibling behind the panel, not its parent: a pressable parent would hide the panel's
+            controls from screen readers. Screen-reader users close with the system back / escape gesture. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} importantForAccessibility="no" />
+        <View style={[styles.panel, { paddingBottom: bottom + spacing.xl }]} accessibilityViewIsModal>
           <Text variant="heading" accessibilityRole="header">
             {title}
           </Text>
           <View style={styles.body}>{children}</View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: BACKDROP },
+  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: BACKDROP },
   panel: {
     width: '100%',
     maxWidth: layout.contentMaxWidth,

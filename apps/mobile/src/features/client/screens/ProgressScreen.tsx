@@ -1,21 +1,19 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, LineChart, Screen, ScreenHeader, Segmented, Text } from '@noexcuse/ui';
-import { BODY_MEASUREMENTS, MS_PER_DAY, localDateToUtcMs, utcMsToLocalDate, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
-import { addDays, bodyDeltas, trailingMean, type TimedValue } from '@noexcuse/domain';
+import { Button, Card, Screen, ScreenHeader, Segmented, Text } from '@noexcuse/ui';
+import { BODY_MEASUREMENTS, localDateToUtcMs, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
+import { addDays, bodyDeltas } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { confirm } from '../../../shared/components/confirm';
-import { formatShortDate } from '../../../shared/format/calendar-format';
-import { formatNumber } from '../../../shared/format/number';
+import { WeightChart } from '../../../shared/components/WeightChart';
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
 import { WeightSheet } from '../components/WeightSheet';
 import { useBodyEntries, useDeleteBodyEntry, useProgressState } from '../hooks/useHealthRecords';
 
-const WEIGHT_TREND_DAYS = 7;
 const PERIOD_DAYS = { '4w': 28, '3m': 91, all: null } as const;
 type Period = keyof typeof PERIOD_DAYS;
 
@@ -92,30 +90,15 @@ interface WeightCardProps {
   readonly onRecord: () => void;
 }
 
-// Raw weights as pale points and their trailing mean as the line. The mean is computed over all loaded weights,
-// so the period only cuts the view and never shortens the averaging window.
+// Weight chart with its period control and the way to log a weight.
 function WeightCard({ entries, today, period, onPeriod, onRecord }: WeightCardProps) {
-  const raw: TimedValue[] = entries
-    .flatMap((entry) => (entry.weightKg === null ? [] : [{ t: localDateToUtcMs(entry.date), value: entry.weightKg }]))
-    .reverse();
-  const trend = trailingMean(raw, WEIGHT_TREND_DAYS * MS_PER_DAY);
   const days = PERIOD_DAYS[period];
-  const from = days === null ? Number.NEGATIVE_INFINITY : localDateToUtcMs(addDays(today, -days));
-  const inPeriod = (point: TimedValue) => point.t >= from;
-  const shownRaw = raw.filter(inPeriod);
-  const shownTrend = trend.filter(inPeriod);
+  const fromMs = days === null ? undefined : localDateToUtcMs(addDays(today, -days));
+  const hasWeights = entries.some((entry) => entry.weightKg !== null);
 
   return (
     <Card>
-      {shownRaw.length === 0 ? <Text tone="muted">{t('progress.chartEmpty')}</Text> : null}
-      <LineChart
-        points={shownRaw}
-        trend={shownTrend}
-        caption={t('progress.weightCaption')}
-        formatValue={(value) => formatNumber(value)}
-        formatDate={(ms) => formatShortDate(utcMsToLocalDate(ms), { day: 'numeric', month: 'short' })}
-        accessibilityLabel={t('progress.chartLabel')}
-      />
+      {hasWeights ? <WeightChart entries={entries} fromMs={fromMs} /> : <Text tone="muted">{t('progress.chartEmpty')}</Text>}
       <Segmented<Period>
         options={[
           { value: '4w', label: t('progress.periodFourWeeks') },

@@ -389,7 +389,6 @@ export const en = {
   'coach.eatenValue': "{eaten} / {target} kcal",
   'coach.protein': "Protein",
   'coach.proteinValue': "{protein} / {target} g",
-  'coach.weightTrend': "Trend over {days} days",
   'coach.adherence': "Plan",
   'coach.adherenceHint': "Done of planned workouts, last {days} days",
   'coach.percent': "{value}%",
