@@ -27,6 +27,8 @@ export default defineConfig({
       // Never fetched: e2e tests replace the JWKS key set with the ephemeral key above.
       AUTH_JWKS_URL: 'http://127.0.0.1:9/v1/auth/local/jwks',
       LOCAL_AUTH_PRIVATE_KEY_PEM: privateKey,
+      // Tests cover the production surface (no CORS); a developer's browser-preview origins must not leak in.
+      DEV_WEB_ORIGINS: '',
     },
   },
 });

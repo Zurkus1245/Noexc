@@ -1,8 +1,6 @@
-import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { queryClient } from '../query/query-client';
-
-const TOKEN_KEY = 'noexcuse.accessToken';
+import { tokenStorage } from './token-storage';
 
 export type HydrationStatus = 'loading' | 'ready' | 'failed';
 
@@ -13,7 +11,7 @@ interface SessionState {
   readonly storedTokenNotRemoved: boolean;
 }
 
-// Memory copy of the secure-store token. The token is persisted only in SecureStore.
+// Memory copy of the stored token; persistence is the platform's token storage.
 export const useSession = create<SessionState>(() => ({
   token: null,
   hydration: 'loading',
@@ -24,7 +22,7 @@ export const useSession = create<SessionState>(() => ({
 export const hydrateSession = async (): Promise<void> => {
   useSession.setState({ hydration: 'loading' });
   try {
-    const token = await SecureStore.getItemAsync(TOKEN_KEY);
+    const token = await tokenStorage.read();
     useSession.setState({ token, hydration: 'ready' });
   } catch {
     useSession.setState({ hydration: 'failed' });
@@ -32,7 +30,7 @@ export const hydrateSession = async (): Promise<void> => {
 };
 
 export const startSession = async (token: string): Promise<void> => {
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await tokenStorage.write(token);
   useSession.setState({ token });
 };
 
@@ -40,7 +38,7 @@ export const startSession = async (token: string): Promise<void> => {
 // in memory and the screen that started the sign-out is gone by the time the delete settles.
 export const clearStoredToken = async (): Promise<void> => {
   try {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await tokenStorage.remove();
     useSession.setState({ storedTokenNotRemoved: false });
   } catch {
     useSession.setState({ storedTokenNotRemoved: true });

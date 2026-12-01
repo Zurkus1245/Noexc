@@ -120,4 +120,23 @@ describe('loadConfig', () => {
       /DATABASE_URL/,
     );
   });
+
+  describe('DEV_WEB_ORIGINS', () => {
+    const local = { ...BASE_ENV, AUTH_MODE: 'local', LOCAL_AUTH_PRIVATE_KEY_PEM: PEM };
+
+    it('is empty by default: no browser origin is trusted', () => {
+      expect(loadConfig(local).devWebOrigins).toEqual([]);
+    });
+
+    it('accepts loopback origins in development', () => {
+      const config = loadConfig({ ...local, DEV_WEB_ORIGINS: 'http://localhost:8081, http://127.0.0.1:8081' });
+      expect(config.devWebOrigins).toEqual(['http://localhost:8081', 'http://127.0.0.1:8081']);
+    });
+
+    it('refuses remote hosts, paths and any environment but development', () => {
+      expect(() => loadConfig({ ...local, DEV_WEB_ORIGINS: 'https://evil.example' })).toThrow(/DEV_WEB_ORIGINS/);
+      expect(() => loadConfig({ ...local, DEV_WEB_ORIGINS: 'http://localhost:8081/app' })).toThrow(/DEV_WEB_ORIGINS/);
+      expect(() => loadConfig({ ...local, NODE_ENV: 'test', DEV_WEB_ORIGINS: 'http://localhost:8081' })).toThrow(/DEV_WEB_ORIGINS/);
+    });
+  });
 });

@@ -23,8 +23,18 @@ const EnvSchema = z
     LOCAL_AUTH_PRIVATE_KEY_PEM: z.string().optional(),
     // Specialist-approved low-calorie threshold (BR-NUT-001, BR-SAFETY-003). Unset: the warning is off everywhere.
     NUTRITION_MIN_KCAL: z.coerce.number().int().positive().optional(),
+    // Browser preview of the app during development (ADR 0012): comma-separated loopback origins. Unset: no CORS.
+    DEV_WEB_ORIGINS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    const webOrigins = parseOrigins(env.DEV_WEB_ORIGINS);
+    if (webOrigins.length > 0 && (env.NODE_ENV !== 'development' || !webOrigins.every(isLoopbackOrigin))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_WEB_ORIGINS'],
+        message: 'allowed only when NODE_ENV=development, and only http(s) origins on localhost, 127.0.0.1 or [::1]',
+      });
+    }
     if (!isAllowedJwksUrl(env.AUTH_JWKS_URL, env.AUTH_MODE)) {
       ctx.addIssue({
         code: 'custom',
@@ -58,6 +68,18 @@ function isAllowedJwksUrl(raw: string, mode: 'local' | 'oidc'): boolean {
   return url.protocol === HTTP_PROTOCOL && mode === 'local' && LOOPBACK_HOSTS.has(url.hostname);
 }
 
+function parseOrigins(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((origin) => origin.trim()).filter((origin) => origin.length > 0);
+}
+
+// An origin is scheme + host + port only; anything else (path, credentials, remote host) is refused.
+function isLoopbackOrigin(raw: string): boolean {
+  if (!URL.canParse(raw)) return false;
+  const url = new URL(raw);
+  const isWeb = url.protocol === HTTP_PROTOCOL || url.protocol === HTTPS_PROTOCOL;
+  return isWeb && LOOPBACK_HOSTS.has(url.hostname) && url.origin === raw;
+}
+
 // Never echoes the value: a malformed key must not end up in logs.
 function isRsaPrivateKeyPem(pem: string | undefined): pem is string {
   if (pem === undefined) return false;
@@ -81,6 +103,7 @@ export type AppConfig = {
   };
   localAuthPrivateKeyPem: string | undefined;
   nutritionMinKcal: number | null;
+  devWebOrigins: string[];
 };
 
 export const CONFIG = Symbol('CONFIG');
@@ -114,5 +137,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     },
     localAuthPrivateKeyPem: data.LOCAL_AUTH_PRIVATE_KEY_PEM,
     nutritionMinKcal: data.NUTRITION_MIN_KCAL ?? null,
+    devWebOrigins: parseOrigins(data.DEV_WEB_ORIGINS),
   };
 }

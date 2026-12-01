@@ -30,10 +30,12 @@
     "expo-secure-store": "catalog:",
     "expo-status-bar": "catalog:",
     "react": "catalog:",
+    "react-dom": "19.3.0",
     "react-hook-form": "catalog:",
     "react-native": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "catalog:",
+    "react-native-web": "^0.21.4",
     "zod": "catalog:",
     "zustand": "catalog:"
   },
