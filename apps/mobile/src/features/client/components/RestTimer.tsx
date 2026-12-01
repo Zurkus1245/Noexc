@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Vibration, View } from 'react-native';
-import { Button, Card, Text, spacing } from '@noexcuse/ui';
+import { Card, Chip, Text, spacing } from '@noexcuse/ui';
 import { t } from '../../../shared/i18n';
+import { formatRestClock } from '../lib/rest-clock';
 
 const TICK_MS = 1000;
 const MS_PER_SECOND = 1000;
-const EXTEND_SECONDS = 15;
+const ADJUST_SECONDS = 15;
 
 interface RestTimerProps {
   readonly seconds: number;
@@ -29,25 +30,33 @@ export function RestTimer({ seconds, onDone }: RestTimerProps) {
     onDone();
   }, [remaining, onDone]);
 
+  // The rest never goes below zero: taking 15 s off a shorter rest ends it.
+  const adjust = (deltaSeconds: number) => {
+    const current = Date.now();
+    setNow(current);
+    setEndsAt(Math.max(current, endsAt + deltaSeconds * MS_PER_SECOND));
+  };
+
   return (
-    <Card variant="outline">
-      <Text variant="heading" accessibilityLiveRegion="polite">
-        {t('workout.rest', { seconds: String(remaining) })}
-      </Text>
-      <View style={styles.actions}>
-        <Button
-          label={t('workout.restAdd')}
-          variant="secondary"
-          onPress={() => setEndsAt((value) => value + EXTEND_SECONDS * MS_PER_SECOND)}
-          style={styles.action}
-        />
-        <Button label={t('workout.restSkip')} variant="secondary" onPress={onDone} style={styles.action} />
+    <Card>
+      <View style={styles.row}>
+        <View>
+          <Text variant="caption" tone="muted">
+            {t('workout.restCaption')}
+          </Text>
+          <Text variant="title">{formatRestClock(remaining)}</Text>
+        </View>
+        <View style={styles.chips}>
+          <Chip label={t('workout.restMinus')} onPress={() => adjust(-ADJUST_SECONDS)} />
+          <Chip label={t('workout.restPlus')} onPress={() => adjust(ADJUST_SECONDS)} />
+          <Chip label={t('workout.restSkip')} selected onPress={onDone} />
+        </View>
       </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end', flexShrink: 1 },
 });
