@@ -139,4 +139,25 @@ describe('PlanScreen', () => {
       ),
     );
   });
+
+  it('steps sets, reps and weight with the steppers and saves the stepped values', async () => {
+    const requests = stubFetch((request) =>
+      request.method === 'PUT' ? { body: plan(PLAN_VERSION + 1) } : { body: plan(PLAN_VERSION) },
+    );
+    await renderWithApi(<PlanScreen />);
+
+    await screen.findByText('Version 3');
+    fireEvent.press(screen.getByRole('button', { name: 'Increase Sets' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Decrease Reps min' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Increase Weight kg (optional)' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeEnabled());
+    fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
+    const put = requests.find((request) => request.method === 'PUT');
+    expect(put?.body).toMatchObject({
+      baseVersion: PLAN_VERSION,
+      content: { blocks: [{ workouts: [{ exercises: [{ sets: 4, repsMin: 4, repsMax: 5, weightKg: 102.5, restSec: 120 }] }] }] },
+    });
+  });
 });

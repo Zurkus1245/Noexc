@@ -377,6 +377,30 @@ export const en = {
 
 
   // stage4:coach — keys for this area go below this line.
+  'coach.manage': "Manage",
+  'coach.pause': "Pause coaching",
+  'coach.resume': "Resume coaching",
+  'coach.unlink': "Unlink client",
+  'coach.unlinkTitle': "Unlink this client?",
+  'coach.unlinkBody': "Your access to this client ends at once.",
+  'coach.unlinkConfirm': "Unlink",
+  'coach.linkEnded': "This link has ended.",
+  'coach.eatenToday': "Eaten today",
+  'coach.eatenValue': "{eaten} / {target} kcal",
+  'coach.protein': "Protein",
+  'coach.proteinValue': "{protein} / {target} g",
+  'coach.weightTrend': "Trend over {days} days",
+  'coach.adherence': "Plan",
+  'coach.adherenceHint': "Done of planned workouts, last {days} days",
+  'coach.percent': "{value}%",
+  'coach.increase': "Increase {label}",
+  'coach.decrease': "Decrease {label}",
+  'coach.stepSets': "sets",
+  'coach.stepRepsMin': "reps min",
+  'coach.stepRepsMax': "reps max",
+  'coach.stepWeight': "kg",
+  'coach.stepRest': "rest",
+  'coach.stepRestUnit': "s",
 
 } as const;
 

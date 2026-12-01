@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Card, Text, TextField } from '@noexcuse/ui';
+import { Button, Card, Meter, Text, TextField, spacing } from '@noexcuse/ui';
+import { StyleSheet, View } from 'react-native';
 import { NUTRITION_LIMITS, NutritionTargetContentSchema, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
 import { addDays, sumTotals, hasMacroMismatch, isBelowMinKcal, macroKcal, macroMismatchPct } from '@noexcuse/domain';
 import { useApi } from '../../../shared/api/api-context';
@@ -13,6 +14,7 @@ import { MacroFields } from '../../../shared/components/MacroFields';
 import { confirmLowKcal } from '../../../shared/components/confirm';
 import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroFormValues } from '../../../shared/forms/macro-form';
 import { parseDecimal } from '../../../shared/forms/number-input';
+import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { coachNutritionQuery, coachNutritionQueryKey } from '../api/coach-api';
 
@@ -37,12 +39,14 @@ export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProp
 
   const { target, days, entries } = nutrition.data;
   const foodDays = [...new Set(entries.map((entry) => entry.date))].reverse();
+  const eaten = sumTotals(entries.filter((entry) => entry.date === today).map((entry) => entry.totals));
   return (
     <Card>
       <Text variant="heading">{t('nutrition.coachTitle')}</Text>
       <Text variant="caption" tone="muted">
         {t('nutrition.disclaimer')}
       </Text>
+      {target.content === null ? null : <TodayMeters eaten={eaten} target={target.content} />}
       {/* Remounts on a new version, so the form always starts from the stored target. */}
       <TargetForm key={target.version} clientId={clientId} target={target} />
       <Text variant="label">{t('nutrition.intake')}</Text>
@@ -56,6 +60,29 @@ export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProp
         <Text key={day.date}>{`${day.date} · ${macroLine(day)}`}</Text>
       ))}
     </Card>
+  );
+}
+
+interface TodayMetersProps {
+  readonly eaten: { readonly kcal: number; readonly proteinG: number };
+  readonly target: { readonly kcal: number; readonly proteinG: number };
+}
+
+// Prototype t-client food tab: today's kcal against the target, and protein as an informative second bar.
+function TodayMeters({ eaten, target }: TodayMetersProps) {
+  return (
+    <View style={styles.meters}>
+      <View style={styles.line}>
+        <Text>{t('coach.eatenToday')}</Text>
+        <Text>{t('coach.eatenValue', { eaten: formatNumber(eaten.kcal, 0), target: formatNumber(target.kcal, 0) })}</Text>
+      </View>
+      <Meter value={eaten.kcal / target.kcal} accessibilityLabel={t('coach.eatenToday')} />
+      <View style={styles.line}>
+        <Text>{t('coach.protein')}</Text>
+        <Text>{t('coach.proteinValue', { protein: formatNumber(eaten.proteinG, 0), target: formatNumber(target.proteinG, 0) })}</Text>
+      </View>
+      <Meter value={eaten.proteinG / target.proteinG} tone="info" accessibilityLabel={t('coach.protein')} />
+    </View>
   );
 }
 
@@ -126,3 +153,8 @@ function MismatchHint({ values }: { readonly values: Partial<TargetFormValues> }
     </Text>
   );
 }
+
+const styles = StyleSheet.create({
+  meters: { gap: spacing.xs },
+  line: { flexDirection: 'row', justifyContent: 'space-between' },
+});

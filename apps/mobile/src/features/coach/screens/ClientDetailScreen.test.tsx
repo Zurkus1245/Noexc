@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { CLIENT_ID, CREATED_AT, USER_ID, problem, renderWithApi, signInTestSession, stubFetch } from '../../../shared/test/api-harness';
 import { ClientDetailScreen } from './ClientDetailScreen';
 
@@ -11,11 +12,40 @@ jest.mock('expo-localization', () => ({
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ clientId: '22222222-2222-4222-8222-222222222222' }),
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, push: jest.fn() }),
 }));
 
 const NOT_AVAILABLE = 'This client is no longer available.';
 const BACK_LABEL = 'Back';
+const MANAGE_LABEL = 'Manage';
+const PAUSE_LABEL = 'Pause coaching';
+const RESUME_LABEL = 'Resume coaching';
+const UNLINK_LABEL = 'Unlink client';
+const DETAIL_PATH = `/v1/coach/clients/${CLIENT_ID}`;
+const BODY_PATH = `${DETAIL_PATH}/body`;
+const PAUSE_PATH = `/v1/links/${USER_ID}/pause`;
+const END_PATH = `/v1/links/${USER_ID}/end`;
+
+const detail = (status: string) => ({
+  link: { id: USER_ID, coachId: USER_ID, clientId: CLIENT_ID, status, createdAt: CREATED_AT, endedAt: null, endedBy: null },
+  client: { id: CLIENT_ID, displayName: 'Anna', timezone: 'Europe/Berlin' },
+});
+
+const bodyPage = (weightKg: number | null) => ({
+  items:
+    weightKg === null
+      ? []
+      : [{ date: '2026-11-30', weightKg, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null, updatedAt: CREATED_AT }],
+  nextCursor: null,
+});
+
+// Routes each request by path; the link stays `status` until an action changes it in the test.
+const stubClient = ({ status = 'active', weightKg = null }: { status?: string; weightKg?: number | null } = {}) =>
+  stubFetch((request) => {
+    if (request.path === BODY_PATH) return { body: bodyPage(weightKg) };
+    if (request.method === 'POST') return { body: { ...detail(status).link, status: 'paused' } };
+    return { body: detail(status) };
+  });
 
 describe('ClientDetailScreen', () => {
   beforeEach(() => {
@@ -24,24 +54,18 @@ describe('ClientDetailScreen', () => {
   });
 
   it('shows the client loaded for the route id', async () => {
-    const requests = stubFetch(() => ({
-      body: {
-        link: {
-          id: USER_ID,
-          coachId: USER_ID,
-          clientId: CLIENT_ID,
-          status: 'active',
-          createdAt: CREATED_AT,
-          endedAt: null,
-          endedBy: null,
-        },
-        client: { id: CLIENT_ID, displayName: 'Anna', timezone: 'Europe/Berlin' },
-      },
-    }));
+    const requests = stubClient();
     await renderWithApi(<ClientDetailScreen />);
 
     expect(await screen.findByText('Anna')).toBeTruthy();
-    expect(requests[0]?.path).toBe(`/v1/coach/clients/${CLIENT_ID}`);
+    expect(requests.some((request) => request.path === DETAIL_PATH)).toBe(true);
+  });
+
+  it('shows the latest weight in the header subtitle', async () => {
+    stubClient({ weightKg: 81.5 });
+    await renderWithApi(<ClientDetailScreen />);
+
+    expect(await screen.findByText('Active · 81.5 kg')).toBeTruthy();
   });
 
   it('tells the coach the client is gone on 404 and goes back', async () => {
@@ -51,5 +75,43 @@ describe('ClientDetailScreen', () => {
     expect(await screen.findByText(NOT_AVAILABLE)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: BACK_LABEL }));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the manage sheet and pauses an active link without a confirmation', async () => {
+    const requests = stubClient({ status: 'active' });
+    await renderWithApi(<ClientDetailScreen />);
+
+    fireEvent.press(await screen.findByRole('button', { name: MANAGE_LABEL }));
+    fireEvent.press(await screen.findByText(PAUSE_LABEL));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path === PAUSE_PATH)).toBe(true));
+  });
+
+  it('offers resume instead of pause for a paused link', async () => {
+    stubClient({ status: 'paused' });
+    await renderWithApi(<ClientDetailScreen />);
+
+    fireEvent.press(await screen.findByRole('button', { name: MANAGE_LABEL }));
+
+    expect(await screen.findByText(RESUME_LABEL)).toBeTruthy();
+    expect(screen.queryByText(PAUSE_LABEL)).toBeNull();
+  });
+
+  it('ends the link only after the coach confirms the unlink dialog', async () => {
+    const requests = stubClient({ status: 'active' });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await renderWithApi(<ClientDetailScreen />);
+
+    fireEvent.press(await screen.findByRole('button', { name: MANAGE_LABEL }));
+    fireEvent.press(await screen.findByText(UNLINK_LABEL));
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(requests.some((request) => request.path === END_PATH)).toBe(false);
+
+    const buttons = alert.mock.calls[0]?.[2];
+    buttons?.[1]?.onPress?.();
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path === END_PATH)).toBe(true));
+    alert.mockRestore();
   });
 });
