@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { formatInviteCode } from '@noexcuse/contracts';
 import { useState } from 'react';
 import { Button, Card, ErrorBanner, Text, spacing } from '@noexcuse/ui';
-import { StyleSheet } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import { t } from '../../../shared/i18n';
 
 // Wide tracking keeps look-alike characters apart when the code is read aloud.
@@ -17,6 +17,7 @@ interface InviteCodeCardProps {
 export function InviteCodeCard({ code, expiresAt }: InviteCodeCardProps) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const displayCode = formatInviteCode(code);
   const copy = async () => {
     try {
@@ -25,6 +26,14 @@ export function InviteCodeCard({ code, expiresAt }: InviteCodeCardProps) {
       setCopyFailed(false);
     } catch {
       setCopyFailed(true);
+    }
+  };
+  const share = async () => {
+    try {
+      await Share.share({ message: t('profile.shareInviteMessage', { code: displayCode }) });
+      setShareFailed(false);
+    } catch {
+      setShareFailed(true);
     }
   };
   const expires = new Date(expiresAt).toLocaleString();
@@ -39,7 +48,9 @@ export function InviteCodeCard({ code, expiresAt }: InviteCodeCardProps) {
         {t('coach.expires', { date: expires })}
       </Text>
       <Button label={copied ? t('common.copied') : t('common.copy')} variant="secondary" onPress={() => void copy()} />
+      <Button label={t('common.share')} variant="secondary" onPress={() => void share()} />
       {copyFailed ? <ErrorBanner message={t('common.copyFailed')} /> : null}
+      {shareFailed ? <ErrorBanner message={t('account.shareFailed')} /> : null}
     </Card>
   );
 }

@@ -1,4 +1,5 @@
 import { Card } from '@noexcuse/ui';
+import { t } from '../../../shared/i18n';
 import { ProfileScreen } from '../../account/screens/ProfileScreen';
 import { InviteSection } from '../components/InviteSection';
 
@@ -6,7 +7,7 @@ import { InviteSection } from '../components/InviteSection';
 // own heading, so the section adds none.
 export function CoachProfileScreen() {
   return (
-    <ProfileScreen role="coach">
+    <ProfileScreen role="coach" badge={t('onboarding.roleCoach')}>
       <Card>
         <InviteSection />
       </Card>

@@ -14,15 +14,12 @@ export function SignInScreen() {
   return (
     <Screen scroll>
       <View style={styles.brand}>
+        <Text variant="title" style={styles.greeting}>
+          {t('entry.greeting')}
+        </Text>
         <Wordmark />
-        <Text tone="muted" style={styles.tagline}>
-          {t('auth.tagline')}
-        </Text>
       </View>
-      <View style={styles.form}>
-        <Text variant="heading" accessibilityRole="header">
-          {t('auth.signInTitle')}
-        </Text>
+      <View style={styles.actions}>
         {storedTokenNotRemoved ? (
           <ErrorBanner
             message={t('session.signOutFailed')}
@@ -36,9 +33,9 @@ export function SignInScreen() {
   );
 }
 
-// The brand fills the free space above, so the form sits low, within thumb reach.
+// Greeting and wordmark fill the space above; the actions stack at the bottom, within thumb reach.
 const styles = StyleSheet.create({
-  brand: { flexGrow: 1, justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xxl },
-  tagline: { textAlign: 'center' },
-  form: { gap: spacing.md },
+  brand: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.xxl },
+  greeting: { textAlign: 'center' },
+  actions: { gap: spacing.md },
 });

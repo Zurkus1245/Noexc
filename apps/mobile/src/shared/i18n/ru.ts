@@ -323,6 +323,16 @@ export const ru: Record<MessageKey, string> = {
   'food.addTitle': "Добавить продукт",
 
   // stage4:entry — keys for this area go below this line.
+  'entry.greeting': "Привет! Я Бро.",
+  'entry.consentTitle': "Пара важных галочек",
+  'entry.consentTos': "Условия и политика конфиденциальности",
+  'entry.consentTosHint': "Как храним и защищаем данные",
+  'entry.consentHealth': "Данные о здоровье",
+  'entry.consentHealthHint': "Тренер увидит вес, травмы и питание. Отключить можно в профиле.",
+  'entry.consentMarketing': "Новости и советы",
+  'entry.consentMarketingHint': "Раз в месяц · по желанию",
+  'entry.next': "Дальше",
+  'entry.nameTitle': "Как тебя зовут?",
 
 
   // stage4:client-today — keys for this area go below this line.
@@ -356,6 +366,18 @@ export const ru: Record<MessageKey, string> = {
 
 
   // stage4:profile — keys for this area go below this line.
+  'profile.editName': "Изменить",
+  'profile.nameSheetTitle': "Изменить имя",
+  'profile.nameHint': "Так тебя увидит тренер, если ты к нему привяжешься.",
+  'profile.roleSolo': "Сам",
+  'profile.roleCoached': "С тренером",
+  'profile.unlinkRow': "Отвязаться от тренера",
+  'profile.unlinkTitle': "Отвязаться от тренера?",
+  'profile.unlinkBody': "{name} сразу потеряет доступ к твоим данным.",
+  'profile.unlink': "Отвязаться",
+  'profile.deleteTitle': "Удалить аккаунт?",
+  'profile.deleteBody': "Удалим тренировки, питание и вес. Тренер потеряет доступ. Отменить нельзя.",
+  'profile.shareInviteMessage': "Присоединяйся ко мне в GymBro. Код приглашения: {code}",
 
 
   // stage4:coach — keys for this area go below this line.

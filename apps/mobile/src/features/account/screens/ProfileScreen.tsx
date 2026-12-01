@@ -1,37 +1,34 @@
 import type { ReactNode } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Card, ErrorBanner, Pill, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, Chip, ErrorBanner, Pill, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { ConsentSettings } from '../../consent/components/ConsentSettings';
+import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
+import { DisplayNameSheet } from '../components/DisplayNameSheet';
+import { useExportData, useShareExport, useSignOut } from '../hooks/useAccountActions';
 import { useMe } from '../hooks/useMe';
-import { useDeleteAccount, useExportData, useShareExport, useSignOut } from '../hooks/useAccountActions';
 
 const EXPORT_INDENT = 2;
 
 interface ProfileScreenProps {
   readonly role: 'coach' | 'client';
-  // The role's own sections (invite code for a coach, coaches for a client), between the profile and the settings.
+  // Role badge text next to the name (for a client it tells whether a coach is linked).
+  readonly badge: string;
+  // The role's own sections (invite code for a coach, coach link for a client), between the profile and the settings.
   readonly children?: ReactNode;
 }
 
-const ROLE_LABEL = { coach: 'onboarding.roleCoach', client: 'onboarding.roleClient' } as const;
-
 // The shared profile frame (prototypes c-profile / t-profile): who, the role's sections, consents, data, account.
-export function ProfileScreen({ role, children }: ProfileScreenProps) {
+export function ProfileScreen({ role, badge, children }: ProfileScreenProps) {
   const me = useMe(true).data;
   const exportData = useExportData();
   const shareExport = useShareExport();
-  const deleteAccount = useDeleteAccount();
   const signOut = useSignOut();
+  const [editingName, setEditingName] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const exportedJson = exportData.data === undefined ? null : JSON.stringify(exportData.data, null, EXPORT_INDENT);
-
-  const confirmDelete = () => {
-    Alert.alert(t('account.deleteTitle'), t('account.deleteBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.delete'), style: 'destructive', onPress: () => deleteAccount.mutate() },
-    ]);
-  };
 
   return (
     <Screen scroll>
@@ -42,8 +39,9 @@ export function ProfileScreen({ role, children }: ProfileScreenProps) {
           <Avatar name={me?.displayName ?? ''} />
           <View style={styles.text}>
             <Text variant="label">{me?.displayName}</Text>
+            <Pill label={badge} />
           </View>
-          <Pill label={t(ROLE_LABEL[role])} />
+          <Chip label={t('profile.editName')} onPress={() => setEditingName(true)} />
         </View>
       </Card>
 
@@ -84,21 +82,20 @@ export function ProfileScreen({ role, children }: ProfileScreenProps) {
           loading={signOut.isPending}
           onPress={() => signOut.mutate()}
         />
-        <Button
-          label={t('account.deleteAccount')}
-          variant="danger"
-          loading={deleteAccount.isPending}
-          onPress={confirmDelete}
-        />
-        {deleteAccount.isError ? (
-          <ApiErrorBanner error={deleteAccount.error} onRetry={() => deleteAccount.mutate()} />
-        ) : null}
+        <Button label={t('account.deleteAccount')} variant="danger" onPress={() => setDeleting(true)} />
       </Card>
+
+      <DisplayNameSheet
+        visible={editingName}
+        currentName={me?.displayName ?? ''}
+        onClose={() => setEditingName(false)}
+      />
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  text: { flex: 1 },
+  text: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
 });
