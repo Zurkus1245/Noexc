@@ -9,8 +9,9 @@ jest.mock('expo-localization', () => ({
 const entry = (date: string, dayStatus: CalendarEntry['dayStatus']) => ({ id: `${date}-${dayStatus}`, date, dayStatus }) as CalendarEntry;
 
 describe('week strip', () => {
-  it('marks a day done once any workout is done, planned when one is scheduled, none otherwise', () => {
+  it('marks a day done once any workout is done, missed when one was skipped, planned when scheduled, none otherwise', () => {
     expect(dayMark([entry('2026-12-01', 'missed'), entry('2026-12-01', 'done')])).toBe('done');
+    expect(dayMark([entry('2026-12-01', 'missed')])).toBe('missed');
     expect(dayMark([entry('2026-12-01', 'not_marked')])).toBe('planned');
     expect(dayMark([])).toBe('none');
   });
@@ -22,6 +23,12 @@ describe('week strip', () => {
     expect(monday).toMatchObject({ key: '2026-11-30', weekday: 'Пн', day: '30', mark: 'none', isToday: false });
     expect(tuesday).toMatchObject({ key: '2026-12-01', weekday: 'Вт', day: '1', mark: 'done', isToday: true });
     expect(tuesday?.accessibilityLabel).toContain('тренировка сделана');
+  });
+
+  it('labels a missed day for screen readers', () => {
+    const [day] = toWeekDays(['2026-12-01'], groupByDate([entry('2026-12-01', 'missed')]), '2026-12-02');
+    expect(day?.mark).toBe('missed');
+    expect(day?.accessibilityLabel).toContain('тренировка пропущена');
   });
 
   it('counts done workouts against scheduled ones', () => {
