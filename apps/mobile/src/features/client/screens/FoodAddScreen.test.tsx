@@ -20,6 +20,7 @@ const buckwheat = {
   values: { kcal: 343, proteinG: 13.3, fatG: 3.4, carbsG: 71.5 },
   kcalMismatch: false,
 };
+const TEN_STEPS = 10;
 
 describe('FoodAddScreen', () => {
   beforeEach(() => {
@@ -29,7 +30,7 @@ describe('FoodAddScreen', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  it('searches once typing pauses, previews the portion and adds it for today', async () => {
+  it('searches once typing pauses, previews the portion in a grams sheet and adds it for today', async () => {
     const requests = stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.path.startsWith('/v1/foods/search')) return { body: { items: [buckwheat] } };
@@ -46,9 +47,12 @@ describe('FoodAddScreen', () => {
     await fireEvent.press(await screen.findByText('Buckwheat'));
     expect(requests.filter((request) => request.path.startsWith('/v1/foods/search'))).toHaveLength(1);
 
-    await fireEvent.changeText(screen.getByLabelText('Grams eaten'), '200');
-    expect(screen.getByText(/This portion: 686 kcal/)).toBeTruthy();
-    await fireEvent.press(screen.getByText('Add'));
+    for (let press = 0; press < TEN_STEPS; press += 1) {
+      await fireEvent.press(screen.getByRole('button', { name: 'More grams' }));
+    }
+    expect(screen.getByText('200')).toBeTruthy();
+    expect(screen.getByText('686 kcal · P 26.6 · F 6.8 · C 143')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() => expect(requests.some((request) => request.method === 'POST')).toBe(true));
     const post = requests.find((request) => request.method === 'POST');

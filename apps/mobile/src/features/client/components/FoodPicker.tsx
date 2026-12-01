@@ -1,108 +1,134 @@
 import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, TextField, borders, colors, spacing } from '@noexcuse/ui';
+import { Button, Card, Icon, Sheet, Stepper, Text, TextField, borders, colors, spacing } from '@noexcuse/ui';
 import { CreateFoodEntryRequestSchema, FOOD_LIMITS, type FoodItem, type LocalDate } from '@noexcuse/contracts';
 import { entryTotals } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
-import { macroLine } from '../../../shared/forms/macro-form';
-import { parseDecimal } from '../../../shared/forms/number-input';
+import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useAddFoodEntry, useFoodSearch } from '../hooks/useFoods';
+
+const DEFAULT_GRAMS = 100;
+const GRAMS_STEP = 10;
+const GRAMS_MIN = 10;
 
 interface FoodPickerProps {
   readonly date: LocalDate;
 }
 
-// Search → pick a food → enter grams → add. The portion preview uses the same domain math as the server.
+// Search → pick a food → grams sheet → add. The portion preview uses the same domain math as the server.
 export function FoodPicker({ date }: FoodPickerProps) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const search = useFoodSearch(query);
 
-  if (picked !== null) return <GramsForm date={date} food={picked} onDone={() => setPicked(null)} />;
-
   const items = search.data?.items ?? [];
-  const ready = query.trim().length >= FOOD_LIMITS.queryMin;
+  const typed = query.trim();
+  const ready = typed.length >= FOOD_LIMITS.queryMin;
   return (
-    <Card>
-      <TextField label={t('food.searchLabel')} value={query} onChangeText={setQuery} autoCorrect={false} placeholder={t('food.searchHint')} />
-      {search.isError ? <ApiErrorBanner error={search.error} onRetry={() => void search.refetch()} /> : null}
-      {ready && search.isSuccess && items.length === 0 ? <Text tone="muted">{t('food.noResults')}</Text> : null}
-      {ready
-        ? items.map((item) => (
-            <Pressable key={`${item.source}:${item.id}`} accessibilityRole="button" onPress={() => setPicked(item)} style={styles.result}>
-              <FoodSummary food={item} />
-            </Pressable>
-          ))
-        : null}
-    </Card>
+    <>
+      <Card>
+        <TextField
+          label={t('food.searchLabel')}
+          placeholder={t('food.searchPlaceholder')}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+        />
+        {typed.length > 0 && !ready ? <Text variant="caption" tone="muted">{t('food.searchHint')}</Text> : null}
+        {search.isError ? <ApiErrorBanner error={search.error} onRetry={() => void search.refetch()} /> : null}
+        {ready && search.isSuccess && items.length === 0 ? <Text tone="muted">{t('food.noResults')}</Text> : null}
+        {ready
+          ? items.map((item) => (
+              <Pressable
+                key={`${item.source}:${item.id}`}
+                accessibilityRole="button"
+                onPress={() => setPicked(item)}
+                style={styles.result}
+              >
+                <View style={styles.summary}>
+                  <Text variant="label">{item.brand === null ? item.name : `${item.name} · ${item.brand}`}</Text>
+                  <Text variant="caption" tone="muted">
+                    {t('food.resultMeta', { kcal: formatNumber(item.values.kcal, 0), protein: formatNumber(item.values.proteinG) })}
+                  </Text>
+                </View>
+                <Icon name="plus" size={22} color={colors.text} />
+              </Pressable>
+            ))
+          : null}
+      </Card>
+      <Sheet visible={picked !== null} title={picked?.name ?? ''} onClose={() => setPicked(null)}>
+        {picked === null ? null : <GramsBody date={date} food={picked} onDone={() => setPicked(null)} />}
+      </Sheet>
+    </>
   );
 }
 
-function FoodSummary({ food }: { readonly food: FoodItem }) {
-  return (
-    <View style={styles.summary}>
-      <Text variant="label">{food.brand === null ? food.name : `${food.name} · ${food.brand}`}</Text>
-      <Text variant="caption" tone="muted">
-        {t('food.per100', { line: macroLine(food.values) })}
-      </Text>
-      <Text variant="caption" tone="muted">
-        {t(`food.source.${food.source}`)}
-      </Text>
-      {food.kcalMismatch ? (
-        <Text variant="caption" tone="muted">
-          {t('food.mismatch')}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-interface GramsFormProps {
+interface GramsBodyProps {
   readonly date: LocalDate;
   readonly food: FoodItem;
   readonly onDone: () => void;
 }
 
-function GramsForm({ date, food, onDone }: GramsFormProps) {
-  const [grams, setGrams] = useState('');
+// Mounted per opened food: the entry id is created once per open and reused on retry, so the server dedupes it.
+function GramsBody({ date, food, onDone }: GramsBodyProps) {
+  const [grams, setGrams] = useState(DEFAULT_GRAMS);
   const [entryId] = useState(() => randomUUID());
-  const [touched, setTouched] = useState(false);
   const add = useAddFoodEntry();
-  const amount = parseDecimal(grams);
-  // A source this app version does not know cannot be logged: the parse fails and the button only shows the hint.
-  const parsed = CreateFoodEntryRequestSchema.safeParse({ id: entryId, date, source: food.source, foodId: food.id, grams: amount });
-  const valid = parsed.success;
-
-  const submit = () => {
-    setTouched(true);
-    if (parsed.success) add.mutate(parsed.data, { onSuccess: onDone });
-  };
+  const parsed = CreateFoodEntryRequestSchema.safeParse({ id: entryId, date, source: food.source, foodId: food.id, grams });
+  const portion = entryTotals(food.values, grams);
 
   return (
-    <Card>
-      <FoodSummary food={food} />
-      <TextField
-        label={t('food.grams')}
-        value={grams}
-        onChangeText={setGrams}
-        keyboardType="decimal-pad"
-        error={touched && !valid ? t('food.invalidGrams') : undefined}
-      />
-      {valid ? <Text>{t('food.preview', { line: macroLine(entryTotals(food.values, amount)) })}</Text> : null}
-      {add.isError ? <ApiErrorBanner error={add.error} /> : null}
-      <View style={styles.actions}>
-        <Button label={t('food.add')} loading={add.isPending} onPress={submit} style={styles.action} />
-        <Button label={t('food.cancel')} variant="secondary" onPress={onDone} style={styles.action} />
+    <>
+      <View style={styles.note}>
+        <Text variant="caption" tone="muted">
+          {t(`food.source.${food.source}`)}
+        </Text>
+        {food.kcalMismatch ? (
+          <Text variant="caption" tone="muted">
+            {t('food.mismatch')}
+          </Text>
+        ) : null}
       </View>
-    </Card>
+      <Stepper
+        value={formatNumber(grams, 0)}
+        unit={t('food.gramsUnit')}
+        decrementLabel={t('food.gramsLess')}
+        incrementLabel={t('food.gramsMore')}
+        onDecrement={() => setGrams(Math.max(GRAMS_MIN, grams - GRAMS_STEP))}
+        onIncrement={() => setGrams(Math.min(FOOD_LIMITS.gramsMax, grams + GRAMS_STEP))}
+      />
+      <Text tone="muted">
+        {t('food.portionLine', {
+          kcal: formatNumber(portion.kcal, 0),
+          protein: formatNumber(portion.proteinG),
+          fat: formatNumber(portion.fatG),
+          carbs: formatNumber(portion.carbsG),
+        })}
+      </Text>
+      {add.isError ? <ApiErrorBanner error={add.error} /> : null}
+      <Button
+        label={t('food.add')}
+        loading={add.isPending}
+        disabled={!parsed.success}
+        onPress={() => {
+          if (parsed.success) add.mutate(parsed.data, { onSuccess: onDone });
+        }}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  result: { borderTopWidth: borders.hairline, borderTopColor: colors.divider, paddingVertical: spacing.sm },
-  summary: { gap: spacing.xs },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderTopWidth: borders.hairline,
+    borderTopColor: colors.divider,
+    paddingVertical: spacing.sm,
+  },
+  summary: { flex: 1, gap: spacing.xs },
+  note: { gap: spacing.xs },
 });

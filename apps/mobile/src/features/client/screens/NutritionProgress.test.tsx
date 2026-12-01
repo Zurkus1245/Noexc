@@ -26,6 +26,20 @@ const target = {
   minKcalWarning: 1200,
 };
 
+// A logged portion for today; the snapshot values are all that the screen reads.
+const food = (kcal: number, proteinG: number) => ({
+  id: '55555555-5555-4555-8555-555555555555',
+  date: TODAY,
+  source: 'generic',
+  foodId: '33333333-3333-4333-8333-333333333333',
+  name: 'Oats',
+  brand: null,
+  grams: 100,
+  per100: { kcal, proteinG, fatG: 0, carbsG: 0 },
+  totals: { kcal, proteinG, fatG: 0, carbsG: 0 },
+  createdAt: NOW.toISOString(),
+});
+
 // Presses the button with the given label in the next system dialog.
 const answerAlert = (label: string) =>
   jest.spyOn(Alert, 'alert').mockImplementationOnce((_title, _body, buttons?: AlertButton[]) => {
@@ -45,11 +59,11 @@ describe('NutritionScreen', () => {
     jest.restoreAllMocks();
   });
 
-  const serve = (targets: unknown[] = [target]) =>
+  const serve = (targets: unknown[] = [target], entries: unknown[] = []) =>
     stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.method === 'PUT') return { body: savedDay(request) };
-      return { body: { targets, days: [], entries: [], minKcalWarning: 1200 } };
+      return { body: { targets, days: [], entries, minKcalWarning: 1200 } };
     });
 
   const fill = async (kcal: string) => {
@@ -59,12 +73,36 @@ describe('NutritionScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Carbs, g'), '200');
   };
 
-  it('shows the coach target and saves a day after the server answers', async () => {
+  it('shows what is left of the coach kcal and the protein share, with the logged foods', async () => {
+    serve([target], [food(1500, 100)]);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('500 kcal left')).toBeTruthy();
+    expect(screen.getByText('1,500 / 2,000 kcal')).toBeTruthy();
+    expect(screen.getByText('100 / 150 g')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete Oats' })).toBeTruthy();
+  });
+
+  it('shows how far over the target the day is', async () => {
+    serve([target], [food(2300, 40)]);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('300 kcal over target')).toBeTruthy();
+  });
+
+  it('shows only the eaten total when no target applies', async () => {
+    serve([], [food(2300, 40)]);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('Target not calculated')).toBeTruthy();
+    expect(screen.getByText('2,300 kcal')).toBeTruthy();
+  });
+
+  it('saves a manual day after the server answers', async () => {
     const requests = serve();
     await renderWithApi(<NutritionScreen />);
 
-    expect(await screen.findByText('Daily target · version 2')).toBeTruthy();
-    expect(screen.getByText('Veggies with every meal')).toBeTruthy();
+    expect(await screen.findByText('Today')).toBeTruthy();
     await fill('1800');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
@@ -77,7 +115,7 @@ describe('NutritionScreen', () => {
   it('asks for confirmation below the threshold and does not send when the client chooses to change', async () => {
     const requests = serve();
     await renderWithApi(<NutritionScreen />);
-    await screen.findByText('Daily target · version 2');
+    await screen.findByText('Today');
     await fill('900');
     answerAlert('Change');
 
@@ -90,7 +128,7 @@ describe('NutritionScreen', () => {
   it('saves below the threshold after explicit confirmation', async () => {
     const requests = serve();
     await renderWithApi(<NutritionScreen />);
-    await screen.findByText('Daily target · version 2');
+    await screen.findByText('Today');
     await fill('900');
     answerAlert('Save this value');
 
@@ -100,11 +138,11 @@ describe('NutritionScreen', () => {
     expect(requests.find((request) => request.method === 'PUT')?.body).toMatchObject({ kcal: 900 });
   });
 
-  it('refuses kcal out of range without sending, and says when there is no coach', async () => {
+  it('refuses kcal out of range without sending, when no target applies', async () => {
     const requests = serve([]);
     await renderWithApi(<NutritionScreen />);
 
-    expect(await screen.findByText('No coach: this data is visible only to you')).toBeTruthy();
+    expect(await screen.findByText('Target not calculated')).toBeTruthy();
     await fill('12000');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
@@ -126,43 +164,60 @@ describe('ProgressScreen', () => {
     jest.restoreAllMocks();
   });
 
-  const serve = () =>
+  const serve = (items: unknown[] = [entry]) =>
     stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.path === '/v1/client/progress') return { body: { coachSeesHealthData: false } };
       if (request.method === 'PUT') return { body: { ...entry, ...(request.body as object) } };
-      return { body: { items: [entry], nextCursor: null } };
+      return { body: { items, nextCursor: null } };
     });
 
-  it('shows coach visibility from the server and asks before replacing an entry of the same date', async () => {
-    const requests = serve();
+  const openWeightSheet = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Log weight' }));
+  };
+
+  it('shows coach visibility and records today weight, keeping the other measurements of the day', async () => {
+    const requests = serve([{ ...entry, waistCm: 82 }]);
     await renderWithApi(<ProgressScreen />);
 
     expect(await screen.findByText('Your coach does not see your health data')).toBeTruthy();
     expect(await screen.findByText('Weight, kg: 78.4')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Weight, kg'), '78,1');
+    await openWeightSheet();
+    expect(screen.getByText('78.4')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'More weight' }));
     answerAlert('Replace');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(requests.find((request) => request.method === 'PUT')?.body).toEqual({
-      weightKg: 78.1,
-      waistCm: null,
+      weightKg: 78.5,
+      waistCm: 82,
       chestCm: null,
       hipsCm: null,
       bicepsCm: null,
     });
   });
 
-  it('requires at least one measurement', async () => {
-    const requests = serve();
+  it('starts from the default weight when none is recorded and saves without asking', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    const requests = serve([]);
     await renderWithApi(<ProgressScreen />);
-    await screen.findByText('Weight, kg: 78.4');
 
+    expect(await screen.findByText('No entries yet. Add your first weight')).toBeTruthy();
+    await openWeightSheet();
+    expect(screen.getByText('70')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Less weight' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Enter at least one measurement')).toBeTruthy();
-    expect(requests.some((request) => request.method === 'PUT')).toBe(false);
+    await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
+    expect(alert).not.toHaveBeenCalled();
+    expect(requests.find((request) => request.method === 'PUT')?.body).toEqual({
+      weightKg: 69.9,
+      waistCm: null,
+      chestCm: null,
+      hipsCm: null,
+      bicepsCm: null,
+    });
   });
 });

@@ -4,8 +4,8 @@ import { useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
-import type { ClientNutritionResponse, LocalDate, NutritionDay } from '@noexcuse/contracts';
-import { addDays, isBelowMinKcal } from '@noexcuse/domain';
+import type { LocalDate, NutritionDay } from '@noexcuse/contracts';
+import { addDays, dayIntakeKcal, isBelowMinKcal, sumTotals } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { MacroFields } from '../../../shared/components/MacroFields';
@@ -13,6 +13,7 @@ import { confirm, confirmLowKcal } from '../../../shared/components/confirm';
 import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroFormValues } from '../../../shared/forms/macro-form';
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
+import { FoodDaySummary } from '../components/FoodDaySummary';
 import { FoodLog } from '../components/FoodLog';
 import { useDeleteNutritionDay, useMyNutrition, useSaveNutritionDay } from '../hooks/useHealthRecords';
 
@@ -43,43 +44,20 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
   if (nutrition.data === undefined) return <LoadingView />;
 
   const todayRecord = nutrition.data.days.find((day) => day.date === today) ?? null;
+  const todayEntries = nutrition.data.entries.filter((entry) => entry.date === today);
+  const eatenKcal = dayIntakeKcal(todayEntries, todayRecord?.kcal ?? null);
+  const eatenProteinG = todayEntries.length > 0 ? sumTotals(todayEntries.map((entry) => entry.totals)).proteinG : (todayRecord?.proteinG ?? 0);
+  const target = nutrition.data.targets[0]?.content ?? null;
   return (
     <Screen scroll>
       <ScreenHeader title={t('nutrition.title')} />
-      <TargetCard data={nutrition.data} />
-      <FoodLog entries={nutrition.data.entries.filter((entry) => entry.date === today)} />
+      <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target} />
+      <FoodLog entries={todayEntries} />
       <Button label={t('food.addTitle')} onPress={() => router.push('/food-add')} />
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}
       <DayForm key={todayRecord?.updatedAt ?? 'new'} date={today} record={todayRecord} threshold={nutrition.data.minKcalWarning} />
       <History days={nutrition.data.days} />
     </Screen>
-  );
-}
-
-function TargetCard({ data }: { readonly data: ClientNutritionResponse }) {
-  const target = data.targets[0];
-  if (target === undefined) {
-    return (
-      <Card variant="outline">
-        <Text tone="muted">{t('nutrition.noCoach')}</Text>
-      </Card>
-    );
-  }
-  if (target.content === null) {
-    return (
-      <Card variant="outline">
-        <Text tone="muted">{t('nutrition.noTarget')}</Text>
-      </Card>
-    );
-  }
-  return (
-    <Card>
-      <Text variant="label" tone="muted">
-        {t('nutrition.target', { version: String(target.version) })}
-      </Text>
-      <Text variant="heading">{macroLine(target.content)}</Text>
-      {target.content.text === null ? null : <Text>{target.content.text}</Text>}
-    </Card>
   );
 }
 

@@ -1,19 +1,23 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
-import { Button, Card, Screen, ScreenHeader, Text, TextField, spacing } from '@noexcuse/ui';
-import { BODY_MEASUREMENTS, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
-import { bodyDeltas } from '@noexcuse/domain';
+import { View } from 'react-native';
+import { Button, Card, LineChart, Screen, ScreenHeader, Segmented, Text } from '@noexcuse/ui';
+import { BODY_MEASUREMENTS, MS_PER_DAY, localDateToUtcMs, utcMsToLocalDate, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
+import { addDays, bodyDeltas, trailingMean, type TimedValue } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
-import { BodyEntryRow, MEASUREMENT_LABELS } from '../../../shared/components/BodyEntryRow';
+import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { confirm } from '../../../shared/components/confirm';
+import { formatShortDate } from '../../../shared/format/calendar-format';
+import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
-import { useBodyEntries, useDeleteBodyEntry, useProgressState, useSaveBodyEntry } from '../hooks/useHealthRecords';
-import { bodyFormSchema, emptyBodyForm, toBodyValues, type BodyFormValues } from '../lib/body-form';
+import { WeightSheet } from '../components/WeightSheet';
+import { useBodyEntries, useDeleteBodyEntry, useProgressState } from '../hooks/useHealthRecords';
+
+const WEIGHT_TREND_DAYS = 7;
+const PERIOD_DAYS = { '4w': 28, '3m': 91, all: null } as const;
+type Period = keyof typeof PERIOD_DAYS;
 
 export function ProgressScreen() {
   return <MyTodayGate>{(today) => <Progress today={today} />}</MyTodayGate>;
@@ -23,7 +27,8 @@ function Progress({ today }: { readonly today: LocalDate }) {
   const state = useProgressState();
   const entries = useBodyEntries();
   const remove = useDeleteBodyEntry();
-  const [formRun, setFormRun] = useState(0);
+  const [period, setPeriod] = useState<Period>('all');
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -31,8 +36,11 @@ function Progress({ today }: { readonly today: LocalDate }) {
     }, [state.refetch]),
   );
 
+  // Newest first, as the API returns them.
   const loaded = entries.data?.pages.flatMap((page) => page.items) ?? [];
   const deltas = bodyDeltas(loaded);
+  const current = loaded.find((entry) => entry.date === today) ?? null;
+  const latestWeightKg = loaded.find((entry) => entry.weightKg !== null)?.weightKg ?? null;
 
   const deleteEntry = async (entry: BodyEntry) => {
     if (await confirm({ title: 'progress.deleteTitle', body: t('progress.deleteBody', { date: entry.date }), confirm: 'common.delete', destructive: true })) {
@@ -47,7 +55,14 @@ function Progress({ today }: { readonly today: LocalDate }) {
         <Text tone="muted">{t(state.data.coachSeesHealthData ? 'progress.coachSees' : 'progress.coachHidden')}</Text>
       )}
       {state.isError ? <ApiErrorBanner error={state.error} onRetry={() => void state.refetch()} /> : null}
-      <EntryForm key={formRun} today={today} existing={loaded} onSaved={() => setFormRun((run) => run + 1)} />
+      <WeightCard entries={loaded} today={today} period={period} onPeriod={setPeriod} onRecord={() => setSheetOpen(true)} />
+      <WeightSheet
+        visible={sheetOpen}
+        today={today}
+        current={current}
+        latestWeightKg={latestWeightKg}
+        onClose={() => setSheetOpen(false)}
+      />
       <Card variant="outline">
         {entries.isError ? <ApiErrorBanner error={entries.error} onRetry={() => void entries.refetch()} /> : null}
         {entries.isPending ? <LoadingView /> : null}
@@ -69,70 +84,48 @@ function Progress({ today }: { readonly today: LocalDate }) {
 
 const emptyDeltas = Object.fromEntries(BODY_MEASUREMENTS.map((key) => [key, null])) as ReturnType<typeof bodyDeltas>[number];
 
-interface EntryFormProps {
+interface WeightCardProps {
+  readonly entries: readonly BodyEntry[];
   readonly today: LocalDate;
-  readonly existing: readonly BodyEntry[];
-  readonly onSaved: () => void;
+  readonly period: Period;
+  readonly onPeriod: (period: Period) => void;
+  readonly onRecord: () => void;
 }
 
-// Saving a date that already has an entry replaces it, after an explicit confirmation (FR-PROG-101).
-function EntryForm({ today, existing, onSaved }: EntryFormProps) {
-  const save = useSaveBodyEntry();
-  const form = useForm<BodyFormValues>({ resolver: zodResolver(bodyFormSchema(today)), defaultValues: emptyBodyForm(today) });
-
-  const submit = form.handleSubmit(async (values) => {
-    const taken = existing.some((entry) => entry.date === values.date);
-    if (taken && !(await confirm({ title: 'progress.replaceTitle', body: t('progress.replaceBody', { date: values.date }), confirm: 'progress.replace' }))) {
-      return;
-    }
-    save.mutate({ date: values.date, values: toBodyValues(values) }, { onSuccess: onSaved });
-  });
+// Raw weights as pale points and their trailing mean as the line. The mean is computed over all loaded weights,
+// so the period only cuts the view and never shortens the averaging window.
+function WeightCard({ entries, today, period, onPeriod, onRecord }: WeightCardProps) {
+  const raw: TimedValue[] = entries
+    .flatMap((entry) => (entry.weightKg === null ? [] : [{ t: localDateToUtcMs(entry.date), value: entry.weightKg }]))
+    .reverse();
+  const trend = trailingMean(raw, WEIGHT_TREND_DAYS * MS_PER_DAY);
+  const days = PERIOD_DAYS[period];
+  const from = days === null ? Number.NEGATIVE_INFINITY : localDateToUtcMs(addDays(today, -days));
+  const inPeriod = (point: TimedValue) => point.t >= from;
+  const shownRaw = raw.filter(inPeriod);
+  const shownTrend = trend.filter(inPeriod);
 
   return (
     <Card>
-      <Controller
-        control={form.control}
-        name="date"
-        render={({ field, fieldState }) => (
-          <TextField
-            label={t('progress.date')}
-            value={field.value}
-            onChangeText={field.onChange}
-            error={fieldState.error === undefined ? undefined : t('progress.invalidDate')}
-          />
-        )}
+      {shownRaw.length === 0 ? <Text tone="muted">{t('progress.chartEmpty')}</Text> : null}
+      <LineChart
+        points={shownRaw}
+        trend={shownTrend}
+        caption={t('progress.weightCaption')}
+        formatValue={(value) => formatNumber(value)}
+        formatDate={(ms) => formatShortDate(utcMsToLocalDate(ms), { day: 'numeric', month: 'short' })}
+        accessibilityLabel={t('progress.chartLabel')}
       />
-      {BODY_MEASUREMENTS.map((key) => (
-        <Controller
-          key={key}
-          control={form.control}
-          name={key}
-          render={({ field, fieldState }) => (
-            <TextField
-              label={t(MEASUREMENT_LABELS[key])}
-              value={field.value}
-              onChangeText={field.onChange}
-              keyboardType="decimal-pad"
-              error={fieldError(key, fieldState.error?.message)}
-            />
-          )}
-        />
-      ))}
-      {save.isError ? <ApiErrorBanner error={save.error} /> : null}
-      <View style={styles.actions}>
-        <Button label={t('common.save')} loading={save.isPending} onPress={() => void submit()} style={styles.action} />
-      </View>
+      <Segmented<Period>
+        options={[
+          { value: '4w', label: t('progress.periodFourWeeks') },
+          { value: '3m', label: t('progress.periodThreeMonths') },
+          { value: 'all', label: t('progress.periodAll') },
+        ]}
+        value={period}
+        onChange={onPeriod}
+      />
+      <Button label={t('progress.recordWeight')} variant="secondary" onPress={onRecord} />
     </Card>
   );
 }
-
-function fieldError(key: (typeof BODY_MEASUREMENTS)[number], message: string | undefined): string | undefined {
-  if (message === undefined) return undefined;
-  if (message === 'atLeastOne') return t('progress.atLeastOne');
-  return t(key === 'weightKg' ? 'progress.invalidWeight' : 'progress.invalidCm');
-}
-
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
-});
