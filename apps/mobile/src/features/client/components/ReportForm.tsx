@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Text, TextField, spacing } from '@noexcuse/ui';
+import { Button, Card, Chip, Text, TextField, spacing } from '@noexcuse/ui';
 import {
   CompleteWorkoutLogRequestSchema,
   LOG_LIMITS,
@@ -34,13 +34,11 @@ export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
         render={({ field }) => (
           <View style={styles.chips}>
             {RPE_VALUES.map((value) => (
-              <Button
+              <Chip
                 key={value}
                 label={String(value)}
-                variant={field.value === value ? 'primary' : 'secondary'}
-                accessibilityState={{ selected: field.value === value }}
+                selected={field.value === value}
                 onPress={() => field.onChange(field.value === value ? null : value)}
-                style={styles.chip}
               />
             ))}
           </View>
@@ -53,11 +51,10 @@ export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
         render={({ field }) => (
           <View style={styles.chips}>
             {WELLBEING_VALUES.map((value) => (
-              <Button
+              <Chip
                 key={value}
                 label={t(`wellbeing.${value}`)}
-                variant={field.value === value ? 'primary' : 'secondary'}
-                accessibilityState={{ selected: field.value === value }}
+                selected={field.value === value}
                 onPress={() => field.onChange(field.value === value ? null : value)}
               />
             ))}
@@ -85,5 +82,4 @@ export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { paddingHorizontal: spacing.md },
 });

@@ -7,7 +7,6 @@ import {
   signInTestSession,
   stubFetch,
   type RecordedRequest,
-  type StubResponse,
 } from '../../../shared/test/api-harness';
 import { WorkoutScreen } from './WorkoutScreen';
 
@@ -39,7 +38,18 @@ jest.mock('expo-crypto', () => {
 
 const profile = { id: CLIENT_ID, role: 'client', displayName: 'Anna', timezone: 'Europe/Berlin', createdAt: '2026-11-02T10:00:00.000Z' };
 
-// One exercise with one planned set and no rest, so a saved set does not start a timer.
+const exercise = (patch: Record<string, unknown> = {}) => ({
+  key: EXERCISE_KEY,
+  name: 'Back squat',
+  sets: 1,
+  repsMin: 5,
+  repsMax: 8,
+  weightKg: 100,
+  restSec: null,
+  note: null,
+  ...patch,
+});
+
 const log = (patch: Record<string, unknown> = {}) => ({
   id: LOG_ID,
   linkId: USER_ID,
@@ -49,11 +59,7 @@ const log = (patch: Record<string, unknown> = {}) => ({
   workoutKey: WORKOUT_KEY,
   planVersion: 3,
   blockTitle: 'Strength',
-  workout: {
-    key: WORKOUT_KEY,
-    title: 'Leg day',
-    exercises: [{ key: EXERCISE_KEY, name: 'Back squat', sets: 1, repsMin: 5, repsMax: 8, weightKg: 100, restSec: 0, note: null }],
-  },
+  workout: { key: WORKOUT_KEY, title: 'Leg day', exercises: [exercise({ restSec: 0 })] },
   status: 'in_progress',
   sets: [],
   report: null,
@@ -70,14 +76,7 @@ const savedSet = (request: RecordedRequest) => ({
   loggedAt: '2026-11-18T11:05:00.000Z',
 });
 
-function serve(onSet: (request: RecordedRequest) => StubResponse, onComplete?: (request: RecordedRequest) => StubResponse) {
-  return stubFetch((request) => {
-    if (request.path === '/v1/me') return { body: profile };
-    if (request.method === 'PUT') return onSet(request);
-    if (request.method === 'POST' && onComplete !== undefined) return onComplete(request);
-    return { body: log() };
-  });
-}
+const checkbox = () => screen.getByRole('checkbox', { name: 'Set done' });
 
 describe('WorkoutScreen', () => {
   beforeEach(() => {
@@ -89,66 +88,124 @@ describe('WorkoutScreen', () => {
     jest.useRealTimers();
   });
 
-  it('prefills the plan, saves the set, and shows Saved only after the server answered', async () => {
-    const requests = serve((request) => ({ body: savedSet(request) }));
+  it('saves the prefilled set with the stepped weight, and the check stays checked once saved', async () => {
+    const requests = stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { body: savedSet(request) };
+      return { body: log() };
+    });
     await renderWithApi(<WorkoutScreen />);
-
     expect(await screen.findByText('Leg day')).toBeTruthy();
     expect(screen.getByText('Strength · Plan version 3')).toBeTruthy();
-    expect(screen.queryByText('Saved')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Weight, kg'), '62,5');
-    await fireEvent.press(screen.getByRole('button', { name: 'Set done' }));
+    expect(screen.getByText('0 of 1 sets')).toBeTruthy();
 
-    expect(await screen.findByText('Saved')).toBeTruthy();
-    const put = requests.find((request) => request.method === 'PUT');
-    expect(put?.path).toMatch(new RegExp(`^${LOG_PATH}/sets/`));
-    expect(put?.body).toEqual({ exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5 });
+    await fireEvent.press(screen.getByRole('button', { name: 'Weight up' }));
+    expect(screen.getByText('102.5')).toBeTruthy();
+    await fireEvent.press(checkbox());
+
+    await waitFor(() => expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: true, disabled: true })));
+    const puts = requests.filter((request) => request.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.path).toMatch(new RegExp(`^${LOG_PATH}/sets/`));
+    expect(puts[0]?.body).toEqual({ exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 102.5 });
   });
 
   it('shows Not sent on a failed set and retries with the same set id', async () => {
     let attempt = 0;
-    const requests = serve((request) => {
-      attempt += 1;
-      return attempt === 1 ? { status: 500, body: problem(500, 'INTERNAL') } : { body: savedSet(request) };
+    const requests = stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') {
+        attempt += 1;
+        return attempt === 1 ? { status: 500, body: problem(500, 'INTERNAL') } : { body: savedSet(request) };
+      }
+      return { body: log() };
     });
     await renderWithApi(<WorkoutScreen />);
     await screen.findByText('Leg day');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Set done' }));
+    await fireEvent.press(checkbox());
     expect(await screen.findByText('Not sent')).toBeTruthy();
+    expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Saved')).toBeTruthy();
+    await waitFor(() => expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: true })));
     const puts = requests.filter((request) => request.method === 'PUT');
     expect(puts).toHaveLength(2);
     expect(puts[1]?.path).toBe(puts[0]?.path);
   });
 
-  it('refuses reps out of range without sending', async () => {
-    const requests = serve((request) => ({ body: savedSet(request) }));
+  it('says the link is unavailable when a write answers NOT_FOUND, and never shows the set as done', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { status: 404, body: problem(404, 'NOT_FOUND') };
+      return { body: log() };
+    });
     await renderWithApi(<WorkoutScreen />);
     await screen.findByText('Leg day');
 
-    await fireEvent.changeText(screen.getByLabelText('Reps'), '1000');
-    await fireEvent.press(screen.getByRole('button', { name: 'Set done' }));
-
-    expect(await screen.findByText('Enter 0 to 999')).toBeTruthy();
-    expect(requests.some((request) => request.method === 'PUT')).toBe(false);
-  });
-
-  it('says the link is unavailable when a write answers NOT_FOUND, and never shows Saved', async () => {
-    serve(() => ({ status: 404, body: problem(404, 'NOT_FOUND') }));
-    await renderWithApi(<WorkoutScreen />);
-    await screen.findByText('Leg day');
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Set done' }));
+    await fireEvent.press(checkbox());
 
     expect(await screen.findByText('Your coach link is unavailable. Nothing was saved.')).toBeTruthy();
-    expect(screen.queryByText('Saved')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Set done' })).toBeNull();
+    expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
-  it('completes with the report and shows the saved summary from the server', async () => {
+  it('starts the exercise rest at the top only while it still has sets to do', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { body: savedSet(request) };
+      return { body: log({ workout: { key: WORKOUT_KEY, title: 'Leg day', exercises: [exercise({ sets: 2, restSec: 60 })] } }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+    await screen.findByText('Leg day');
+    expect(screen.queryByText('Rest')).toBeNull();
+
+    const [firstSet] = screen.getAllByRole('checkbox', { name: 'Set done' });
+    if (firstSet === undefined) throw new Error('no set row');
+    await fireEvent.press(firstSet);
+
+    expect(await screen.findByText('Rest')).toBeTruthy();
+    expect(screen.getByText('1:00')).toBeTruthy();
+  });
+
+  it('starts no rest after the last set, or when the exercise has no rest', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { body: savedSet(request) };
+      return { body: log({ workout: { key: WORKOUT_KEY, title: 'Leg day', exercises: [exercise({ sets: 1, restSec: 60 })] } }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+    await screen.findByText('Leg day');
+
+    await fireEvent.press(checkbox());
+
+    await waitFor(() => expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: true })));
+    expect(screen.queryByText('Rest')).toBeNull();
+  });
+
+  it('labels the finish button by progress and enables it after the first set', async () => {
+    const logged: unknown[] = [];
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') {
+        const set = savedSet(request);
+        logged.push(set);
+        return { body: set };
+      }
+      return { body: log({ sets: logged }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+    await screen.findByText('Leg day');
+    expect(screen.getByRole('button', { name: 'Mark the first set' }).props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+
+    await fireEvent.press(checkbox());
+
+    expect(await screen.findByRole('button', { name: 'Finish workout · 1/1' })).toBeTruthy();
+  });
+
+  it('completes with the report and shows the closed summary from the server', async () => {
     const set = { id: '00000000-0000-4000-8000-000000000099', exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 100, loggedAt: '2026-11-18T11:05:00.000Z' };
     const requests = stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
@@ -163,23 +220,24 @@ describe('WorkoutScreen', () => {
           }),
         };
       }
-      return { body: log({ sets: [set], summary: { totalSets: 1, plannedSets: 1, volumeKg: 800 } }) };
+      return { body: log({ sets: [set] }) };
     });
     await renderWithApi(<WorkoutScreen />);
     await screen.findByText('Leg day');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Finish workout · 1/1' }));
     await fireEvent.press(screen.getByRole('button', { name: '8' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Good' }));
-    expect(screen.queryByText('Workout saved')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Send and finish' }));
 
-    expect(await screen.findByText('Workout saved')).toBeTruthy();
-    expect(screen.getByText('1 of 1 sets · 800 kg')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Workout closed' })).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    expect(screen.getByLabelText('Volume, kg: 800')).toBeTruthy();
+    expect(screen.getByLabelText('Minutes: 30')).toBeTruthy();
     const complete = requests.find((request) => request.method === 'POST');
     expect(complete?.path).toBe(`${LOG_PATH}/complete`);
     expect(complete?.body).toEqual({ rpe: 8, wellbeing: 'good', comment: null });
     expect(complete?.idempotencyKey).toBeDefined();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish workout' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Finish workout/ })).toBeNull());
   });
 });
