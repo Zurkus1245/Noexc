@@ -14,10 +14,10 @@ jest.mock('expo-localization', () => ({
   getCalendars: () => [{ timeZone: 'Europe/Berlin' }],
 }));
 
-const CONTINUE = 'Continue';
-const TOS_LABEL = 'I accept the Terms of Service';
-const HEALTH_LABEL = 'I consent to processing my health data';
-const MARKETING_LABEL = 'I agree to receive marketing (optional)';
+const CONTINUE = 'Next';
+const TOS_LABEL = 'Terms and privacy policy';
+const HEALTH_LABEL = 'Health data';
+const MARKETING_LABEL = 'News and tips';
 
 // The API echoes the stored consent: the request body plus server-assigned fields.
 const storedConsent = (requestBody: unknown) => ({ ...(requestBody as object), id: CLIENT_ID, userId: USER_ID, createdAt: CREATED_AT });

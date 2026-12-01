@@ -334,6 +334,16 @@ export const en = {
   'food.addTitle': "Add food",
 
   // stage4:entry — keys for this area go below this line.
+  'entry.greeting': "Hi! I'm Bro.",
+  'entry.consentTitle': 'A few important checkboxes',
+  'entry.consentTos': 'Terms and privacy policy',
+  'entry.consentTosHint': 'How we store and protect your data',
+  'entry.consentHealth': 'Health data',
+  'entry.consentHealthHint': 'Your coach sees weight, injuries and nutrition. You can turn this off in your profile.',
+  'entry.consentMarketing': 'News and tips',
+  'entry.consentMarketingHint': 'Once a month · optional',
+  'entry.next': 'Next',
+  'entry.nameTitle': 'What is your name?',
 
 
   // stage4:client-today — keys for this area go below this line.
@@ -349,6 +359,18 @@ export const en = {
 
 
   // stage4:profile — keys for this area go below this line.
+  'profile.editName': 'Edit',
+  'profile.nameSheetTitle': 'Edit name',
+  'profile.nameHint': 'Your coach sees this name if you link up with them.',
+  'profile.roleSolo': 'Solo',
+  'profile.roleCoached': 'With a coach',
+  'profile.unlinkRow': 'Unlink from coach',
+  'profile.unlinkTitle': 'Unlink from coach?',
+  'profile.unlinkBody': '{name} loses access to your data right away.',
+  'profile.unlink': 'Unlink',
+  'profile.deleteTitle': 'Delete account?',
+  'profile.deleteBody': 'We delete workouts, nutrition and weight. Your coach loses access. This cannot be undone.',
+  'profile.shareInviteMessage': 'Join me in GymBro. Invite code: {code}',
 
 
   // stage4:coach — keys for this area go below this line.

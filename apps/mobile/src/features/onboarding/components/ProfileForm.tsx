@@ -49,6 +49,9 @@ export function ProfileForm({ pending, error, onSubmit }: ProfileFormProps) {
           />
         ))}
       </View>
+      <Text variant="heading" accessibilityRole="header">
+        {t('entry.nameTitle')}
+      </Text>
       <Controller
         control={form.control}
         name="displayName"

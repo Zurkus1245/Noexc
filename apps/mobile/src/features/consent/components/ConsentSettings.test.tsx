@@ -17,7 +17,7 @@ jest.mock('expo-localization', () => ({
 }));
 
 const COACH_ACCESS_LABEL = 'I allow the coach to view my data';
-const MARKETING_LABEL = 'I agree to receive marketing (optional)';
+const MARKETING_LABEL = 'News and tips';
 const CONSENT_ID = '33333333-3333-4333-8333-333333333333';
 
 const coachAccessGranted = {
