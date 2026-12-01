@@ -4,10 +4,11 @@ import type { User } from '@noexcuse/contracts';
 import { t } from '../../../shared/i18n';
 import { AccountGate } from '../components/AccountGate';
 
-// Where each role lands after sign-in. An unknown role (newer server) is not routed: the user updates the app.
+// Where each role lands after sign-in. Both groups have a "today" screen, so the group is part of the path: a bare
+// "/today" would resolve to the first group and bounce the other role. An unknown role (newer server) is not routed.
 const HOME_ROUTE: Record<User['role'], string | null> = {
-  coach: '/today',
-  client: '/today',
+  coach: '/(coach)/(tabs)/today',
+  client: '/(client)/(tabs)/today',
   unknown: null,
 };
 

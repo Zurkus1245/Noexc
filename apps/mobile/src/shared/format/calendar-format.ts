@@ -1,8 +1,8 @@
 import { localDateToUtcMs, type LocalDate } from '@noexcuse/contracts';
-import { currentLocale, t } from '../../../shared/i18n';
+import { currentLocale, t } from '../i18n';
 
 // Calendar dates are zone-free, so they are formatted in UTC to keep the printed day equal to the stored date.
-const formatShortDate = (date: LocalDate, options: Intl.DateTimeFormatOptions): string =>
+export const formatShortDate = (date: LocalDate, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: 'UTC' }).format(localDateToUtcMs(date));
 
 export const formatDayHeading = (date: LocalDate): string =>

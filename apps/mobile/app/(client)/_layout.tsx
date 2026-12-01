@@ -1,25 +1,15 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 import { RoleGate } from '../../src/features/account/components/RoleGate';
-import { t } from '../../src/shared/i18n';
-import { tabIcon, useTabBarOptions } from '../../src/shared/theme/tab-bar';
+import { detailStackOptions } from '../../src/shared/theme/stack';
 
-// Five tabs as in the GymBro prototype; the rest are opened from them and stay out of the tab bar.
+// The client's tabs sit at the bottom of a stack; screens opened from a tab (links, join, plan, workout, add food) are
+// pushed over them and go back to where they were opened.
 export default function ClientLayout() {
-  const tabBarOptions = useTabBarOptions();
   return (
     <RoleGate role="client">
-      <Tabs screenOptions={tabBarOptions}>
-        <Tabs.Screen name="today" options={{ title: t('tabs.today'), tabBarIcon: tabIcon('today') }} />
-        <Tabs.Screen name="program" options={{ title: t('tabs.program'), tabBarIcon: tabIcon('cal') }} />
-        <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition'), tabBarIcon: tabIcon('food') }} />
-        <Tabs.Screen name="progress" options={{ title: t('tabs.progress'), tabBarIcon: tabIcon('chart') }} />
-        <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: tabIcon('user') }} />
-        <Tabs.Screen name="plan" options={{ href: null, title: t('tabs.plan') }} />
-        <Tabs.Screen name="links" options={{ href: null, title: t('tabs.links') }} />
-        <Tabs.Screen name="redeem" options={{ href: null, title: t('tabs.redeem') }} />
-        <Tabs.Screen name="workout/[logId]" options={{ href: null, title: t('workout.reportTitle') }} />
-        <Tabs.Screen name="food-add" options={{ href: null, title: t('food.addTitle') }} />
-      </Tabs>
+      <Stack screenOptions={detailStackOptions}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
     </RoleGate>
   );
 }

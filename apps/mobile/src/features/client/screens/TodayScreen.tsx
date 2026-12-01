@@ -11,7 +11,7 @@ import { t } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
 import { CalendarEntryCard } from '../components/CalendarEntryCard';
-import { formatDayHeading } from '../lib/calendar-format';
+import { formatDayHeading } from '../../../shared/format/calendar-format';
 import { groupByDate, toWeekDays, weekProgress } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { useBodyEntries, useMyNutrition } from '../hooks/useHealthRecords';

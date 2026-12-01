@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
-import { Alert } from 'react-native';
-import { Avatar, Button, Card, ErrorBanner, Screen, ScreenHeader, Text } from '@noexcuse/ui';
+import type { ReactNode } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, ErrorBanner, Pill, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { ConsentSettings } from '../../consent/components/ConsentSettings';
@@ -9,10 +9,17 @@ import { useDeleteAccount, useExportData, useShareExport, useSignOut } from '../
 
 const EXPORT_INDENT = 2;
 
-export function SettingsScreen() {
-  const router = useRouter();
+interface ProfileScreenProps {
+  readonly role: 'coach' | 'client';
+  // The role's own sections (invite code for a coach, coaches for a client), between the profile and the settings.
+  readonly children?: ReactNode;
+}
+
+const ROLE_LABEL = { coach: 'onboarding.roleCoach', client: 'onboarding.roleClient' } as const;
+
+// The shared profile frame (prototypes c-profile / t-profile): who, the role's sections, consents, data, account.
+export function ProfileScreen({ role, children }: ProfileScreenProps) {
   const me = useMe(true).data;
-  const role = me?.role;
   const exportData = useExportData();
   const shareExport = useShareExport();
   const deleteAccount = useDeleteAccount();
@@ -28,28 +35,23 @@ export function SettingsScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader
-        title={t('tabs.profile')}
-        eyebrow={me?.displayName}
-        trailing={me === undefined ? undefined : <Avatar name={me.displayName} />}
-      />
+      <ScreenHeader title={t('tabs.profile')} />
 
-      {role === 'client' ? (
-        <Card>
-          <Text variant="label">{t('profile.coachSection')}</Text>
-          <Button label={t('profile.myCoaches')} variant="secondary" onPress={() => router.navigate('/links')} />
-          <Button label={t('profile.enterCode')} variant="secondary" onPress={() => router.navigate('/redeem')} />
-        </Card>
-      ) : null}
-      {role === 'coach' ? (
-        <Button label={t('profile.inviteClient')} onPress={() => router.navigate('/invite')} />
-      ) : null}
+      <Card>
+        <View style={styles.person}>
+          <Avatar name={me?.displayName ?? ''} />
+          <View style={styles.text}>
+            <Text variant="label">{me?.displayName}</Text>
+          </View>
+          <Pill label={t(ROLE_LABEL[role])} />
+        </View>
+      </Card>
 
-      {role === 'coach' || role === 'client' ? (
-        <Card>
-          <ConsentSettings role={role} />
-        </Card>
-      ) : null}
+      {children}
+
+      <Card>
+        <ConsentSettings role={role} />
+      </Card>
 
       <Card>
         <Text variant="label">{t('account.dataSection')}</Text>
@@ -95,3 +97,8 @@ export function SettingsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  person: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  text: { flex: 1 },
+});

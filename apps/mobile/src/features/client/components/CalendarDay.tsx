@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, colors, radii, spacing, typography } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { t } from '../../../shared/i18n';
-import { formatDayHeading } from '../lib/calendar-format';
+import { formatDayHeading } from '../../../shared/format/calendar-format';
 import { CalendarEntryCard } from './CalendarEntryCard';
 
 interface CalendarDayProps {

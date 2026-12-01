@@ -34,3 +34,5 @@ export { Meter, type MeterProps } from './components/Meter';
 export { Pill, type PillProps } from './components/Pill';
 export { Stepper, type StepperProps } from './components/Stepper';
 export { WeekStrip, type WeekDay, type WeekDayMark, type WeekStripProps } from './components/WeekStrip';
+export { Kpi, type KpiProps } from './components/Kpi';
+export { Segmented, type SegmentedOption, type SegmentedProps } from './components/Segmented';

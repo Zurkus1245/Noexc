@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { borders, colors, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
+import { Icon } from './Icon';
 import { Text } from './Text';
 
-const CHEVRON = '›';
 
 export interface ListRowProps {
   readonly title: string;
@@ -14,6 +14,8 @@ export interface ListRowProps {
   readonly divided?: boolean;
   readonly onPress?: () => void;
 }
+
+const CHEVRON_SIZE = 16;
 
 // A row inside a card: leading mark (number, avatar), title and subtitle, trailing value; a chevron when tappable.
 export function ListRow({ title, subtitle, leading, trailing, divided = false, onPress }: ListRowProps) {
@@ -30,9 +32,7 @@ export function ListRow({ title, subtitle, leading, trailing, divided = false, o
       </View>
       {trailing}
       {onPress === undefined ? null : (
-        <Text variant="heading" tone="muted" accessible={false}>
-          {CHEVRON}
-        </Text>
+        <Icon name="chev" size={CHEVRON_SIZE} color={colors.textMuted} />
       )}
     </>
   );

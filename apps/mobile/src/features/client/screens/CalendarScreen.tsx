@@ -9,7 +9,7 @@ import { t } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
 import { CalendarDay } from '../components/CalendarDay';
-import { formatWeekRange } from '../lib/calendar-format';
+import { formatWeekRange } from '../../../shared/format/calendar-format';
 import { groupByDate } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 

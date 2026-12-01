@@ -1,5 +1,6 @@
 import type { WeekDay, WeekDayMark } from '@noexcuse/ui';
-import { localDateToUtcMs, type CalendarEntry, type LocalDate } from '@noexcuse/contracts';
+import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import { formatShortDate } from '../../../shared/format/calendar-format';
 import { currentLocale, t } from '../../../shared/i18n';
 
 // A day reads as done once any of its workouts is done; otherwise any scheduled workout marks it as planned.
@@ -7,10 +8,6 @@ export function dayMark(entries: readonly CalendarEntry[]): WeekDayMark {
   if (entries.some((entry) => entry.dayStatus === 'done')) return 'done';
   return entries.length > 0 ? 'planned' : 'none';
 }
-
-// Dates are zone-free, so they are formatted in UTC to keep the printed day equal to the stored date.
-const format = (date: LocalDate, options: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: 'UTC' }).format(localDateToUtcMs(date));
 
 const MARK_LABEL = {
   done: 'clientToday.markDone',
@@ -23,11 +20,11 @@ export function toWeekDays(days: readonly LocalDate[], entriesByDate: ReadonlyMa
     const mark = dayMark(entriesByDate.get(date) ?? []);
     return {
       key: date,
-      weekday: capitalize(format(date, { weekday: 'short' })),
-      day: format(date, { day: 'numeric' }),
+      weekday: capitalize(formatShortDate(date, { weekday: 'short' })),
+      day: formatShortDate(date, { day: 'numeric' }),
       mark,
       isToday: date === today,
-      accessibilityLabel: `${format(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${t(MARK_LABEL[mark])}`,
+      accessibilityLabel: `${formatShortDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${t(MARK_LABEL[mark])}`,
     };
   });
 }

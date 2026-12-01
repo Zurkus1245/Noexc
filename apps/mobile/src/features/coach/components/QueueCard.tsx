@@ -1,0 +1,54 @@
+import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, Text, spacing } from '@noexcuse/ui';
+import type { TodayQueueItem } from '@noexcuse/contracts';
+import { t } from '../../../shared/i18n';
+import { ClientStatusPill } from './ClientStatusPill';
+
+// A client who needs a reaction (prototype t-today card): why, and the action the status asks for.
+export function QueueCard({ item }: { readonly item: TodayQueueItem }) {
+  const router = useRouter();
+  const params = { clientId: item.clientId };
+  const action = primaryAction(item);
+  return (
+    <Card>
+      <View style={styles.person}>
+        <Avatar name={item.displayName} />
+        <View style={styles.text}>
+          <Text variant="label">{item.displayName}</Text>
+          {item.clientStatus === 'missed' && item.since !== null ? (
+            <Text variant="caption" tone="muted">
+              {t('today.missedSince', { date: item.since })}
+            </Text>
+          ) : null}
+        </View>
+        <ClientStatusPill status={item.clientStatus} />
+      </View>
+      <View style={styles.actions}>
+        {action === null ? null : (
+          <Button label={t(action.label)} onPress={() => router.push({ pathname: action.pathname, params })} style={styles.action} />
+        )}
+        <Button
+          label={t('today.open')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/clients/[clientId]', params })}
+          style={styles.action}
+        />
+      </View>
+    </Card>
+  );
+}
+
+// The one thing the status asks for: a plan for someone waiting, the calendar for a missed workout.
+function primaryAction(item: TodayQueueItem) {
+  if (item.clientStatus === 'waiting_plan') return { label: 'coachToday.createPlan', pathname: '/clients/[clientId]/plan' } as const;
+  if (item.clientStatus === 'missed') return { label: 'coachToday.openCalendar', pathname: '/clients/[clientId]/calendar' } as const;
+  return null;
+}
+
+const styles = StyleSheet.create({
+  person: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  text: { flex: 1, gap: spacing.xxs },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1 },
+});
