@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BODY_MEASUREMENTS, BodyEntryValuesSchema, LocalDateSchema, type BodyEntryValues, type LocalDate } from '@noexcuse/contracts';
+import { BODY_MEASUREMENTS, BodyEntryValuesSchema, LocalDateSchema, type BodyEntry, type BodyEntryValues, type LocalDate } from '@noexcuse/contracts';
 import { daysBetween } from '@noexcuse/domain';
 import { isBlank, parseOptionalDecimal } from '../../../shared/forms/number-input';
 
@@ -23,6 +23,15 @@ export const bodyFormSchema = (today: LocalDate) =>
 
 export const toBodyValues = (values: BodyFormValues): BodyEntryValues =>
   BodyEntryValuesSchema.parse(Object.fromEntries(BODY_MEASUREMENTS.map((key) => [key, parseOptionalDecimal(values[key])])));
+
+// A weight-only save must not wipe the other measurements the day already has: the PUT replaces the whole entry.
+export const weightBodyValues = (existing: BodyEntry | undefined, weightKg: number): BodyEntryValues => ({
+  weightKg,
+  waistCm: existing?.waistCm ?? null,
+  chestCm: existing?.chestCm ?? null,
+  hipsCm: existing?.hipsCm ?? null,
+  bicepsCm: existing?.bicepsCm ?? null,
+});
 
 export const emptyBodyForm = (date: LocalDate): BodyFormValues => ({
   date,

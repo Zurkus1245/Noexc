@@ -136,12 +136,7 @@ export const en = {
   'clientCalendar.prevWeek': 'Previous week',
   'clientCalendar.nextWeek': 'Next week',
   'clientCalendar.weekRange': '{from} – {to}',
-  'clientCalendar.empty': 'Nothing scheduled this week.',
-  'clientCalendar.fromCoach': 'From your coach',
-  'clientCalendar.coachUnavailable': 'Coach unavailable',
   'clientCalendar.workoutUnavailable': 'Workout unavailable',
-  'clientCalendar.showExercises': 'Show exercises',
-  'clientCalendar.hideExercises': 'Hide exercises',
   'clientCalendar.setsReps': '{sets} sets × {repsMin}–{repsMax} reps',
   'clientCalendar.weight': '{value} kg',
   'clientCalendar.rest': '{seconds} s rest',
@@ -156,7 +151,6 @@ export const en = {
   'onboarding.roleClientHint': 'I train with a coach',
   'client.redeemHint': 'Ask your coach for the 8-character code.',
   'clientPlan.exerciseCount': 'Exercises: {count}',
-  'clientCalendar.today': 'Today',
   'account.dataSection': 'Your data',
   'account.accountSection': 'Account',
   'error.ENTRY_LOGGED': 'This workout already has a log and cannot be moved or removed.',
@@ -224,7 +218,7 @@ export const en = {
   'profile.enterCode': "Enter a coach code",
   'program.openPlan': "Plan from the coach",
   'clientToday.workout': "Workout",
-  'clientToday.noWorkout': "No workouts on this day",
+  'clientToday.noWorkout': "No workout yet",
   'clientToday.weekProgress': "{done} of {total} this week",
   'clientToday.markDone': "workout done",
   'clientToday.markPlanned': "workout planned",
@@ -337,6 +331,17 @@ export const en = {
 
 
   // stage4:client-today — keys for this area go below this line.
+  'clientToday.greeting': '{name}, hi',
+  'clientToday.exerciseCount': '{count} ex.',
+  'clientToday.exerciseLine': '{name} · {sets}×{reps}',
+  'clientToday.moreExercises': '+ {count} more',
+  'clientToday.markMissed': 'workout missed',
+  'clientToday.weightSheet': 'Log weight',
+  'clientToday.weightHint': 'Best in the morning, before breakfast. The trend matters more than one number.',
+  'clientToday.kg': 'kg',
+  'clientToday.weightLess': 'Less weight',
+  'clientToday.weightMore': 'More weight',
+  'program.myWeek': 'My week',
 
 
   // stage4:workout — keys for this area go below this line.

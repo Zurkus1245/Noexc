@@ -8,6 +8,7 @@ jest.mock('expo-localization', () => ({
 }));
 
 const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 const mockUuids = ['77777777-7777-4777-8777-777777777777', '88888888-8888-4888-8888-888888888888'];
 let mockUuidCall = 0;
 
@@ -15,7 +16,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => mockUuids[mockUuidCall++ % m
 
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, navigate: mockNavigate }),
 }));
 
 // Wednesday of the week 2026-11-16 .. 2026-11-22 in Europe/Berlin.
@@ -31,7 +32,7 @@ const EXERCISE_KEY = '55555555-5555-4555-8555-555555555555';
 const BLOCK_TITLE = 'Strength block';
 const WORKOUT_TITLE = 'Leg day';
 const EXERCISE_NAME = 'Back squat';
-const EMPTY_WEEK = 'Nothing scheduled this week.';
+const NO_WORKOUT = 'No workout yet';
 const NEXT_WEEK_LABEL = 'Next week';
 
 const profile = {
@@ -95,26 +96,20 @@ describe('CalendarScreen', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    mockPush.mockClear();
+    mockNavigate.mockClear();
   });
 
-  it('renders the week entries with workout, block and coach, and expands exercises on tap', async () => {
-    const requests = stubFetch(calendarHandler([entry]));
+  it('lists every day of "My week" with its workout, or a muted empty row', async () => {
+    stubFetch(calendarHandler([entry]));
     await renderWithApi(<CalendarScreen />);
 
+    expect(await screen.findByText('My week')).toBeTruthy();
     expect(await screen.findByText(WORKOUT_TITLE)).toBeTruthy();
-    expect(screen.getByText(BLOCK_TITLE)).toBeTruthy();
-    expect(screen.getByText('From your coach')).toBeTruthy();
-    expect(screen.queryByText(EXERCISE_NAME)).toBeNull();
-
-    await fireEvent.press(screen.getByText(WORKOUT_TITLE));
-
-    expect(screen.getByText(EXERCISE_NAME)).toBeTruthy();
-    expect(screen.getByText('3 sets × 5–8 reps')).toBeTruthy();
-    expect(screen.getByText('100 kg · 180 s rest')).toBeTruthy();
-    expect(requests.find((request) => request.path === CALENDAR_PATH)?.query).toEqual({ from: WEEK_FROM, to: WEEK_TO });
+    expect(screen.getAllByText(NO_WORKOUT)).toHaveLength(6);
   });
 
-  it('starts today\x27s workout and opens its log', async () => {
+  it('starts today\x27s workout from its row and opens its log', async () => {
     const requests = stubFetch((request) => {
       if (request.method === 'POST' && request.path === '/v1/client/workout-logs') {
         const body = request.body as { id: string };
@@ -124,8 +119,7 @@ describe('CalendarScreen', () => {
     });
     await renderWithApi(<CalendarScreen />);
 
-    expect(await screen.findByText('Not marked')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    await fireEvent.press(await screen.findByText(WORKOUT_TITLE));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
     const start = requests.find((request) => request.method === 'POST');
@@ -134,28 +128,29 @@ describe('CalendarScreen', () => {
     expect(mockPush).toHaveBeenCalledWith(`/workout/${(start?.body as { id: string }).id}`);
   });
 
-  it('offers to view a recorded past workout instead of starting it', async () => {
+  it('opens the recorded log of a past workout instead of starting it', async () => {
     const past = { ...entry, date: '2026-11-17', dayStatus: 'done', log: { id: LOG_ID, status: 'completed' } };
     stubFetch(calendarHandler([past]));
     await renderWithApi(<CalendarScreen />);
 
-    expect(await screen.findByText('Done')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'View' }));
+    await fireEvent.press(await screen.findByText(WORKOUT_TITLE));
     expect(mockPush).toHaveBeenCalledWith(`/workout/${LOG_ID}`);
   });
 
-  it('shows the empty state when the week has no entries', async () => {
-    stubFetch(calendarHandler([]));
+  it('sends a workout that cannot be started from its row to the Today tab', async () => {
+    const future = { ...entry, date: '2026-11-20' };
+    stubFetch(calendarHandler([future]));
     await renderWithApi(<CalendarScreen />);
 
-    expect(await screen.findByText(EMPTY_WEEK)).toBeTruthy();
+    await fireEvent.press(await screen.findByText(WORKOUT_TITLE));
+    expect(mockNavigate).toHaveBeenCalledWith('/today');
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('fetches the next week range when moving forward', async () => {
     const requests = stubFetch(calendarHandler([]));
     await renderWithApi(<CalendarScreen />);
-    await screen.findByText(EMPTY_WEEK);
+    await screen.findByText('My week');
 
     await fireEvent.press(screen.getByRole('button', { name: NEXT_WEEK_LABEL }));
 
@@ -163,6 +158,6 @@ describe('CalendarScreen', () => {
       const calendarRequests = requests.filter((request) => request.path === CALENDAR_PATH);
       expect(calendarRequests.at(-1)?.query).toEqual({ from: NEXT_FROM, to: NEXT_TO });
     });
-    expect(await screen.findByText(EMPTY_WEEK)).toBeTruthy();
+    expect(requests.find((request) => request.path === CALENDAR_PATH)?.query).toEqual({ from: WEEK_FROM, to: WEEK_TO });
   });
 });

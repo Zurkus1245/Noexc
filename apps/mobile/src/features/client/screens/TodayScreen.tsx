@@ -10,13 +10,15 @@ import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
 import { t } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
-import { CalendarEntryCard } from '../components/CalendarEntryCard';
+import { DayWorkoutCard } from '../components/DayWorkoutCard';
+import { LogWeightSheet } from '../components/LogWeightSheet';
 import { formatDayHeading } from '../../../shared/format/calendar-format';
+import { formatNumber } from '../../../shared/format/number';
 import { groupByDate, toWeekDays, weekProgress } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { useBodyEntries, useMyNutrition } from '../hooks/useHealthRecords';
 
-// The client's home (prototype c-today): the week at a glance, the chosen day's workouts, food eaten against the
+// The client's home (prototype c-today): the week at a glance, the chosen day's workout, food eaten against the
 // target, the latest weight. Every block reads existing data and fails on its own.
 export function TodayScreen() {
   const me = useMe(true);
@@ -48,7 +50,7 @@ function Today({ timeZone, name }: { readonly timeZone: string; readonly name: s
   return (
     <Screen scroll>
       <ScreenHeader
-        title={t('tabs.today')}
+        title={t('clientToday.greeting', { name })}
         eyebrow={formatDayHeading(today)}
         trailing={<Avatar name={name} />}
       />
@@ -62,7 +64,7 @@ function Today({ timeZone, name }: { readonly timeZone: string; readonly name: s
       {calendar.isPending ? <LoadingView /> : null}
       {calendar.isSuccess ? <DayWorkouts date={selected} today={today} entries={entriesByDate.get(selected) ?? []} /> : null}
       <FoodCard today={today} />
-      <WeightCard />
+      <WeightCard today={today} />
     </Screen>
   );
 }
@@ -84,7 +86,7 @@ function DayWorkouts({ date, today, entries }: DayWorkoutsProps) {
   return (
     <View style={styles.block}>
       {entries.map((entry) => (
-        <CalendarEntryCard key={entry.id} entry={entry} isToday={date === today} />
+        <DayWorkoutCard key={entry.id} entry={entry} isToday={date === today} />
       ))}
     </View>
   );
@@ -116,25 +118,34 @@ function FoodCard({ today }: { readonly today: LocalDate }) {
   );
 }
 
-function WeightCard() {
-  const router = useRouter();
+function WeightCard({ today }: { readonly today: LocalDate }) {
   const body = useBodyEntries();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   if (body.isError) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
   if (body.data === undefined) return null;
   // Entries come newest first; the latest one with a weight is the current weight.
-  const weightKg = body.data.pages.flatMap((page) => page.items).find((entry) => entry.weightKg !== null)?.weightKg ?? null;
+  const entries = body.data.pages.flatMap((page) => page.items);
+  const weightKg = entries.find((entry) => entry.weightKg !== null)?.weightKg ?? null;
   return (
     <Card>
       <View style={styles.row}>
         <View>
           <Text variant="label">{t('clientToday.weight')}</Text>
           <Text variant="caption" tone="muted">
-            {weightKg === null ? t('clientToday.noWeight') : t('clientToday.weightValue', { kg: String(weightKg) })}
+            {weightKg === null ? t('clientToday.noWeight') : t('clientToday.weightValue', { kg: formatNumber(weightKg) })}
           </Text>
         </View>
-        <Button label={t('clientToday.addWeight')} variant="secondary" onPress={() => router.navigate('/progress')} />
+        <Button label={t('clientToday.addWeight')} variant="secondary" onPress={() => setSheetOpen(true)} />
       </View>
+      {sheetOpen ? (
+        <LogWeightSheet
+          today={today}
+          latestKg={weightKg}
+          existing={entries.find((entry) => entry.date === today)}
+          onClose={() => setSheetOpen(false)}
+        />
+      ) : null}
     </Card>
   );
 }

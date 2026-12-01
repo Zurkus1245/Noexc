@@ -138,12 +138,7 @@ export const ru: Record<MessageKey, string> = {
   'clientCalendar.prevWeek': 'Предыдущая неделя',
   'clientCalendar.nextWeek': 'Следующая неделя',
   'clientCalendar.weekRange': '{from} – {to}',
-  'clientCalendar.empty': 'На этой неделе ничего не запланировано.',
-  'clientCalendar.fromCoach': 'От вашего тренера',
-  'clientCalendar.coachUnavailable': 'Тренер недоступен',
   'clientCalendar.workoutUnavailable': 'Тренировка недоступна',
-  'clientCalendar.showExercises': 'Показать упражнения',
-  'clientCalendar.hideExercises': 'Скрыть упражнения',
   'clientCalendar.setsReps': '{sets} подх. × {repsMin}–{repsMax} повт.',
   'clientCalendar.weight': '{value} кг',
   'clientCalendar.rest': 'отдых {seconds} с',
@@ -158,7 +153,6 @@ export const ru: Record<MessageKey, string> = {
   'onboarding.roleClientHint': 'Тренируюсь с тренером',
   'client.redeemHint': 'Попросите у тренера код из 8 символов.',
   'clientPlan.exerciseCount': 'Упражнений: {count}',
-  'clientCalendar.today': 'Сегодня',
   'account.dataSection': 'Ваши данные',
   'account.accountSection': 'Аккаунт',
   'error.ENTRY_LOGGED': 'По тренировке уже есть отметки: её нельзя перенести или удалить.',
@@ -226,7 +220,7 @@ export const ru: Record<MessageKey, string> = {
   'profile.enterCode': "Ввести код тренера",
   'program.openPlan': "План от тренера",
   'clientToday.workout': "Тренировка",
-  'clientToday.noWorkout': "В этот день тренировок нет",
+  'clientToday.noWorkout': "Ещё нет тренировки",
   'clientToday.weekProgress': "{done} из {total} на этой неделе",
   'clientToday.markDone': "тренировка сделана",
   'clientToday.markPlanned': "запланирована тренировка",
@@ -339,6 +333,17 @@ export const ru: Record<MessageKey, string> = {
 
 
   // stage4:client-today — keys for this area go below this line.
+  'clientToday.greeting': '{name}, привет',
+  'clientToday.exerciseCount': '{count} упр.',
+  'clientToday.exerciseLine': '{name} · {sets}×{reps}',
+  'clientToday.moreExercises': '+ ещё {count}',
+  'clientToday.markMissed': 'тренировка пропущена',
+  'clientToday.weightSheet': 'Записать вес',
+  'clientToday.weightHint': 'Лучше утром, до завтрака. Тренд важнее одного числа.',
+  'clientToday.kg': 'кг',
+  'clientToday.weightLess': 'Вес меньше',
+  'clientToday.weightMore': 'Вес больше',
+  'program.myWeek': 'Моя неделя',
 
 
   // stage4:workout — keys for this area go below this line.

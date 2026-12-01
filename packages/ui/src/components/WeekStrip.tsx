@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { borders, colors, radii, spacing } from '../tokens';
+import { Icon } from './Icon';
 import { Text } from './Text';
 
-// What a day carries, as the dot under it shows: done, planned, or nothing.
-export type WeekDayMark = 'done' | 'planned' | 'none';
+// What a day carries, as the circle and the dot under it show: done, missed, planned, or nothing.
+export type WeekDayMark = 'done' | 'missed' | 'planned' | 'none';
 
 export interface WeekDay {
   readonly key: string;
@@ -23,13 +24,16 @@ export interface WeekStripProps {
 
 const CIRCLE = 34;
 const DOT = 5;
+const CHECK_SIZE = 16;
 
-// Seven days in a row (prototype c-today): today is ringed, the selected day is filled, a dot marks workouts.
+// Seven days in a row (prototype c-today): today is ringed, the selected day is filled, a done day shows a check,
+// and a dot under each day marks its state.
 export function WeekStrip({ days, selectedKey, onSelect }: WeekStripProps) {
   return (
     <View style={styles.row} accessibilityRole="tablist">
       {days.map((day) => {
         const selected = day.key === selectedKey;
+        const done = day.mark === 'done';
         return (
           <Pressable
             key={day.key}
@@ -42,10 +46,14 @@ export function WeekStrip({ days, selectedKey, onSelect }: WeekStripProps) {
             <Text variant="micro" tone="muted">
               {day.weekday}
             </Text>
-            <View style={[styles.circle, day.isToday && styles.today, selected && styles.selected]}>
-              <Text variant="label" style={{ color: selected ? colors.primaryText : colors.text }}>
-                {day.day}
-              </Text>
+            <View style={[styles.circle, done && styles.done, day.isToday && styles.today, selected && styles.selected]}>
+              {done ? (
+                <Icon name="check" size={CHECK_SIZE} color={selected ? colors.primaryText : colors.accent} />
+              ) : (
+                <Text variant="label" style={{ color: selected ? colors.primaryText : colors.text }}>
+                  {day.day}
+                </Text>
+              )}
             </View>
             <View style={[styles.dot, DOT_STYLE[day.mark]]} />
           </Pressable>
@@ -67,6 +75,7 @@ const styles = StyleSheet.create({
     borderWidth: borders.control,
     borderColor: 'transparent',
   },
+  done: { backgroundColor: colors.surface },
   today: { borderColor: colors.text },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
   dot: { width: DOT, height: DOT, borderRadius: radii.full },
@@ -74,6 +83,7 @@ const styles = StyleSheet.create({
 
 const DOT_STYLE = StyleSheet.create({
   done: { backgroundColor: colors.primary },
+  missed: { backgroundColor: colors.danger },
   planned: { backgroundColor: colors.textMuted },
   none: { backgroundColor: 'transparent' },
 });
