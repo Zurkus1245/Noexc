@@ -104,7 +104,7 @@ export function LineChart({ points, trend, caption, formatValue, formatDate, col
             </>
           )}
           {[tMin, tMax].map((t, i) => (
-            <SvgText key={`d${t}`} x={i === 0 ? LEFT : LEFT + plotW} y={height - 4} fontSize={10} fontFamily={fonts.regular} fill={colors.textMuted} textAnchor={i === 0 ? 'start' : 'end'}>
+            <SvgText key={i === 0 ? 'start' : 'end'} x={i === 0 ? LEFT : LEFT + plotW} y={height - 4} fontSize={10} fontFamily={fonts.regular} fill={colors.textMuted} textAnchor={i === 0 ? 'start' : 'end'}>
               {formatDate(t)}
             </SvgText>
           ))}

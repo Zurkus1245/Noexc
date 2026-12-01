@@ -50,7 +50,14 @@ function WeightBody({ today, current, latestWeightKg, onSaved }: WeightBodyProps
 
   const submit = async () => {
     const replaces = current !== null && current.weightKg !== null;
-    if (replaces && !(await confirm({ title: 'progress.replaceTitle', body: t('progress.replaceBody', { date: today }), confirm: 'progress.replace' }))) {
+    if (
+      replaces &&
+      !(await confirm({
+        title: 'progress.replaceTitle',
+        body: t('progress.replaceBody', { date: today }),
+        confirm: 'progress.replace',
+      }))
+    ) {
       return;
     }
     const values: BodyEntryValues = {
@@ -65,23 +72,24 @@ function WeightBody({ today, current, latestWeightKg, onSaved }: WeightBodyProps
 
   return (
     <>
-      <Stepper
-        value={formatNumber(weight, 1)}
-        unit={t('progress.weightUnit')}
-        decrementLabel={t('progress.weightLess')}
-        incrementLabel={t('progress.weightMore')}
-        onDecrement={() => adjust(-WEIGHT_STEP_KG)}
-        onIncrement={() => adjust(WEIGHT_STEP_KG)}
-      />
+      <View style={styles.center}>
+        <Stepper
+          value={formatNumber(weight, 1)}
+          unit={t('progress.weightUnit')}
+          decrementLabel={t('progress.weightLess')}
+          incrementLabel={t('progress.weightMore')}
+          onDecrement={() => adjust(-WEIGHT_STEP_KG)}
+          onIncrement={() => adjust(WEIGHT_STEP_KG)}
+        />
+      </View>
       <Text tone="muted">{t('progress.weightHint')}</Text>
       {save.isError ? <ApiErrorBanner error={save.error} /> : null}
-      <View style={styles.actions}>
-        <Button label={t('common.save')} loading={save.isPending} onPress={() => void submit()} />
-      </View>
+      <Button label={t('common.save')} loading={save.isPending} onPress={() => void submit()} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  // The prototype centres the stepper; the button below spans the sheet.
+  center: { alignItems: 'center', paddingVertical: spacing.sm },
 });

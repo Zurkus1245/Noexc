@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, spacing } from '@noexcuse/ui';
 import { BODY_MEASUREMENTS, type BodyEntry, type BodyMeasurement } from '@noexcuse/contracts';
 import type { BodyDeltas } from '@noexcuse/domain';
+import { formatNumber } from '../format/number';
 import { t, type MessageKey } from '../i18n';
 
 export const MEASUREMENT_LABELS: Record<BodyMeasurement, MessageKey> = {
@@ -26,8 +27,8 @@ export function BodyEntryRow({ entry, deltas }: BodyEntryRowProps) {
         const value = entry[key];
         if (value === null) return [];
         const delta = deltas[key];
-        const change = delta === null || delta === 0 ? '' : ` · ${t('progress.delta', { value: delta > 0 ? `+${delta}` : String(delta) })}`;
-        return [<Text key={key}>{`${t(MEASUREMENT_LABELS[key])}: ${value}${change}`}</Text>];
+        const change = delta === null || delta === 0 ? '' : ` · ${t('progress.delta', { value: delta > 0 ? `+${formatNumber(delta)}` : formatNumber(delta) })}`;
+        return [<Text key={key}>{`${t(MEASUREMENT_LABELS[key])}: ${formatNumber(value)}${change}`}</Text>];
       })}
     </View>
   );
