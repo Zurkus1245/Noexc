@@ -3,18 +3,21 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, ErrorBanner, Meter, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
-import type { Exercise, WorkoutLog } from '@noexcuse/contracts';
+import type { Exercise, LocalDate, WorkoutLog } from '@noexcuse/contracts';
 import { todayInTimeZone } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
+import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useMe } from '../../account/hooks/useMe';
 import { ReportForm } from '../components/ReportForm';
 import { RestTimer } from '../components/RestTimer';
 import { SetRow, SetRowHeader } from '../components/SetRow';
 import { WorkoutSummary } from '../components/WorkoutSummary';
+import { recordOf, recordsRange } from '../lib/strength';
 import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
 import { useCompleteWorkout, useWorkoutLog } from '../hooks/useWorkoutLog';
+import { useStrengthSeries } from '../hooks/useWorkoutHistory';
 
 interface RestState {
   readonly seconds: number;
@@ -38,20 +41,25 @@ export function WorkoutScreen() {
   if (me.data === undefined || log.data === undefined) return <LoadingView />;
 
   // A past day is read-only (FR-CAL-108); the server refuses writes to it as well.
-  const isToday = log.data.date === todayInTimeZone(me.data.timezone, new Date());
-  return <WorkoutBody log={log.data} writable={isToday && log.data.status === 'in_progress'} />;
+  const today = todayInTimeZone(me.data.timezone, new Date());
+  const isToday = log.data.date === today;
+  return <WorkoutBody log={log.data} writable={isToday && log.data.status === 'in_progress'} today={today} />;
 }
 
 interface WorkoutBodyProps {
   readonly log: WorkoutLog;
   readonly writable: boolean;
+  readonly today: LocalDate;
 }
 
-function WorkoutBody({ log, writable }: WorkoutBodyProps) {
+function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   const [rest, setRest] = useState<RestState | null>(null);
   const [reporting, setReporting] = useState(false);
   const [linkLost, setLinkLost] = useState(false);
   const complete = useCompleteWorkout(log.id);
+  // A record badge is shown only from the server's strength series; while it loads or fails, no badge is shown.
+  const strength = useStrengthSeries(recordsRange(today));
+  const strengthExercises = strength.data?.exercises ?? [];
   const editable = writable && !linkLost;
   const { done, planned } = workoutProgress(log);
   const progressText = t('workout.progress', { done: String(done), planned: String(planned) });
@@ -88,30 +96,40 @@ function WorkoutBody({ log, writable }: WorkoutBodyProps) {
         {linkLost ? <ErrorBanner message={t('workout.linkUnavailable')} /> : null}
         {editable && rest !== null ? <RestTimer key={rest.run} seconds={rest.seconds} onDone={endRest} /> : null}
         {log.status === 'completed' ? <WorkoutSummary log={log} /> : null}
-        {log.workout.exercises.map((exercise) => (
-          <Card key={exercise.key}>
-            <Text variant="heading">{exercise.name}</Text>
-            {exercise.note === null ? null : (
-              <Text variant="caption" tone="muted">
-                {exercise.note}
-              </Text>
-            )}
-            <SetRowHeader />
-            {Array.from({ length: exercise.sets }, (_, index) => index + 1).map((setIndex) => (
-              <View key={setIndex} style={styles.divided}>
-                <SetRow
-                  logId={log.id}
-                  exercise={exercise}
-                  setIndex={setIndex}
-                  logged={log.sets.find((set) => set.exerciseKey === exercise.key && set.setIndex === setIndex)}
-                  editable={editable}
-                  onSaved={onSaved}
-                  onLinkLost={onWriteError}
-                />
+        {log.workout.exercises.map((exercise) => {
+          const record = recordOf(strengthExercises, exercise.name);
+          return (
+            <Card key={exercise.key}>
+              <View style={styles.nameRow}>
+                <Text variant="heading">{exercise.name}</Text>
+                {record === undefined ? null : (
+                  <Text variant="caption" tone="muted">
+                    {t('records.badge', { kg: formatNumber(record.oneRepMaxKg) })}
+                  </Text>
+                )}
               </View>
-            ))}
-          </Card>
-        ))}
+              {exercise.note === null ? null : (
+                <Text variant="caption" tone="muted">
+                  {exercise.note}
+                </Text>
+              )}
+              <SetRowHeader />
+              {Array.from({ length: exercise.sets }, (_, index) => index + 1).map((setIndex) => (
+                <View key={setIndex} style={styles.divided}>
+                  <SetRow
+                    logId={log.id}
+                    exercise={exercise}
+                    setIndex={setIndex}
+                    logged={log.sets.find((set) => set.exerciseKey === exercise.key && set.setIndex === setIndex)}
+                    editable={editable}
+                    onSaved={onSaved}
+                    onLinkLost={onWriteError}
+                  />
+                </View>
+              ))}
+            </Card>
+          );
+        })}
         {complete.isError ? <ApiErrorBanner error={complete.error} /> : null}
         {editable && !reporting ? (
           <Button
@@ -134,5 +152,6 @@ function WorkoutBody({ log, writable }: WorkoutBodyProps) {
 const styles = StyleSheet.create({
   content: { gap: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.xs },
+  nameRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider, paddingTop: spacing.sm },
 });

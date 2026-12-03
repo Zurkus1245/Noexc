@@ -294,6 +294,14 @@ export declare const localDateToUtcMs: (date: string) => number;
 export declare const utcMsToLocalDate: (ms: number) => string;
 export declare const LocalDateSchema: z.ZodString;
 export type LocalDate = z.infer<typeof LocalDateSchema>;
+export declare const rangeDays: (range: {
+    from: LocalDate;
+    to: LocalDate;
+}) => number;
+export declare const dateRangeQuery: (maxDays: number) => z.ZodObject<{
+    from: z.ZodString;
+    to: z.ZodString;
+}, z.core.$strip>;
 
 // consent.d.ts
 import { z } from 'zod';
@@ -585,6 +593,10 @@ export declare const AccountExportSchema: z.ZodObject<{
         startedAt: z.ZodISODateTime;
         completedAt: z.ZodNullable<z.ZodISODateTime>;
         planChangedSince: z.ZodBoolean;
+        records: z.ZodArray<z.ZodObject<{
+            exerciseKey: z.ZodUUID;
+            oneRepMaxKg: z.ZodNumber;
+        }, z.core.$strip>>;
     }, z.core.$strip>>;
     nutritionTargets: z.ZodArray<z.ZodObject<{
         linkId: z.ZodUUID;
@@ -1339,6 +1351,47 @@ export declare const BodyEntriesPageSchema: z.ZodObject<{
     nextCursor: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export type BodyEntriesPage = z.infer<typeof BodyEntriesPageSchema>;
+export declare const StrengthPointSchema: z.ZodObject<{
+    date: z.ZodString;
+    oneRepMaxKg: z.ZodNumber;
+    weightKg: z.ZodNumber;
+    reps: z.ZodNumber;
+}, z.core.$strip>;
+export type StrengthPoint = z.infer<typeof StrengthPointSchema>;
+export declare const StrengthExerciseSchema: z.ZodObject<{
+    name: z.ZodString;
+    points: z.ZodArray<z.ZodObject<{
+        date: z.ZodString;
+        oneRepMaxKg: z.ZodNumber;
+        weightKg: z.ZodNumber;
+        reps: z.ZodNumber;
+    }, z.core.$strip>>;
+    best: z.ZodObject<{
+        date: z.ZodString;
+        oneRepMaxKg: z.ZodNumber;
+        weightKg: z.ZodNumber;
+        reps: z.ZodNumber;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+export type StrengthExercise = z.infer<typeof StrengthExerciseSchema>;
+export declare const StrengthSeriesResponseSchema: z.ZodObject<{
+    exercises: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        points: z.ZodArray<z.ZodObject<{
+            date: z.ZodString;
+            oneRepMaxKg: z.ZodNumber;
+            weightKg: z.ZodNumber;
+            reps: z.ZodNumber;
+        }, z.core.$strip>>;
+        best: z.ZodObject<{
+            date: z.ZodString;
+            oneRepMaxKg: z.ZodNumber;
+            weightKg: z.ZodNumber;
+            reps: z.ZodNumber;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type StrengthSeriesResponse = z.infer<typeof StrengthSeriesResponseSchema>;
 export declare const ClientProgressResponseSchema: z.ZodObject<{
     coachSeesHealthData: z.ZodBoolean;
 }, z.core.$strip>;
@@ -1464,6 +1517,7 @@ export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
 
 // workout-log.d.ts
 import { z } from 'zod';
+export declare const HISTORY_MAX_RANGE_DAYS = 366;
 export declare const LOG_LIMITS: {
     readonly setIndexMin: 1;
     readonly setIndexMax: 20;
@@ -1551,6 +1605,11 @@ export declare const WorkoutLogSummarySchema: z.ZodObject<{
     volumeKg: z.ZodNumber;
 }, z.core.$strip>;
 export type WorkoutLogSummary = z.infer<typeof WorkoutLogSummarySchema>;
+export declare const WorkoutRecordSchema: z.ZodObject<{
+    exerciseKey: z.ZodUUID;
+    oneRepMaxKg: z.ZodNumber;
+}, z.core.$strip>;
+export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
 export declare const WorkoutLogSchema: z.ZodObject<{
     id: z.ZodUUID;
     linkId: z.ZodUUID;
@@ -1605,6 +1664,10 @@ export declare const WorkoutLogSchema: z.ZodObject<{
     startedAt: z.ZodISODateTime;
     completedAt: z.ZodNullable<z.ZodISODateTime>;
     planChangedSince: z.ZodBoolean;
+    records: z.ZodArray<z.ZodObject<{
+        exerciseKey: z.ZodUUID;
+        oneRepMaxKg: z.ZodNumber;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
 export declare const WorkoutLogRefSchema: z.ZodObject<{
@@ -1615,3 +1678,30 @@ export declare const WorkoutLogRefSchema: z.ZodObject<{
     }>, z.ZodLiteral<"unknown">]>>;
 }, z.core.$strip>;
 export type WorkoutLogRef = z.infer<typeof WorkoutLogRefSchema>;
+export declare const WorkoutHistoryRangeQuerySchema: z.ZodObject<{
+    from: z.ZodString;
+    to: z.ZodString;
+}, z.core.$strip>;
+export type WorkoutHistoryRangeQuery = z.infer<typeof WorkoutHistoryRangeQuerySchema>;
+export declare const WorkoutHistoryItemSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    date: z.ZodString;
+    title: z.ZodString;
+    sets: z.ZodNumber;
+    volumeKg: z.ZodNumber;
+    rpe: z.ZodNullable<z.ZodNumber>;
+    completedAt: z.ZodNullable<z.ZodISODateTime>;
+}, z.core.$strip>;
+export type WorkoutHistoryItem = z.infer<typeof WorkoutHistoryItemSchema>;
+export declare const WorkoutHistoryResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        date: z.ZodString;
+        title: z.ZodString;
+        sets: z.ZodNumber;
+        volumeKg: z.ZodNumber;
+        rpe: z.ZodNullable<z.ZodNumber>;
+        completedAt: z.ZodNullable<z.ZodISODateTime>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type WorkoutHistoryResponse = z.infer<typeof WorkoutHistoryResponseSchema>;

@@ -2,7 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CompleteWorkoutLogRequest, PutSetLogRequest, WorkoutLog } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
 import { useIdempotencyKey } from '../../../shared/api/idempotency';
-import { calendarQueryKey, workoutLogQuery, workoutLogQueryKey } from '../api/client-api';
+import {
+  calendarQueryKey,
+  strengthQueryKey,
+  workoutHistoryQueryKey,
+  workoutLogQuery,
+  workoutLogQueryKey,
+} from '../api/client-api';
 
 export const useWorkoutLog = (logId: string) => {
   const api = useApi();
@@ -45,6 +51,9 @@ export const useCompleteWorkout = (logId: string) => {
     onSuccess: (log: WorkoutLog) => {
       queryClient.setQueryData(workoutLogQueryKey(logId), log);
       void queryClient.invalidateQueries({ queryKey: calendarQueryKey });
+      // A completed workout changes the history, the strength series and the records shown on the workout screen.
+      void queryClient.invalidateQueries({ queryKey: workoutHistoryQueryKey });
+      void queryClient.invalidateQueries({ queryKey: strengthQueryKey });
     },
     onSettled: (_data, error) => key.settle(error),
   });

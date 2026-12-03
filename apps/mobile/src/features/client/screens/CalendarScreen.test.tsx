@@ -81,6 +81,7 @@ const startedLog = (id: string) => ({
   startedAt: '2026-11-18T12:00:00.000Z',
   completedAt: null,
   planChangedSince: false,
+  records: [],
 });
 
 const calendarHandler = (items: unknown[]) => (request: RecordedRequest) => {

@@ -573,6 +573,7 @@ describe('workout logs', () => {
     startedAt: CREATED_AT,
     completedAt: null,
     planChangedSince: false,
+    records: [],
   };
   const SET = { id: SET_ID, exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5, loggedAt: CREATED_AT };
   const LOGS = `${BASE_URL}/v1/client/workout-logs`;
@@ -591,6 +592,24 @@ describe('workout logs', () => {
     expect(await client.client.putSet(LOG_ID, SET_ID, { exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5 })).toEqual(SET);
     expect(fetch.mock.calls[0]?.[0]).toBe(`${LOGS}/${LOG_ID}/sets/${SET_ID}`);
     expect(fetch.mock.calls[0]?.[1]?.method).toBe('PUT');
+  });
+
+  it('lists the completed history and the strength series by date range', async () => {
+    const history = { items: [{ id: LOG_ID, date: '2026-11-18', title: 'Leg day', sets: 1, volumeKg: 500, rpe: 8, completedAt: CREATED_AT }] };
+    const { client, fetch } = setup(json(200, history));
+
+    expect(await client.client.listWorkoutHistory({ from: '2026-10-01', to: '2026-11-18' })).toEqual(history);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${LOGS}?from=2026-10-01&to=2026-11-18`);
+  });
+
+  it('reads the strength series by date range and refuses a range over a year before fetch', async () => {
+    const series = { exercises: [] };
+    const { client, fetch } = setup(json(200, series));
+
+    expect(await client.client.getStrengthSeries({ from: '2026-01-01', to: '2026-11-18' })).toEqual(series);
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/client/progress/strength?from=2026-01-01&to=2026-11-18`);
+    await expect(client.client.getStrengthSeries({ from: '2025-01-01', to: '2026-11-18' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('rejects reps out of range before fetch', async () => {

@@ -12,3 +12,4 @@ export * from './food';
 export * from './meal';
 export * from './trend';
 export * from './survey';
+export * from './strength';

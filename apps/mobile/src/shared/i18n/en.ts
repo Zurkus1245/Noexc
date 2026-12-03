@@ -455,6 +455,24 @@ export const en = {
   'meals.addTo': "Add to “{meal}”",
   'meals.coachMeal': "{meal}: {line}",
 
+  // stage4:records — keys for this area go below this line.
+  'records.strengthCaption': "{name} · ESTIMATED 1RM, KG",
+  'records.strengthLabel': "Strength chart",
+  'records.delta': "{value} kg",
+  'records.stable': "Stable",
+  'records.needTwoSessions': "Need at least 2 workouts with this exercise",
+  'records.strengthEmpty': "Finish a workout with sets to see your strength",
+  'records.recordsTitle': "Records",
+  'records.recordsEmpty': "Records appear after your first finished workout",
+  'records.historyTitle': "History",
+  'records.historyEmpty': "Finish a workout in the app and it shows up here",
+  'records.setsCount': "{count} sets",
+  'records.rpe': "RPE {value}",
+  'records.bestLine': "{date} · {kg} × {reps}",
+  'records.badge': "record {kg} kg",
+  'records.newRecord': "New record",
+  'records.recordLine': "{name} · {kg} kg",
+
 } as const;
 
 export type MessageKey = keyof typeof en;

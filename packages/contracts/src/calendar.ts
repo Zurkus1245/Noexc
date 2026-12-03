@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LocalDateSchema, MS_PER_DAY, UuidSchema, localDateToUtcMs } from './common';
+import { LocalDateSchema, UuidSchema, dateRangeQuery } from './common';
 import { WorkoutSchema } from './plan';
 import { DayStatusSchema, WorkoutLogRefSchema } from './workout-log';
 
@@ -7,18 +7,7 @@ export const CALENDAR_MAX_RANGE_DAYS = 62;
 // Entries may be scheduled up to this many days before or after the client's local today.
 export const CALENDAR_DATE_WINDOW_DAYS = 366;
 
-const CalendarRangeSchema = z.object({
-  from: LocalDateSchema,
-  to: LocalDateSchema,
-});
-
-export const CalendarRangeQuerySchema = CalendarRangeSchema.refine(
-  (range) => localDateToUtcMs(range.to) >= localDateToUtcMs(range.from),
-  { path: ['to'], error: '"to" must not be before "from"' },
-).refine(
-  (range) => (localDateToUtcMs(range.to) - localDateToUtcMs(range.from)) / MS_PER_DAY + 1 <= CALENDAR_MAX_RANGE_DAYS,
-  { path: ['to'], error: `Range must not exceed ${CALENDAR_MAX_RANGE_DAYS} days` },
-);
+export const CalendarRangeQuerySchema = dateRangeQuery(CALENDAR_MAX_RANGE_DAYS);
 export type CalendarRangeQuery = z.infer<typeof CalendarRangeQuerySchema>;
 
 // Workout is null only when the referenced key cannot be resolved; the API never produces that state.

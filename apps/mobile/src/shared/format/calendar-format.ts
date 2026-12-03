@@ -5,6 +5,8 @@ import { currentLocale, t } from '../i18n';
 export const formatShortDate = (date: LocalDate, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: 'UTC' }).format(localDateToUtcMs(date));
 
+export const formatDayMonth = (date: LocalDate): string => formatShortDate(date, { day: 'numeric', month: 'short' });
+
 export const formatDayHeading = (date: LocalDate): string =>
   formatShortDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 

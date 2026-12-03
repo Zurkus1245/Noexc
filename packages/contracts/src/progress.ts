@@ -40,6 +40,27 @@ export type BodyEntry = z.infer<typeof BodyEntrySchema>;
 export const BodyEntriesPageSchema = cursorPage(BodyEntrySchema);
 export type BodyEntriesPage = z.infer<typeof BodyEntriesPageSchema>;
 
+// Strength series of one exercise (grouped by normalized name): one point per date, the date's best Epley set.
+export const StrengthPointSchema = z.object({
+  date: LocalDateSchema,
+  oneRepMaxKg: z.number().min(0),
+  weightKg: z.number().min(0),
+  reps: z.number().int().min(1).max(10),
+});
+export type StrengthPoint = z.infer<typeof StrengthPointSchema>;
+
+export const StrengthExerciseSchema = z.object({
+  name: z.string(),
+  points: z.array(StrengthPointSchema),
+  best: StrengthPointSchema,
+});
+export type StrengthExercise = z.infer<typeof StrengthExerciseSchema>;
+
+export const StrengthSeriesResponseSchema = z.object({
+  exercises: z.array(StrengthExerciseSchema),
+});
+export type StrengthSeriesResponse = z.infer<typeof StrengthSeriesResponseSchema>;
+
 // Whether a coach currently sees the client's health data, decided by the server (FR-PROG-104).
 export const ClientProgressResponseSchema = z.object({
   coachSeesHealthData: z.boolean(),

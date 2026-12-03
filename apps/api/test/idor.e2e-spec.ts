@@ -66,6 +66,8 @@ const EXPECTED_ROUTES = [
   'PUT /v1/client/body/:date',
   'DELETE /v1/client/body/:date',
   'GET /v1/client/progress',
+  'GET /v1/client/progress/strength',
+  'GET /v1/client/workout-logs',
   'GET /v1/foods/search',
   'GET /v1/foods/barcode/:code',
   'GET /v1/client/foods',
@@ -863,6 +865,44 @@ function verifyOwnBody(res: request.Response, { state, caller }: Ctx): void {
 
 const OWN_FOOD_VALUES = { kcal: 220, proteinG: 18, fatG: 9, carbsG: 16 };
 
+// ---- Stage 4b: workout history and strength -----------------------------------------------------
+
+// Only completed workouts are listed. The matrix leaves every client's workout in progress, so the rows prove that
+// foreign and own open logs never appear; the completed-log visibility is covered by workout-history.e2e-spec.ts.
+function stage4bRows(): Row[] {
+  const ownOnly = (x: Expect, y: Expect): Record<CallerName, Expect> => ({
+    ...GATES,
+    coachA: FORBIDDEN_ROLE,
+    coachB: FORBIDDEN_ROLE,
+    clientX: x,
+    clientY: y,
+  });
+  return [
+    ...rowsOf(
+      'client lists own workout history',
+      () => ({ method: 'get', path: `${LOGS_PATH}?${dateRangeOf()}` }),
+      ownOnly(OK, OK),
+      (res, { w }) => {
+        const ids = res.body.items.map((item: { id: string }) => item.id);
+        expect(ids).not.toContain(w.logX);
+        expect(ids).not.toContain(w.logZ);
+      },
+    ),
+    ...rowsOf(
+      'client reads own strength series',
+      () => ({ method: 'get', path: `/v1/client/progress/strength?${dateRangeOf()}` }),
+      ownOnly(OK, OK),
+      (res) => expect(res.body).toEqual({ exercises: [] }),
+    ),
+    // The query is validated before the role check, as the body rows of other routes are.
+    ...rowsOf(
+      'history over more than 366 days',
+      () => ({ method: 'get', path: `${LOGS_PATH}?from=${dayOffset(-366)}&to=${dayOffset(0)}` }),
+      { ...GATES, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED },
+    ),
+  ];
+}
+
 function stage3cRows(): Row[] {
   const clientsOnly = (x: Expect, y: Expect): Record<CallerName, Expect> => ({ ...GATES, coachA: FORBIDDEN_ROLE, coachB: FORBIDDEN_ROLE, clientX: x, clientY: y });
   return [
@@ -1003,6 +1043,7 @@ describe('IDOR and authorization matrix', () => {
       ...stage3Rows(),
       ...stage3bRows(),
       ...stage3cRows(),
+      ...stage4bRows(),
     ];
 
     it.each(rows)('$caller: $label', async (row) => {

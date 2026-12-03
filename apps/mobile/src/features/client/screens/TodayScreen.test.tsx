@@ -128,6 +128,7 @@ describe('client TodayScreen', () => {
           startedAt: NOW.toISOString(),
           completedAt: null,
           planChangedSince: false,
+          records: [],
         };
         return { status: 201, body: log };
       }
