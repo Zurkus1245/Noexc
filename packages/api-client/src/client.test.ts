@@ -687,11 +687,11 @@ describe('foods', () => {
   it('logs a food entry with the Idempotency-Key header', async () => {
     const entry = {
       id: USER_ID, date: '2026-11-30', source: 'generic', foodId: USER_ID, name: 'Гречка', brand: null,
-      per100: FOOD.values, grams: 150, totals: { kcal: 515, proteinG: 20, fatG: 5.1, carbsG: 107.3 }, createdAt: CREATED_AT,
+      per100: FOOD.values, grams: 150, totals: { kcal: 515, proteinG: 20, fatG: 5.1, carbsG: 107.3 }, meal: 'lunch', createdAt: CREATED_AT,
     };
     const { client, fetch } = setup(json(201, entry));
 
-    const body = { id: USER_ID, date: '2026-11-30', source: 'generic' as const, foodId: USER_ID, grams: 150 };
+    const body = { id: USER_ID, date: '2026-11-30', source: 'generic' as const, foodId: USER_ID, grams: 150, meal: 'lunch' as const };
     expect(await client.foods.createEntry(body, { idempotencyKey: IDEMPOTENCY_KEY })).toEqual(entry);
     expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)['Idempotency-Key']).toBe(IDEMPOTENCY_KEY);
   });

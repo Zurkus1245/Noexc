@@ -9,5 +9,6 @@ export * from './client-status';
 export * from './nutrition';
 export * from './progress';
 export * from './food';
+export * from './meal';
 export * from './trend';
 export * from './survey';

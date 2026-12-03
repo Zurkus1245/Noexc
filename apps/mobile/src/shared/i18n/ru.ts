@@ -277,8 +277,6 @@ export const ru: Record<MessageKey, string> = {
   'food.mismatch': "Калории в источнике не сходятся с БЖУ",
   'food.invalidKcal': "Введите от 0 до 900 ккал на 100 г",
   'food.add': "Добавить",
-  'food.todayLog': "Съедено сегодня",
-  'food.todayEmpty': "Сегодня продукты не добавлены",
   'food.ownTitle': "Свой продукт (на 100 г)",
   'food.ownName': "Название",
   'food.ownSave': "Сохранить продукт",
@@ -449,5 +447,14 @@ export const ru: Record<MessageKey, string> = {
   'survey.normNote': "Норма рассчитана автоматически, не медицинская рекомендация",
   'survey.normLabel': "Норма по анкете",
   'survey.profileLine': "{age} · {height} см · {weight} кг · {goal}",
+
+  // stage4:meals — keys for this area go below this line.
+  'meals.breakfast': "Завтрак",
+  'meals.lunch': "Обед",
+  'meals.snack': "Перекус",
+  'meals.dinner': "Ужин",
+  'meals.none': "Без приёма",
+  'meals.addTo': "Добавить в «{meal}»",
+  'meals.coachMeal': "{meal}: {line}",
 
 };

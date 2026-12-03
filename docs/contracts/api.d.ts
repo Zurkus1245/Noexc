@@ -679,6 +679,12 @@ export declare const AccountExportSchema: z.ZodObject<{
             fatG: z.ZodNumber;
             carbsG: z.ZodNumber;
         }, z.core.$strip>;
+        meal: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            breakfast: "breakfast";
+            lunch: "lunch";
+            snack: "snack";
+            dinner: "dinner";
+        }>, z.ZodLiteral<"unknown">]>>>;
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -707,6 +713,21 @@ export declare const FoodSourceSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum
     user: "user";
 }>, z.ZodLiteral<"unknown">]>>;
 export type FoodSource = z.infer<typeof FoodSourceSchema>;
+export declare const MEALS: readonly ["breakfast", "lunch", "snack", "dinner"];
+export declare const MealSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    breakfast: "breakfast";
+    lunch: "lunch";
+    snack: "snack";
+    dinner: "dinner";
+}>, z.ZodLiteral<"unknown">]>>;
+export type Meal = z.infer<typeof MealSchema>;
+export declare const MealInputSchema: z.ZodEnum<{
+    breakfast: "breakfast";
+    lunch: "lunch";
+    snack: "snack";
+    dinner: "dinner";
+}>;
+export type MealInput = z.infer<typeof MealInputSchema>;
 export declare const FoodValuesSchema: z.ZodObject<{
     kcal: z.ZodNumber;
     proteinG: z.ZodNumber;
@@ -786,6 +807,12 @@ export declare const CreateFoodEntryRequestSchema: z.ZodObject<{
     }>;
     foodId: z.ZodString;
     grams: z.ZodNumber;
+    meal: z.ZodOptional<z.ZodEnum<{
+        breakfast: "breakfast";
+        lunch: "lunch";
+        snack: "snack";
+        dinner: "dinner";
+    }>>;
 }, z.core.$strip>;
 export type CreateFoodEntryRequest = z.infer<typeof CreateFoodEntryRequestSchema>;
 export declare const FoodEntrySchema: z.ZodObject<{
@@ -812,6 +839,12 @@ export declare const FoodEntrySchema: z.ZodObject<{
         fatG: z.ZodNumber;
         carbsG: z.ZodNumber;
     }, z.core.$strip>;
+    meal: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        breakfast: "breakfast";
+        lunch: "lunch";
+        snack: "snack";
+        dinner: "dinner";
+    }>, z.ZodLiteral<"unknown">]>>>;
     createdAt: z.ZodISODateTime;
 }, z.core.$strip>;
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;
@@ -1015,6 +1048,12 @@ export declare const ClientNutritionResponseSchema: z.ZodObject<{
             fatG: z.ZodNumber;
             carbsG: z.ZodNumber;
         }, z.core.$strip>;
+        meal: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            breakfast: "breakfast";
+            lunch: "lunch";
+            snack: "snack";
+            dinner: "dinner";
+        }>, z.ZodLiteral<"unknown">]>>>;
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
     minKcalWarning: z.ZodNullable<z.ZodNumber>;
@@ -1067,6 +1106,12 @@ export declare const CoachNutritionResponseSchema: z.ZodObject<{
             fatG: z.ZodNumber;
             carbsG: z.ZodNumber;
         }, z.core.$strip>;
+        meal: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            breakfast: "breakfast";
+            lunch: "lunch";
+            snack: "snack";
+            dinner: "dinner";
+        }>, z.ZodLiteral<"unknown">]>>>;
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
 }, z.core.$strip>;

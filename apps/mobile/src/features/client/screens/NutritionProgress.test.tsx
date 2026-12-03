@@ -9,9 +9,11 @@ jest.mock('expo-localization', () => ({
   getCalendars: () => [{ timeZone: 'Europe/Berlin' }],
 }));
 
+const mockPush = jest.fn();
+
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 const NOW = new Date('2026-11-18T12:00:00.000Z');
@@ -27,7 +29,7 @@ const target = {
 };
 
 // A logged portion for today; the snapshot values are all that the screen reads.
-const food = (kcal: number, proteinG: number) => ({
+const food = (kcal: number, proteinG: number, meal: string | null = null) => ({
   id: '55555555-5555-4555-8555-555555555555',
   date: TODAY,
   source: 'generic',
@@ -37,6 +39,7 @@ const food = (kcal: number, proteinG: number) => ({
   grams: 100,
   per100: { kcal, proteinG, fatG: 0, carbsG: 0 },
   totals: { kcal, proteinG, fatG: 0, carbsG: 0 },
+  meal,
   createdAt: NOW.toISOString(),
 });
 
@@ -85,6 +88,23 @@ describe('NutritionScreen', () => {
     expect(screen.getByRole('button', { name: 'Delete Oats' })).toBeTruthy();
   });
 
+  it('groups the day by meal, with an add button per meal that opens the add screen for it', async () => {
+    mockPush.mockClear();
+    serve([target], [food(1500, 100, 'lunch'), food(300, 10, null)]);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('Lunch')).toBeTruthy();
+    expect(screen.getByText('1,500 kcal')).toBeTruthy();
+    expect(screen.getByText('Breakfast')).toBeTruthy();
+    expect(screen.getByText('No meal')).toBeTruthy();
+    const addButtons = screen.getAllByRole('button', { name: 'Add' });
+    expect(addButtons).toHaveLength(4);
+    const [, lunchAdd] = addButtons;
+    if (lunchAdd === undefined) throw new Error('Lunch has no add button');
+    await fireEvent.press(lunchAdd);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/food-add', params: { meal: 'lunch' } });
+  });
+
   it('shows how far over the target the day is', async () => {
     serve([target], [food(2300, 40)]);
     await renderWithApi(<NutritionScreen />);
@@ -97,7 +117,8 @@ describe('NutritionScreen', () => {
     await renderWithApi(<NutritionScreen />);
 
     expect(await screen.findByText('Target not calculated')).toBeTruthy();
-    expect(screen.getByText('2,300 kcal')).toBeTruthy();
+    // The day summary and the untagged card both show the 2,300 kcal sum.
+    expect(screen.getAllByText('2,300 kcal')).toHaveLength(2);
   });
 
   it('uses the automatic norm when no coach target applies, marked as reference and not medical advice', async () => {

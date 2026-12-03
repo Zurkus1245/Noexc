@@ -57,6 +57,13 @@ enum FoodSource {
   user
 }
 
+enum Meal {
+  breakfast
+  lunch
+  snack
+  dinner
+}
+
 enum EndedBy {
   coach
   client
@@ -347,6 +354,7 @@ model FoodEntry {
   fatG      Decimal    @db.Decimal(4, 1)
   carbsG    Decimal    @db.Decimal(4, 1)
   grams     Decimal    @db.Decimal(6, 1)
+  meal      Meal?
   createdAt DateTime   @default(now()) @db.Timestamptz(3)
 
   @@index([clientId, date])

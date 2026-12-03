@@ -22,6 +22,13 @@ export const FoodSourceSchema = tolerantEnum(FOOD_SOURCES);
 export type FoodSource = z.infer<typeof FoodSourceSchema>;
 const FoodSourceInputSchema = z.enum(FOOD_SOURCES);
 
+// Meal of the day an entry belongs to. Responses are tolerant (an unknown meal reads as 'unknown'); requests are strict.
+export const MEALS = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
+export const MealSchema = tolerantEnum(MEALS);
+export type Meal = z.infer<typeof MealSchema>;
+export const MealInputSchema = z.enum(MEALS);
+export type MealInput = z.infer<typeof MealInputSchema>;
+
 const macro = z.number().min(0).max(FOOD_LIMITS.macroMaxG).multipleOf(FOOD_LIMITS.step);
 
 export const FoodValuesSchema = z
@@ -82,6 +89,7 @@ export const CreateFoodEntryRequestSchema = z.object({
   source: FoodSourceInputSchema,
   foodId: z.string().min(1).max(FOOD_LIMITS.barcodeMax + 4),
   grams: z.number().min(FOOD_LIMITS.gramsMin).max(FOOD_LIMITS.gramsMax).multipleOf(FOOD_LIMITS.step),
+  meal: MealInputSchema.optional(),
 });
 export type CreateFoodEntryRequest = z.infer<typeof CreateFoodEntryRequestSchema>;
 
@@ -96,6 +104,7 @@ export const FoodEntrySchema = z.object({
   per100: FoodTotalsSchema,
   grams: z.number().positive(),
   totals: FoodTotalsSchema,
+  meal: MealSchema.nullable(),
   createdAt: IsoDateTimeSchema,
 });
 export type FoodEntry = z.infer<typeof FoodEntrySchema>;

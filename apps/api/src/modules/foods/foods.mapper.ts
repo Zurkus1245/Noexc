@@ -34,6 +34,7 @@ export const toFoodEntry = (row: FoodEntryRow): FoodEntry => {
     per100,
     grams,
     totals: entryTotals(per100, grams),
+    meal: row.meal,
     createdAt: row.createdAt.toISOString(),
   };
 };
