@@ -80,7 +80,7 @@ const handler = (calendarItems: unknown[]) => (request: RecordedRequest) => {
   if (request.path === '/v1/me') return { body: profile };
   if (request.path.startsWith('/v1/client/calendar')) return { body: { items: calendarItems } };
   if (request.path.startsWith('/v1/client/nutrition')) {
-    return { body: { targets: [target], days: [], entries: [entry('11111111-1111-4111-8111-1111111111aa', 450), entry('11111111-1111-4111-8111-1111111111bb', 300)], minKcalWarning: null } };
+    return { body: { targets: [target], autoTarget: null, days: [], entries: [entry('11111111-1111-4111-8111-1111111111aa', 450), entry('11111111-1111-4111-8111-1111111111bb', 300)], minKcalWarning: null } };
   }
   if (request.method === 'PUT' && request.path === `/v1/client/body/${TODAY}`) {
     return { body: { date: TODAY, ...(request.body as object), updatedAt: NOW.toISOString() } };

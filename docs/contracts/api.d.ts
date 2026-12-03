@@ -297,12 +297,13 @@ export type LocalDate = z.infer<typeof LocalDateSchema>;
 
 // consent.d.ts
 import { z } from 'zod';
-export declare const CONSENT_TYPES: readonly ["tos", "health_data", "coach_access", "marketing"];
+export declare const CONSENT_TYPES: readonly ["tos", "health_data", "coach_access", "marketing", "adult"];
 export declare const ConsentTypeSchema: z.ZodEnum<{
     tos: "tos";
     health_data: "health_data";
     coach_access: "coach_access";
     marketing: "marketing";
+    adult: "adult";
 }>;
 export type ConsentType = z.infer<typeof ConsentTypeSchema>;
 export declare const CONSENT_VERSIONS: {
@@ -310,9 +311,10 @@ export declare const CONSENT_VERSIONS: {
     readonly health_data: "2026-11-01";
     readonly coach_access: "2026-11-01";
     readonly marketing: "2026-11-01";
+    readonly adult: "2026-12-01";
 };
 export declare const CONSENT_VERSION_MAX_LENGTH = 32;
-export declare const REQUIRED_CONSENT_TYPES: readonly ["tos", "health_data", "coach_access"];
+export declare const REQUIRED_CONSENT_TYPES: readonly ["tos", "health_data", "coach_access", "adult"];
 export declare const ConsentSchema: z.ZodObject<{
     id: z.ZodUUID;
     userId: z.ZodUUID;
@@ -321,6 +323,7 @@ export declare const ConsentSchema: z.ZodObject<{
         health_data: "health_data";
         coach_access: "coach_access";
         marketing: "marketing";
+        adult: "adult";
     }>, z.ZodLiteral<"unknown">]>>;
     version: z.ZodString;
     granted: z.ZodBoolean;
@@ -333,6 +336,7 @@ export declare const GrantConsentRequestSchema: z.ZodObject<{
         health_data: "health_data";
         coach_access: "coach_access";
         marketing: "marketing";
+        adult: "adult";
     }>;
     version: z.ZodString;
     granted: z.ZodBoolean;
@@ -341,7 +345,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "AGE_OUT_OF_RANGE", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -364,6 +368,7 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
     WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
     LOG_EMPTY: "LOG_EMPTY";
+    AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
     INTERNAL: "INTERNAL";
 }>, z.ZodLiteral<"unknown">]>>;
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
@@ -398,6 +403,7 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
         WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
         LOG_EMPTY: "LOG_EMPTY";
+        AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
         INTERNAL: "INTERNAL";
     }>, z.ZodLiteral<"unknown">]>>;
     detail: z.ZodString;
@@ -431,6 +437,7 @@ export declare const AccountExportSchema: z.ZodObject<{
             health_data: "health_data";
             coach_access: "coach_access";
             marketing: "marketing";
+            adult: "adult";
         }>, z.ZodLiteral<"unknown">]>>;
         version: z.ZodString;
         granted: z.ZodBoolean;
@@ -609,6 +616,27 @@ export declare const AccountExportSchema: z.ZodObject<{
         bicepsCm: z.ZodNullable<z.ZodNumber>;
         date: z.ZodString;
         updatedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+    survey: z.ZodNullable<z.ZodObject<{
+        sex: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            female: "female";
+            male: "male";
+        }>, z.ZodLiteral<"unknown">]>>;
+        goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            cut: "cut";
+            bulk: "bulk";
+            strength: "strength";
+            keep: "keep";
+        }>, z.ZodLiteral<"unknown">]>>;
+        level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            new: "new";
+            mid: "mid";
+            pro: "pro";
+        }>, z.ZodLiteral<"unknown">]>>;
+        birthDate: z.ZodString;
+        heightCm: z.ZodNumber;
+        trainingDays: z.ZodArray<z.ZodNumber>;
+        trainingTime: z.ZodString;
     }, z.core.$strip>>;
     userFoods: z.ZodArray<z.ZodObject<{
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -822,6 +850,7 @@ export * from './nutrition';
 export * from './plan';
 export * from './progress';
 export * from './rate-limits';
+export * from './survey';
 export * from './user';
 export * from './workout-log';
 
@@ -847,6 +876,7 @@ export declare const RedeemInviteBodySchema: z.ZodObject<{
             health_data: "health_data";
             coach_access: "coach_access";
             marketing: "marketing";
+            adult: "adult";
         }>;
         version: z.ZodString;
         granted: z.ZodBoolean;
@@ -861,6 +891,7 @@ export declare const RedeemInviteRequestSchema: z.ZodObject<{
             health_data: "health_data";
             coach_access: "coach_access";
             marketing: "marketing";
+            adult: "adult";
         }>;
         version: z.ZodString;
         granted: z.ZodBoolean;
@@ -944,6 +975,13 @@ export declare const ClientNutritionResponseSchema: z.ZodObject<{
         }, z.core.$strip>>;
         updatedAt: z.ZodNullable<z.ZodISODateTime>;
         minKcalWarning: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+    autoTarget: z.ZodNullable<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
     days: z.ZodArray<z.ZodObject<{
         kcal: z.ZodNumber;
@@ -1276,6 +1314,71 @@ export declare const RATE_LIMITS: {
         readonly windowSeconds: 60;
     };
 };
+
+// survey.d.ts
+import { z } from 'zod';
+export declare const SEXES: readonly ["female", "male"];
+export declare const GOALS: readonly ["cut", "bulk", "strength", "keep"];
+export declare const LEVELS: readonly ["new", "mid", "pro"];
+export type Sex = (typeof SEXES)[number];
+export type Goal = (typeof GOALS)[number];
+export type Level = (typeof LEVELS)[number];
+export declare const SURVEY_AGE_RANGE: {
+    readonly min: 18;
+    readonly max: 95;
+};
+export declare const SURVEY_HEIGHT_CM_RANGE: {
+    readonly min: 100;
+    readonly max: 250;
+};
+export declare const SURVEY_TRAINING_DAYS_RANGE: {
+    readonly min: 2;
+    readonly max: 7;
+};
+export declare const PutSurveyRequestSchema: z.ZodObject<{
+    birthDate: z.ZodString;
+    sex: z.ZodEnum<{
+        female: "female";
+        male: "male";
+    }>;
+    heightCm: z.ZodNumber;
+    goal: z.ZodEnum<{
+        cut: "cut";
+        bulk: "bulk";
+        strength: "strength";
+        keep: "keep";
+    }>;
+    level: z.ZodEnum<{
+        new: "new";
+        mid: "mid";
+        pro: "pro";
+    }>;
+    trainingDays: z.ZodArray<z.ZodNumber>;
+    trainingTime: z.ZodString;
+}, z.core.$strip>;
+export type PutSurveyRequest = z.infer<typeof PutSurveyRequestSchema>;
+export declare const ClientSurveySchema: z.ZodObject<{
+    sex: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        female: "female";
+        male: "male";
+    }>, z.ZodLiteral<"unknown">]>>;
+    goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        cut: "cut";
+        bulk: "bulk";
+        strength: "strength";
+        keep: "keep";
+    }>, z.ZodLiteral<"unknown">]>>;
+    level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        new: "new";
+        mid: "mid";
+        pro: "pro";
+    }>, z.ZodLiteral<"unknown">]>>;
+    birthDate: z.ZodString;
+    heightCm: z.ZodNumber;
+    trainingDays: z.ZodArray<z.ZodNumber>;
+    trainingTime: z.ZodString;
+}, z.core.$strip>;
+export type ClientSurvey = z.infer<typeof ClientSurveySchema>;
 
 // user.d.ts
 import { z } from 'zod';

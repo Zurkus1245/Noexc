@@ -102,36 +102,36 @@ describe('hasValidConsent', () => {
 });
 
 describe('missingRequiredForRedeem', () => {
-  it('returns nothing when tos, health_data and coach_access are granted at current versions', () => {
-    const request = [entry('tos'), entry('health_data'), entry('coach_access')];
+  it('returns nothing when tos, health_data, coach_access and adult are granted at current versions', () => {
+    const request = [entry('tos'), entry('health_data'), entry('coach_access'), entry('adult')];
 
     expect(missingRequiredForRedeem(request)).toEqual([]);
   });
 
   it('does not require marketing', () => {
-    const request = [entry('tos'), entry('health_data'), entry('coach_access')];
+    const request = [entry('tos'), entry('health_data'), entry('coach_access'), entry('adult')];
 
     expect(missingRequiredForRedeem(request)).not.toContain('marketing');
   });
 
   it('reports every required type when the request is empty, in a stable order', () => {
-    expect(missingRequiredForRedeem([])).toEqual(['tos', 'health_data', 'coach_access']);
+    expect(missingRequiredForRedeem([])).toEqual(['tos', 'health_data', 'coach_access', 'adult']);
   });
 
   it('reports a required type that is not granted', () => {
-    const request = [entry('tos'), entry('health_data', false), entry('coach_access')];
+    const request = [entry('tos'), entry('health_data', false), entry('coach_access'), entry('adult')];
 
     expect(missingRequiredForRedeem(request)).toEqual(['health_data']);
   });
 
   it('reports a required type granted at an outdated version', () => {
-    const request = [entry('tos'), entry('health_data'), entry('coach_access', true, OUTDATED_VERSION)];
+    const request = [entry('tos'), entry('health_data'), entry('coach_access', true, OUTDATED_VERSION), entry('adult')];
 
     expect(missingRequiredForRedeem(request)).toEqual(['coach_access']);
   });
 
   it('rejects a contradictory request that both refuses and grants a required type', () => {
-    const request = [entry('tos', false), entry('tos'), entry('health_data'), entry('coach_access')];
+    const request = [entry('tos', false), entry('tos'), entry('health_data'), entry('coach_access'), entry('adult')];
 
     expect(missingRequiredForRedeem(request)).toEqual(['tos']);
   });

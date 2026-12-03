@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   AccountExportSchema,
+  ClientSurveySchema,
+  PutSurveyRequestSchema,
   BarcodeSchema,
   BodyEntriesPageSchema,
   BodyEntrySchema,
@@ -178,6 +180,15 @@ export const createApiClient = (options: ApiClientOptions) => {
           AccountExportSchema,
           await send({ method: 'GET', path: API_PATHS.meExport, auth: AUTHENTICATED }),
         ),
+      survey: {
+        get: async () =>
+          parseResponse(ClientSurveySchema, await send({ method: 'GET', path: API_PATHS.meSurvey, auth: AUTHENTICATED })),
+        put: async (body: z.input<typeof PutSurveyRequestSchema>) =>
+          parseResponse(
+            ClientSurveySchema,
+            await send({ method: 'PUT', path: API_PATHS.meSurvey, auth: AUTHENTICATED, body: parseRequest(PutSurveyRequestSchema, body) }),
+          ),
+      },
     },
 
     consents: {

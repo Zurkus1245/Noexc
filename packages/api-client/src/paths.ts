@@ -3,6 +3,7 @@ export const API_PATHS = {
   me: '/v1/me',
   meConsents: '/v1/me/consents',
   meExport: '/v1/me/export',
+  meSurvey: '/v1/me/survey',
   invites: '/v1/invites',
   invitesRedeem: '/v1/invites/redeem',
   coachClients: '/v1/coach/clients',

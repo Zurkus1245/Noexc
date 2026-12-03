@@ -12,6 +12,7 @@ import { FoodsService } from '../foods/foods.service';
 import { NutritionService } from '../nutrition/nutrition.service';
 import { ProgressService } from '../progress/progress.service';
 import { WorkoutLogsService } from '../workout-logs/workout-logs.service';
+import { SurveyService } from '../survey/survey.service';
 import { IdentityRepository } from './identity.repository';
 
 const CONFLICT_STATUS = 409;
@@ -29,6 +30,7 @@ export class IdentityService {
     private readonly nutrition: NutritionService,
     private readonly progress: ProgressService,
     private readonly foods: FoodsService,
+    private readonly survey: SurveyService,
   ) {}
 
   async createProfile(authSubject: string, profile: CreateProfileRequest): Promise<User> {
@@ -54,12 +56,13 @@ export class IdentityService {
 
   async exportAccount(user: User): Promise<AccountExport> {
     const [consents, coaching] = await Promise.all([this.consents.list(user.id), this.coaching.exportAccountData(user.id)]);
-    const [health, logs, nutrition, body, food] = await Promise.all([
+    const [health, logs, nutrition, body, food, survey] = await Promise.all([
       this.plans.exportClientData(user.id, user.timezone, coaching.links),
       this.workoutLogs.exportClientData(user.id),
       this.nutrition.exportClientData(user.id, coaching.links),
       this.progress.exportClientData(user.id),
       this.foods.exportClientData(user.id),
+      this.survey.ownSurvey(user.id),
     ]);
     return {
       exportedAt: this.clock.now().toISOString(),
@@ -73,6 +76,7 @@ export class IdentityService {
       ...nutrition,
       ...body,
       ...food,
+      survey,
     };
   }
 

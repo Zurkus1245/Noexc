@@ -243,12 +243,10 @@ describe('coaching invites', () => {
       await redeem(app, client, invite.code, [...ALL_REQUIRED_CONSENTS, marketingDeclined]).expect(201);
 
       const log = await api().get('/v1/me/consents').set('Authorization', client.auth).expect(200);
-      expect(log.body.map((row: { type: string; granted: boolean }) => [row.type, row.granted])).toEqual([
-        ['tos', true],
-        ['health_data', true],
-        ['coach_access', true],
-        ['marketing', false],
-      ]);
+      // One request shares one timestamp, so rows of the same request have no defined order between them.
+      const expected = [...ALL_REQUIRED_CONSENTS.map(({ type }) => [type, true]), ['marketing', false]];
+      expect(log.body.map((row: { type: string; granted: boolean }) => [row.type, row.granted])).toHaveLength(expected.length);
+      expect(log.body.map((row: { type: string; granted: boolean }) => [row.type, row.granted])).toEqual(expect.arrayContaining(expected));
     });
   });
 

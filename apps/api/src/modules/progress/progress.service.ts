@@ -65,6 +65,12 @@ export class ProgressService {
     return { coachSeesHealthData: await this.access.isHealthVisibleToAnyCoach(client.id) };
   }
 
+  // The most recent weight of the client, whatever its date: the input of the automatic norm (ADR 0014).
+  async latestWeightKg(clientId: string): Promise<number | null> {
+    const row = await this.repo.latestWeight(clientId);
+    return row?.weightKg?.toNumber() ?? null;
+  }
+
   async exportClientData(clientId: string): Promise<Pick<AccountExport, 'bodyEntries'>> {
     return { bodyEntries: (await this.repo.listAll(clientId)).map(toBodyEntry) };
   }

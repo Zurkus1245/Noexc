@@ -12,10 +12,11 @@ import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t, type MessageKey } from '../../../shared/i18n';
 
-// Order is fixed: the three required consents first, then the optional marketing consent.
+// Order is fixed: the required consents first, then the optional marketing consent.
 const CONSENT_TYPES: readonly ConsentType[] = [...REQUIRED_CONSENT_TYPES, 'marketing'];
 
 const CONSENT_LABEL_KEY = {
+  adult: 'survey.consentAdult',
   tos: 'client.consent.tos',
   health_data: 'client.consent.health_data',
   coach_access: 'client.consent.coach_access',
@@ -38,7 +39,7 @@ interface RedeemFormProps {
 }
 
 // Nothing is pre-checked: each consent is an explicit, separate decision. The schema blocks submit until the
-// three required ones are granted at the current versions.
+// required ones are granted at the current versions.
 export function RedeemForm({ pending, error, onSubmit }: RedeemFormProps) {
   const form = useForm<RedeemInviteRequest>({
     resolver: zodResolver(RedeemInviteRequestSchema),

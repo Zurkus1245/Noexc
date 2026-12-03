@@ -59,12 +59,14 @@ describe('NutritionScreen', () => {
     jest.restoreAllMocks();
   });
 
-  const serve = (targets: unknown[] = [target], entries: unknown[] = []) =>
+  const serve = (targets: unknown[] = [target], entries: unknown[] = [], autoTarget: unknown = null) =>
     stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.method === 'PUT') return { body: savedDay(request) };
-      return { body: { targets, days: [], entries, minKcalWarning: 1200 } };
+      return { body: { targets, autoTarget, days: [], entries, minKcalWarning: 1200 } };
     });
+
+  const automaticNorm = { kcal: 2450, proteinG: 144, fatG: 72, carbsG: 307, text: null };
 
   const fill = async (kcal: string) => {
     await fireEvent.changeText(screen.getByLabelText('Calories, kcal'), kcal);
@@ -96,6 +98,23 @@ describe('NutritionScreen', () => {
 
     expect(await screen.findByText('Target not calculated')).toBeTruthy();
     expect(screen.getByText('2,300 kcal')).toBeTruthy();
+  });
+
+  it('uses the automatic norm when no coach target applies, marked as reference and not medical advice', async () => {
+    serve([], [food(2300, 40)], automaticNorm);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('150 kcal left')).toBeTruthy();
+    expect(screen.getByText('2,300 / 2,450 kcal')).toBeTruthy();
+    expect(screen.getByText('The norm is calculated automatically. It is not medical advice.')).toBeTruthy();
+  });
+
+  it('prefers the coach target over the automatic norm and shows no reference note', async () => {
+    serve([target], [food(1500, 100)], automaticNorm);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('500 kcal left')).toBeTruthy();
+    expect(screen.queryByText('The norm is calculated automatically. It is not medical advice.')).toBeNull();
   });
 
   it('saves a manual day after the server answers', async () => {
