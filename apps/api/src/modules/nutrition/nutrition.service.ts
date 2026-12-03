@@ -11,7 +11,7 @@ import type {
   PutNutritionTargetRequest,
   User,
 } from '@noexcuse/contracts';
-import { linkWindowStart } from '@noexcuse/domain';
+import { linkWindowStart, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { assertRole } from '../../common/request/assert-role';
@@ -20,8 +20,10 @@ import { isUniqueViolation } from '../../common/prisma/prisma-errors';
 import { type AppConfig, CONFIG } from '../../config/config';
 import { AccessPolicy } from '../coaching';
 import { FoodsService } from '../foods/foods.service';
+import { ProgressService } from '../progress/progress.service';
+import { SurveyService } from '../survey/survey.service';
 import { toDbDate } from '../../common/prisma/db-date';
-import { toNutritionDay, toTarget } from './nutrition.mapper';
+import { toAutoTarget, toNutritionDay, toTarget } from './nutrition.mapper';
 import { NutritionRepository } from './nutrition.repository';
 
 const NOT_FOUND_STATUS = 404;
@@ -41,6 +43,8 @@ export class NutritionService {
     private readonly repo: NutritionRepository,
     private readonly access: AccessPolicy,
     private readonly foods: FoodsService,
+    private readonly survey: SurveyService,
+    private readonly progress: ProgressService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) config: AppConfig,
   ) {
@@ -86,14 +90,17 @@ export class NutritionService {
   async getForClient(client: User, range: CalendarRangeQuery, links: readonly OwnLink[]): Promise<ClientNutritionResponse> {
     assertRole(client, 'client');
     const open = links.filter((link) => link.status !== 'ended');
-    const [targets, days, entries] = await Promise.all([
+    const [targets, days, entries, survey, weightKg] = await Promise.all([
       this.repo.currentTargets(open.map((link) => link.id)),
       this.repo.listDays(client.id, { from: toDbDate(range.from), to: toDbDate(range.to) }),
       this.foods.entriesInRange(client.id, range.from, range.to),
+      this.survey.ownSurvey(client.id),
+      this.progress.latestWeightKg(client.id),
     ]);
     const byLink = new Map(targets.map((row) => [row.linkId, row]));
     return {
       targets: open.map((link) => toTarget(link.id, client.id, byLink.get(link.id) ?? null, this.minKcalWarning)),
+      autoTarget: toAutoTarget(survey, weightKg, todayInTimeZone(client.timezone, this.clock.now())),
       days: days.map(toNutritionDay),
       entries,
       minKcalWarning: this.minKcalWarning,

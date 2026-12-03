@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IsoDateTimeSchema, UuidSchema, tolerantEnum } from './common';
 
-export const CONSENT_TYPES = ['tos', 'health_data', 'coach_access', 'marketing'] as const;
+export const CONSENT_TYPES = ['tos', 'health_data', 'coach_access', 'marketing', 'adult'] as const;
 export const ConsentTypeSchema = z.enum(CONSENT_TYPES);
 export type ConsentType = z.infer<typeof ConsentTypeSchema>;
 
@@ -11,13 +11,14 @@ export const CONSENT_VERSIONS = {
   health_data: '2026-11-01',
   coach_access: '2026-11-01',
   marketing: '2026-11-01',
+  adult: '2026-12-01',
 } as const satisfies Record<ConsentType, string>;
 
 // Mirrors the consent.version column width in the API database.
 export const CONSENT_VERSION_MAX_LENGTH = 32;
 
-// Consents without which a client cannot link to a coach; marketing is optional.
-export const REQUIRED_CONSENT_TYPES = ['tos', 'health_data', 'coach_access'] as const satisfies readonly ConsentType[];
+// Consents without which a user cannot onboard or link to a coach; marketing is optional. 'adult' gates the service to 18+.
+export const REQUIRED_CONSENT_TYPES = ['tos', 'health_data', 'coach_access', 'adult'] as const satisfies readonly ConsentType[];
 
 export const ConsentSchema = z.object({
   id: UuidSchema,

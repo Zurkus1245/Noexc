@@ -11,5 +11,6 @@ export * from './nutrition';
 export * from './plan';
 export * from './progress';
 export * from './rate-limits';
+export * from './survey';
 export * from './user';
 export * from './workout-log';

@@ -24,6 +24,7 @@ const MESSAGE_KEY_BY_CODE: Record<ApiErrorCode, MessageKey> = {
   ENTRY_NOT_TODAY: 'error.ENTRY_NOT_TODAY',
   WORKOUT_ALREADY_LOGGED: 'error.WORKOUT_ALREADY_LOGGED',
   LOG_EMPTY: 'error.LOG_EMPTY',
+  AGE_OUT_OF_RANGE: 'survey.ageOut',
   INTERNAL: 'error.INTERNAL',
   unknown: 'error.INTERNAL',
   NETWORK_ERROR: 'error.NETWORK_ERROR',

@@ -19,6 +19,25 @@ enum ConsentType {
   health_data
   coach_access
   marketing
+  adult
+}
+
+enum Sex {
+  female
+  male
+}
+
+enum Goal {
+  cut
+  bulk
+  strength
+  keep
+}
+
+enum Level {
+  new
+  mid
+  pro
 }
 
 enum LinkStatus {
@@ -51,6 +70,14 @@ model User {
   displayName String   @db.VarChar(80)
   timezone    String   @db.VarChar(64)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  // Onboarding survey (ADR 0014), health data: all set together by PUT /v1/me/survey, or all null.
+  birthDate    DateTime? @db.Date
+  sex          Sex?
+  heightCm     Int?      @db.SmallInt
+  goal         Goal?
+  level        Level?
+  trainingDays Int[]     @default([])
+  trainingTime String?   @db.VarChar(5)
 
   consents    Consent[]
   invites     Invite[]

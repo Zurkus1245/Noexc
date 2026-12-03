@@ -6,6 +6,7 @@ import { CoachClientSchema } from './coaching';
 import { FoodEntrySchema, FoodItemSchema } from './food';
 import { NutritionDaySchema, NutritionTargetSchema } from './nutrition';
 import { PlanSchema } from './plan';
+import { ClientSurveySchema } from './survey';
 import { BodyEntrySchema } from './progress';
 import { UserSchema } from './user';
 import { WorkoutLogSchema } from './workout-log';
@@ -33,6 +34,7 @@ export const AccountExportSchema = z.object({
   nutritionTargets: z.array(NutritionTargetSchema),
   nutritionDays: z.array(NutritionDaySchema),
   bodyEntries: z.array(BodyEntrySchema),
+  survey: ClientSurveySchema.nullable(),
   userFoods: z.array(FoodItemSchema),
   foodEntries: z.array(FoodEntrySchema),
 });

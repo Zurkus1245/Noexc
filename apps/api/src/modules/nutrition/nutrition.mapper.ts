@@ -1,6 +1,32 @@
-import { type NutritionDay, type NutritionTarget, type NutritionTargetContent, utcMsToLocalDate } from '@noexcuse/contracts';
+import {
+  type LocalDate,
+  type NutritionDay,
+  type NutritionTarget,
+  type NutritionTargetContent,
+  type PutSurveyRequest,
+  utcMsToLocalDate,
+} from '@noexcuse/contracts';
+import { ageOn, kcalNorm } from '@noexcuse/domain';
 import type { NutritionDay as NutritionDayRow } from '../../generated/prisma/client';
 import type { TargetHead } from './nutrition.repository';
+
+// The automatic norm is reference only (ADR 0014): null until both the survey and a body weight exist.
+export const toAutoTarget = (
+  survey: PutSurveyRequest | null,
+  weightKg: number | null,
+  today: LocalDate,
+): NutritionTargetContent | null => {
+  if (survey === null || weightKg === null) return null;
+  const norm = kcalNorm({
+    sex: survey.sex,
+    ageYears: ageOn(survey.birthDate, today),
+    heightCm: survey.heightCm,
+    weightKg,
+    goal: survey.goal,
+    trainingDaysPerWeek: survey.trainingDays.length,
+  });
+  return { ...norm, text: null };
+};
 
 // Stored content was validated by the contract on write; the JSON column is read back as stored.
 export const toTarget = (

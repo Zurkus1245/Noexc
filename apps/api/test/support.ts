@@ -32,6 +32,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
   const app = (await builder.compile()).createNestApplication();
   configureApp(app);
   await app.init();
+  // Listening once lets supertest reuse this address; an idle server per request exhausts ephemeral ports on Windows.
+  await app.listen(0);
   return app;
 }
 

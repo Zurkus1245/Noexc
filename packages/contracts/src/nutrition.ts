@@ -58,8 +58,10 @@ export const NutritionDaySchema = NutritionDayValuesSchema.extend({
 });
 export type NutritionDay = z.infer<typeof NutritionDaySchema>;
 
+// autoTarget is a reference norm from the client's survey and latest weight (null until both exist); not medical advice.
 export const ClientNutritionResponseSchema = z.object({
   targets: z.array(NutritionTargetSchema),
+  autoTarget: NutritionTargetContentSchema.nullable(),
   days: z.array(NutritionDaySchema),
   entries: z.array(FoodEntrySchema),
   minKcalWarning: z.number().int().positive().nullable(),

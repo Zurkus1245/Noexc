@@ -15,6 +15,7 @@ jest.mock('expo-localization', () => ({
 }));
 
 const CONTINUE = 'Next';
+const ADULT_LABEL = 'I am 18 or older';
 const TOS_LABEL = 'Terms and privacy policy';
 const HEALTH_LABEL = 'Health data';
 const MARKETING_LABEL = 'News and tips';
@@ -33,14 +34,16 @@ describe('ConsentForm', () => {
 
     const continueButton = screen.getByRole('button', { name: CONTINUE });
     expect(continueButton).toBeDisabled();
+    await press(ADULT_LABEL);
     await press(TOS_LABEL);
     expect(continueButton).toBeDisabled();
     await press(HEALTH_LABEL);
     expect(continueButton).toBeEnabled();
     await fireEvent.press(continueButton);
 
-    await waitFor(() => expect(requests).toHaveLength(2));
+    await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests.map((request) => request.body)).toEqual([
+      { type: 'adult', version: CONSENT_VERSIONS.adult, granted: true },
       { type: 'tos', version: CONSENT_VERSIONS.tos, granted: true },
       { type: 'health_data', version: CONSENT_VERSIONS.health_data, granted: true },
     ]);
@@ -49,17 +52,19 @@ describe('ConsentForm', () => {
     expect(requests[0]?.idempotencyKey).not.toBe(requests[1]?.idempotencyKey);
   });
 
-  it('requires only the terms from a coach and sends marketing only when it is checked', async () => {
+  it('requires 18+ and the terms from a coach and sends marketing only when it is checked', async () => {
     const requests = stubFetch(({ body }) => ({ status: 201, body: storedConsent(body) }));
     await renderWithApi(<ConsentForm role="coach" />);
 
     expect(screen.queryByRole('checkbox', { name: HEALTH_LABEL })).toBeNull();
+    await press(ADULT_LABEL);
     await press(TOS_LABEL);
     await press(MARKETING_LABEL);
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
 
-    await waitFor(() => expect(requests).toHaveLength(2));
+    await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests.map((request) => request.body)).toEqual([
+      { type: 'adult', version: CONSENT_VERSIONS.adult, granted: true },
       { type: 'tos', version: CONSENT_VERSIONS.tos, granted: true },
       { type: 'marketing', version: CONSENT_VERSIONS.marketing, granted: true },
     ]);
@@ -67,7 +72,7 @@ describe('ConsentForm', () => {
 
   it('starts with every consent unchecked', async () => {
     await renderWithApi(<ConsentForm role="client" />);
-    for (const name of [TOS_LABEL, HEALTH_LABEL, MARKETING_LABEL]) {
+    for (const name of [ADULT_LABEL, TOS_LABEL, HEALTH_LABEL, MARKETING_LABEL]) {
       expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
     }
   });

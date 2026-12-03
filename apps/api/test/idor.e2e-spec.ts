@@ -25,6 +25,8 @@ const EXPECTED_ROUTES = [
   'GET /v1/me',
   'PATCH /v1/me',
   'DELETE /v1/me',
+  'GET /v1/me/survey',
+  'PUT /v1/me/survey',
   'GET /v1/me/consents',
   'POST /v1/me/consents',
   'GET /v1/me/export',
@@ -322,6 +324,18 @@ async function applyState(app: INestApplication, w: World, state: LinkState): Pr
 }
 
 // ---- Expectation tables ---------------------------------------------------------------------------
+
+// Client-owned survey (ADR 0014): one record per client, written with health_data consent; coaches are refused by role.
+function surveyRows(): Row[] {
+  const clientsOnly = (x: Expect, y: Expect): Record<CallerName, Expect> => ({ ...GATES, coachA: FORBIDDEN_ROLE, coachB: FORBIDDEN_ROLE, clientX: x, clientY: y });
+  return [
+    ...rowsOf('read survey before it is saved', () => ({ method: 'get', path: '/v1/me/survey' }), clientsOnly(NOT_FOUND, NOT_FOUND)),
+    ...rowsOf('save own survey', () => ({ method: 'put', path: '/v1/me/survey', body: SURVEY_BODY }), clientsOnly(OK, NOT_FOUND)),
+    ...rowsOf('read own survey', () => ({ method: 'get', path: '/v1/me/survey' }), clientsOnly(OK, NOT_FOUND), (res) =>
+      expect(res.body).toEqual(SURVEY_BODY),
+    ),
+  ];
+}
 
 const identityRows: Row[] = [
   ...rowsOf(
@@ -746,6 +760,7 @@ function stage3Rows(): Row[] {
 const NUTRITION_DAY = { kcal: 1800, proteinG: 120, fatG: 60, carbsG: 200 };
 const BODY_ENTRY = { weightKg: 78.4, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null };
 const NUTRITION_TARGET = { kcal: 2000, proteinG: 150, fatG: 70, carbsG: 200, text: null };
+const SURVEY_BODY = { birthDate: '1996-06-01', sex: 'male', heightCm: 180, goal: 'keep', level: 'mid', trainingDays: [1, 3, 5], trainingTime: '18:00' };
 // Client-owned records: a client writes their own with valid health_data consent, with or without a coach; clientY has
 // never redeemed an invite, so holds no health consent and gets 404. Coaches are refused by role.
 // clientX holds health consent in every state except 'none'.
@@ -918,7 +933,7 @@ describe('IDOR and authorization matrix', () => {
       w = await buildWorld(app, 'active');
     }, 30_000);
 
-    it.each([...identityRows, ...inviteRows, ...clientLinkRows, ...authRows])('$caller: $label', async (row) => {
+    it.each([...surveyRows(), ...identityRows, ...inviteRows, ...clientLinkRows, ...authRows])('$caller: $label', async (row) => {
       const res = await call(app, callerOf(w, row.caller), row.req(w));
       expectOutcome(res, resolve(row.want, 'active'));
       if (res.status < 300) row.verify?.(res, { w, state: 'active', caller: row.caller });

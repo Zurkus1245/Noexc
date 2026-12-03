@@ -20,6 +20,14 @@ export class ProgressRepository {
     });
   }
 
+  latestWeight(clientId: string) {
+    return this.prisma.bodyEntry.findFirst({
+      where: { clientId, weightKg: { not: null } },
+      orderBy: { date: 'desc' },
+      select: { weightKg: true },
+    });
+  }
+
   listAll(clientId: string) {
     return this.prisma.bodyEntry.findMany({ where: { clientId }, orderBy: { date: 'desc' } });
   }

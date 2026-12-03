@@ -5,6 +5,7 @@ import { Avatar, Button, Card, Chip, ErrorBanner, Pill, Screen, ScreenHeader, Te
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { ConsentSettings } from '../../consent/components/ConsentSettings';
+import { SurveySummary } from '../../survey/components/SurveySummary';
 import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
 import { DisplayNameSheet } from '../components/DisplayNameSheet';
 import { useExportData, useShareExport, useSignOut } from '../hooks/useAccountActions';
@@ -40,6 +41,7 @@ export function ProfileScreen({ role, badge, children }: ProfileScreenProps) {
           <View style={styles.text}>
             <Text variant="label">{me?.displayName}</Text>
             <Pill label={badge} />
+            {role === 'client' ? <SurveySummary /> : null}
           </View>
           <Chip label={t('profile.editName')} onPress={() => setEditingName(true)} />
         </View>

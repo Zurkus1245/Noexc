@@ -28,6 +28,8 @@ export function AccountGate({ children }: AccountGateProps) {
       return <Redirect href="/onboarding" />;
     case 'consent':
       return <Redirect href="/consent" />;
+    case 'survey':
+      return <Redirect href="/survey" />;
     case 'ready':
       return children(gate.user);
   }

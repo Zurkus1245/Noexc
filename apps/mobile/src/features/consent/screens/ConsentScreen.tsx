@@ -25,5 +25,7 @@ export function ConsentScreen() {
       return <Redirect href="/" />;
     case 'consent':
       return <ConsentForm role={gate.role} />;
+    case 'survey':
+      return <Redirect href="/survey" />;
   }
 }

@@ -47,11 +47,13 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
   const todayEntries = nutrition.data.entries.filter((entry) => entry.date === today);
   const eatenKcal = dayIntakeKcal(todayEntries, todayRecord?.kcal ?? null);
   const eatenProteinG = todayEntries.length > 0 ? sumTotals(todayEntries.map((entry) => entry.totals)).proteinG : (todayRecord?.proteinG ?? 0);
-  const target = nutrition.data.targets[0]?.content ?? null;
+  // A coach's target wins; without one the automatic norm from the survey is the reference (ADR 0014).
+  const coachTarget = nutrition.data.targets[0]?.content ?? null;
+  const target = coachTarget ?? nutrition.data.autoTarget;
   return (
     <Screen scroll>
       <ScreenHeader title={t('nutrition.title')} />
-      <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target} />
+      <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target} automatic={coachTarget === null} />
       <FoodLog entries={todayEntries} />
       <Button label={t('food.addTitle')} onPress={() => router.push('/food-add')} />
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}

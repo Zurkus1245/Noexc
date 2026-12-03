@@ -1,10 +1,11 @@
 import { hasValidConsent, type ConsentRecord } from '@noexcuse/domain';
 import type { ConsentType, Role } from '@noexcuse/contracts';
 
-// Mandatory onboarding consents per role: terms for everyone, health data for clients (GDPR art. 9).
+// Mandatory onboarding consents per role: adulthood for everyone (ADR 0014), terms for everyone,
+// health data for clients (GDPR art. 9).
 const REQUIRED_BY_ROLE: Record<Role, readonly ConsentType[]> = {
-  coach: ['tos'],
-  client: ['tos', 'health_data'],
+  coach: ['adult', 'tos'],
+  client: ['adult', 'tos', 'health_data'],
 };
 
 export const requiredConsentTypes = (role: Role): readonly ConsentType[] => REQUIRED_BY_ROLE[role];

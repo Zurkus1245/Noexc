@@ -11,14 +11,16 @@ export interface DayTarget {
 interface FoodDaySummaryProps {
   readonly eatenKcal: number;
   readonly eatenProteinG: number;
-  // Null when no coach target applies: the day shows only what was eaten.
+  // Null when no norm applies: the day shows only what was eaten.
   readonly target: DayTarget | null;
+  // The target is the automatic norm, not a coach's: it is labelled as reference, not medical advice.
+  readonly automatic?: boolean;
 }
 
 const share = (eaten: number, target: number): number => (target > 0 ? eaten / target : 0);
 
 // Today against the coach target. Over target is not an error: the meter stops at full, the text says by how much.
-export function FoodDaySummary({ eatenKcal, eatenProteinG, target }: FoodDaySummaryProps) {
+export function FoodDaySummary({ eatenKcal, eatenProteinG, target, automatic = false }: FoodDaySummaryProps) {
   if (target === null) {
     return (
       <Card>
@@ -52,6 +54,7 @@ export function FoodDaySummary({ eatenKcal, eatenProteinG, target }: FoodDaySumm
         value={share(eatenProteinG, target.proteinG)}
         accessibilityLabel={t('food.proteinOfTarget', { protein: formatNumber(eatenProteinG), target: formatNumber(target.proteinG) })}
       />
+      {automatic ? <Text variant="caption" tone="muted">{t('survey.normNote')}</Text> : null}
     </Card>
   );
 }
