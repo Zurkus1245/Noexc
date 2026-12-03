@@ -20,10 +20,12 @@ interface StrengthPanelProps {
 
 // Estimated 1RM per session for the chosen exercise (prototype c-progress strength panel).
 export function StrengthPanel({ exercises, today, period, onPeriod, selectedName, onSelect }: StrengthPanelProps) {
-  const chips = strengthChips(exercises);
-  const active = chips.find((exercise) => exercise.name === selectedName) ?? chips[0];
+  const top = strengthChips(exercises);
+  // A record outside the top chips opens here too, so the chosen exercise always gets a chip.
+  const active = exercises.find((exercise) => exercise.name === selectedName) ?? top[0];
   if (active === undefined) return <Text tone="muted">{t('records.strengthEmpty')}</Text>;
 
+  const chips = top.includes(active) ? top : [...top, active];
   const points = pointsFrom(active.points, periodStart(today, period));
   const enough = points.length >= MIN_STRENGTH_SESSIONS;
   const delta = strengthDelta(points);

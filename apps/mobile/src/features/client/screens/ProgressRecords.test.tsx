@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { CLIENT_ID, renderWithApi, signInTestSession, stubFetch } from '../../../shared/test/api-harness';
 import { ProgressScreen } from './ProgressScreen';
 
@@ -56,6 +56,16 @@ describe('ProgressScreen records', () => {
     expect(screen.getByText(/· 105 × 5$/)).toBeTruthy();
     expect(screen.getByText(/3 sets · RPE 7$/)).toBeTruthy();
     expect(screen.getByText('1,200 kg')).toBeTruthy();
+  });
+
+  it('opens the chart of a record outside the top exercises', async () => {
+    const many = ['A', 'B', 'C', 'D'].map((name) => ({ ...squat([point('2026-11-03', 100, 5, 116.7), point('2026-11-10', 105, 5, 122.5)]), name }));
+    const rare = { ...squat([point('2026-11-10', 40, 5, 46.7)]), name: 'Rare lift' };
+    serve([...many, rare], []);
+    await renderWithApi(<ProgressScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: /^Rare lift,/ }));
+    expect(await screen.findByText('Need at least 2 workouts with this exercise')).toBeTruthy();
   });
 
   it('asks for a second workout before a strength change can be shown', async () => {
