@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, ProgBar, Screen, Text, spacing } from '@noexcuse/ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Button, Icon, ProgBar, Screen, TOUCH_TARGET_MIN_HEIGHT, Text, glass, radii, spacing } from '@noexcuse/ui';
 import type { Goal, LocalDate, Level } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
@@ -70,7 +70,18 @@ function SurveyFlow({ today }: { readonly today: LocalDate }) {
 
   return (
     <Screen scroll>
-      <ProgBar step={position + 1} total={STEPS.length} accessibilityLabel={t('survey.progress', { step: String(position + 1), total: String(STEPS.length) })} />
+      <View style={styles.header}>
+        {back === null ? null : (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => setStep(back)} style={styles.back}>
+            <Icon name="back" />
+          </Pressable>
+        )}
+        <ProgBar
+          step={position + 1}
+          total={STEPS.length}
+          accessibilityLabel={t('survey.progress', { step: String(position + 1), total: String(STEPS.length) })}
+        />
+      </View>
       <View style={styles.body}>
         {step === 'about' ? <AboutStep draft={draft} today={today} onChange={onChange} /> : null}
         {step === 'body' ? <BodyStep draft={draft} onChange={onChange} /> : null}
@@ -83,7 +94,7 @@ function SurveyFlow({ today }: { readonly today: LocalDate }) {
         {step === 'schedule' ? <ScheduleStep draft={draft} onChange={onChange} /> : null}
         {step === 'build' ? (
           <View style={styles.build}>
-            <Text variant="heading" accessibilityRole="header" style={styles.center}>
+            <Text variant="title" accessibilityRole="header" style={styles.center}>
               {t('survey.buildTitle')}
             </Text>
             {save.isError ? <ApiErrorBanner error={save.error} onRetry={submit} /> : null}
@@ -96,13 +107,22 @@ function SurveyFlow({ today }: { readonly today: LocalDate }) {
         ) : (
           <Button label={t('entry.next')} disabled={!complete} onPress={advance} />
         )}
-        {back === null ? null : <Button label={t('common.back')} variant="ghost" onPress={() => setStep(back)} />}
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  // The row keeps its height on the first step, which has nothing to go back to.
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: TOUCH_TARGET_MIN_HEIGHT },
+  back: {
+    width: TOUCH_TARGET_MIN_HEIGHT,
+    height: TOUCH_TARGET_MIN_HEIGHT,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...glass.surface,
+  },
   body: { flex: 1, gap: spacing.lg, marginTop: spacing.lg },
   build: { gap: spacing.lg, paddingTop: spacing.xl },
   center: { textAlign: 'center' },

@@ -25,7 +25,7 @@ export function AboutStep({ draft, today, onChange }: AboutStepProps) {
 
   return (
     <View style={styles.column}>
-      <Text variant="heading" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         {t('survey.aboutTitle')}
       </Text>
       <Text variant="label">{t('survey.birthDate')}</Text>

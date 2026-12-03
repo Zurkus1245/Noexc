@@ -18,7 +18,7 @@ interface ChoiceStepProps<T extends string> {
 export function ChoiceStep<T extends string>({ title, options, selected, onSelect }: ChoiceStepProps<T>) {
   return (
     <View style={styles.column}>
-      <Text variant="heading" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         {title}
       </Text>
       <View accessibilityRole="radiogroup" style={styles.options}>

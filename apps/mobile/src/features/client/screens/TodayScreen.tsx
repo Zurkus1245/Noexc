@@ -14,6 +14,7 @@ import { DayWorkoutCard } from '../components/DayWorkoutCard';
 import { WeightSheet } from '../components/WeightSheet';
 import { formatDayHeading } from '../../../shared/format/calendar-format';
 import { formatNumber } from '../../../shared/format/number';
+import { dayTargetOf } from '../lib/day-target';
 import { groupByDate, toWeekDays, weekProgress } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { useBodyEntries, useMyNutrition } from '../hooks/useHealthRecords';
@@ -98,9 +99,9 @@ function FoodCard({ today }: { readonly today: LocalDate }) {
 
   if (nutrition.isError) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
   if (nutrition.data === undefined) return null;
-  const { entries, days, targets } = nutrition.data;
+  const { entries, days } = nutrition.data;
   const eaten = dayIntakeKcal(entries, days.find((day) => day.date === today)?.kcal ?? null);
-  const target = targets[0]?.content?.kcal;
+  const target = dayTargetOf(nutrition.data).content?.kcal;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/nutrition')}>
       <Card>

@@ -19,7 +19,7 @@ export function BodyStep({ draft, onChange }: BodyStepProps) {
 
   return (
     <View style={styles.column}>
-      <Text variant="heading" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         {t('survey.bodyTitle')}
       </Text>
       <TextField

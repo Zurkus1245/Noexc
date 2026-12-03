@@ -15,6 +15,7 @@ import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
 import { FoodDaySummary } from '../components/FoodDaySummary';
 import { MealCards } from '../components/MealCards';
+import { dayTargetOf } from '../lib/day-target';
 import { useDeleteNutritionDay, useMyNutrition, useSaveNutritionDay } from '../hooks/useHealthRecords';
 
 const HISTORY_DAYS = 7;
@@ -47,13 +48,11 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
   const todayEntries = nutrition.data.entries.filter((entry) => entry.date === today);
   const eatenKcal = dayIntakeKcal(todayEntries, todayRecord?.kcal ?? null);
   const eatenProteinG = todayEntries.length > 0 ? sumTotals(todayEntries.map((entry) => entry.totals)).proteinG : (todayRecord?.proteinG ?? 0);
-  // A coach's target wins; without one the automatic norm from the survey is the reference (ADR 0014).
-  const coachTarget = nutrition.data.targets[0]?.content ?? null;
-  const target = coachTarget ?? nutrition.data.autoTarget;
+  const target = dayTargetOf(nutrition.data);
   return (
     <Screen scroll>
       <ScreenHeader title={t('nutrition.title')} />
-      <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target} automatic={coachTarget === null} />
+      <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target.content} automatic={target.automatic} />
       <MealCards entries={todayEntries} onAdd={(meal) => router.push({ pathname: '/food-add', params: { meal } })} />
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}
       <DayForm key={todayRecord?.updatedAt ?? 'new'} date={today} record={todayRecord} threshold={nutrition.data.minKcalWarning} />

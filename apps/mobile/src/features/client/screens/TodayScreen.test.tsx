@@ -97,6 +97,20 @@ describe('client TodayScreen', () => {
 
   afterEach(() => jest.useRealTimers());
 
+  it('compares food with the automatic norm when there is no coach target', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.path.startsWith('/v1/client/calendar')) return { body: { items: [] } };
+      if (request.path.startsWith('/v1/client/nutrition')) {
+        return { body: { targets: [], days: [], entries: [], minKcalWarning: null, autoTarget: { kcal: 1630, proteinG: 141, fatG: 63, carbsG: 125, text: null } } };
+      }
+      return { body: { items: [], nextCursor: null } };
+    });
+    await renderWithApi(<TodayScreen />);
+
+    expect(await screen.findByText('0 / 1630 kcal')).toBeTruthy();
+  });
+
   it('greets by name and shows no workout, food eaten against the target and the latest known weight', async () => {
     stubFetch(handler([]));
     await renderWithApi(<TodayScreen />);

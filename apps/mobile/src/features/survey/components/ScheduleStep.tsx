@@ -25,7 +25,7 @@ export function ScheduleStep({ draft, onChange }: ScheduleStepProps) {
   const count = draft.trainingDays.length;
   return (
     <View style={styles.column}>
-      <Text variant="heading" accessibilityRole="header">
+      <Text variant="title" accessibilityRole="header">
         {t('survey.scheduleTitle')}
       </Text>
       <View style={styles.days}>
@@ -49,5 +49,5 @@ export function ScheduleStep({ draft, onChange }: ScheduleStepProps) {
 
 const styles = StyleSheet.create({
   column: { gap: spacing.md },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  days: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
 });
