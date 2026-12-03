@@ -253,6 +253,7 @@ async function buildWorld(app: INestApplication, state: LinkState): Promise<Worl
   if (state !== 'none') {
     await call(app, clientX, { method: 'put', path: `/v1/client/nutrition/days/${dayOffset(-1)}`, body: NUTRITION_DAY }).expect(200);
     await call(app, clientX, { method: 'put', path: `/v1/client/body/${dayOffset(-1)}`, body: BODY_ENTRY }).expect(200);
+    await call(app, clientX, { method: 'put', path: '/v1/me/survey', body: SURVEY_BODY }).expect(200);
   }
 
   const world: World = {
@@ -333,8 +334,8 @@ async function applyState(app: INestApplication, w: World, state: LinkState): Pr
 function surveyRows(): Row[] {
   const clientsOnly = (x: Expect, y: Expect): Record<CallerName, Expect> => ({ ...GATES, coachA: FORBIDDEN_ROLE, coachB: FORBIDDEN_ROLE, clientX: x, clientY: y });
   return [
-    ...rowsOf('read survey before it is saved', () => ({ method: 'get', path: '/v1/me/survey' }), clientsOnly(NOT_FOUND, NOT_FOUND)),
     ...rowsOf('save own survey', () => ({ method: 'put', path: '/v1/me/survey', body: SURVEY_BODY }), clientsOnly(OK, NOT_FOUND)),
+    // The world is rebuilt for every row: clientX has a saved survey, clientY has none.
     ...rowsOf('read own survey', () => ({ method: 'get', path: '/v1/me/survey' }), clientsOnly(OK, NOT_FOUND), (res) =>
       expect(res.body).toEqual(SURVEY_BODY),
     ),
@@ -904,11 +905,11 @@ function stage4bRows(): Row[] {
       ownOnly(OK, OK),
       (res) => expect(res.body).toEqual({ exercises: [] }),
     ),
-    // The query is validated before the role check, as the body rows of other routes are.
+    // The query is validated before the profile and role checks, so every signed-in caller gets the same answer.
     ...rowsOf(
       'history over more than 366 days',
       () => ({ method: 'get', path: `${LOGS_PATH}?from=${dayOffset(-366)}&to=${dayOffset(0)}` }),
-      { ...GATES, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED },
+      { ...GATES, noProfile: VALIDATION_FAILED, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED },
     ),
   ];
 }

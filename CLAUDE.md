@@ -118,7 +118,8 @@ Matches requested behavior; fits architecture & contract; tests pass; edge cases
 no unrelated changes; no hardcode/hacks; verification reported honestly.
 
 ## 15. Current state (update with every stage)
-As of 2026-11-30, branch `feat/stage2-plan-calendar` (stages 1–3c; specs: `docs/stage3-spec.md`, `docs/stage3b-spec.md`, `docs/stage3c-spec.md`).
+As of 2026-12-03, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b wave 1; specs: `docs/stage3*-spec.md`,
+`docs/stage4-spec.md`, `docs/stage4b-spec.md`). Next: 4b wave 2 (solo plans, templates, streak), then 4c (sign-in providers).
 Rules above stay binding; this section says what exists.
 - Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
 - API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
@@ -127,22 +128,26 @@ Rules above stay binding; this section says what exists.
   (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (manual, versioned), client nutrition days and
   body entries (client-owned; coach reads from link start), client status + coach "Today" queue;
   food database (ADR 0011: USDA generic foods, Open Food Facts RU products, client-owned foods; trigram search; food log
-  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); idempotency, rate limit,
+  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
+  meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
+  (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
+  client search and status filters; idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 11 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  Prisma + Postgres 17, 14 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
-  coach plan-vs-fact screen and weekly adherence; client Nutrition and Progress tabs; coach Today tab, client status,
+  coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
+  client survey onboarding; coach Today tab, client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,
-  WeekStrip); browser preview for development (ADR 0012); token in SecureStore (memory on web); dark theme only (ADR 0007).
+  WeekStrip, Sheet, LineChart; liquid glass); developer sign-in behind a link in development builds only; browser preview for development (ADR 0012); token in SecureStore (memory on web); dark theme only (ADR 0007).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
-  workout (FR-WORK-005), personal records, offline outbox (ADR 0006 T2), automatic kcal calculation (removed from MVP),
-  barcode scanning (API exists, no camera dependency), progress charts, consent flow for a client without a coach,
+  workout (FR-WORK-005), offline outbox (ADR 0006 T2), client-owned plans and templates, workout streak,
+  Apple / Google / email sign-in, barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
   web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).
 - Product decisions: MVP is free (no payments, see §3); market Russia (ADR 0008). Subscription economics not worked out.

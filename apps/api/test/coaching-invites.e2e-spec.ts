@@ -74,6 +74,7 @@ describe('coaching invites', () => {
     expect(CoachClientDetailSchema.parse(detail.body)).toEqual({
       link,
       client: { id: client.id, displayName: 'Ada', timezone: 'Europe/Berlin' },
+      flag: null,
     });
 
     const own = await api().get('/v1/client/links').set('Authorization', client.auth).expect(200);
