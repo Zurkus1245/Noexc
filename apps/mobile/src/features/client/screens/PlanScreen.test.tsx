@@ -54,6 +54,7 @@ const link = {
   id: LINK_ID,
   coachId: COACH_ID,
   coachDisplayName: COACH_NAME,
+  coachSpecializations: [],
   status: 'active',
   createdAt: '2026-11-02T10:00:00.000Z',
 };

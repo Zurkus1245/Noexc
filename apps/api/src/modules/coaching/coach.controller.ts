@@ -1,9 +1,12 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import {
+  type ClientFlagResponse,
   type CoachClientDetail,
   type CoachClientPage,
-  type PageQuery,
-  PageQuerySchema,
+  type CoachClientsQuery,
+  CoachClientsQuerySchema,
+  type SetClientFlagRequest,
+  SetClientFlagRequestSchema,
   UuidSchema,
   type TodayQueueResponse,
   type User,
@@ -19,7 +22,7 @@ export class CoachClientsController {
   @Get()
   listClients(
     @CurrentUser() user: User,
-    @Query(new ZodValidationPipe(PageQuerySchema)) query: PageQuery,
+    @Query(new ZodValidationPipe(CoachClientsQuerySchema)) query: CoachClientsQuery,
   ): Promise<CoachClientPage> {
     return this.coaching.listClients(user, query);
   }
@@ -30,6 +33,15 @@ export class CoachClientsController {
     @Param('clientId', new ZodValidationPipe(UuidSchema)) clientId: string,
   ): Promise<CoachClientDetail> {
     return this.coaching.getClientDetail(user, clientId);
+  }
+
+  @Put(':clientId/flag')
+  setFlag(
+    @CurrentUser() user: User,
+    @Param('clientId', new ZodValidationPipe(UuidSchema)) clientId: string,
+    @Body(new ZodValidationPipe(SetClientFlagRequestSchema)) body: SetClientFlagRequest,
+  ): Promise<ClientFlagResponse> {
+    return this.coaching.setClientFlag(user, clientId, body.text);
   }
 }
 

@@ -30,11 +30,13 @@ const EXPECTED_ROUTES = [
   'GET /v1/me/consents',
   'POST /v1/me/consents',
   'GET /v1/me/export',
+  'PUT /v1/me/coach-profile',
   'POST /v1/invites',
   'DELETE /v1/invites/:id',
   'POST /v1/invites/redeem',
   'GET /v1/coach/clients',
   'GET /v1/coach/clients/:clientId',
+  'PUT /v1/coach/clients/:clientId/flag',
   'GET /v1/client/links',
   'POST /v1/links/:linkId/pause',
   'POST /v1/links/:linkId/resume',
@@ -365,6 +367,11 @@ const identityRows: Row[] = [
     verifyOwnConsents,
   ),
   ...rowsOf('export own account', () => ({ method: 'get', path: '/v1/me/export' }), profileWant(OK), verifyExport),
+  ...rowsOf(
+    'set own coach profile',
+    () => ({ method: 'put', path: '/v1/me/coach-profile', body: { specializations: ['strength'], experienceYears: 3 } }),
+    { ...GATES, coachA: OK, coachB: OK, clientX: FORBIDDEN_ROLE, clientY: FORBIDDEN_ROLE },
+  ),
 ];
 
 const inviteRows: Row[] = [
@@ -442,6 +449,9 @@ const coachListRows = rowsOf(
 
 const coachDetailRows = (targetLabel: string, target: (w: World) => string, want: Record<CallerName, Expect>): Row[] =>
   rowsOf(`read client detail ${targetLabel}`, (w) => ({ method: 'get', path: `/v1/coach/clients/${target(w)}` }), want);
+
+const flagRows = (label: string, target: (w: World) => string, want: Record<CallerName, Expect>): Row[] =>
+  rowsOf(`set client flag ${label}`, (w) => ({ method: 'put', path: `/v1/coach/clients/${target(w)}/flag`, body: { text: 'Колено' } }), want);
 
 const linkActionRows = (action: 'pause' | 'resume' | 'end', target: (w: World) => string, label: string): Row[] => {
   const req = (w: World): Req => ({ method: 'post', path: `/v1/links/${target(w)}/${action}` });
@@ -1018,6 +1028,27 @@ describe('IDOR and authorization matrix', () => {
         clientY: FORBIDDEN_ROLE,
       }),
       ...coachDetailRows('own coach id', (world) => world.coachA.id, {
+        ...GATES,
+        coachA: NOT_FOUND,
+        coachB: NOT_FOUND,
+        clientX: FORBIDDEN_ROLE,
+        clientY: FORBIDDEN_ROLE,
+      }),
+      ...flagRows('own linked client X', (world) => world.clientX.id, {
+        ...GATES,
+        coachA: (s) => (s === 'active' || s === 'paused' ? OK : NOT_FOUND),
+        coachB: NOT_FOUND,
+        clientX: FORBIDDEN_ROLE,
+        clientY: FORBIDDEN_ROLE,
+      }),
+      ...flagRows('unlinked client Y', (world) => world.clientY.id, {
+        ...GATES,
+        coachA: NOT_FOUND,
+        coachB: NOT_FOUND,
+        clientX: FORBIDDEN_ROLE,
+        clientY: FORBIDDEN_ROLE,
+      }),
+      ...flagRows('random id', () => randomUUID(), {
         ...GATES,
         coachA: NOT_FOUND,
         coachB: NOT_FOUND,

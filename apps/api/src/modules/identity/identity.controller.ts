@@ -1,6 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, Put, UseInterceptors } from '@nestjs/common';
 import {
   type AccountExport,
+  CoachProfileSchema,
+  type CoachProfile,
   CreateProfileRequestSchema,
   type CreateProfileRequest,
   UpdateProfileRequestSchema,
@@ -36,6 +38,14 @@ export class IdentityController {
     @Body(new ZodValidationPipe(UpdateProfileRequestSchema)) body: UpdateProfileRequest,
   ): Promise<User> {
     return this.identity.updateProfile(user.id, body);
+  }
+
+  @Put('coach-profile')
+  updateCoachProfile(
+    @CurrentUser() user: User,
+    @Body(new ZodValidationPipe(CoachProfileSchema)) body: CoachProfile,
+  ): Promise<CoachProfile> {
+    return this.identity.updateCoachProfile(user, body);
   }
 
   @Get('export')

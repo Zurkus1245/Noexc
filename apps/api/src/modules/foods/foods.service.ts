@@ -11,7 +11,7 @@ import type {
   User,
   UserFoodsResponse,
 } from '@noexcuse/contracts';
-import { normalizeFoodName } from '@noexcuse/domain';
+import { normalizeSearchName } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { toDbDate } from '../../common/prisma/db-date';
@@ -38,7 +38,7 @@ export class FoodsService {
   // Own foods first, then base foods, then products; each source is ranked by the database, then cut to the limit.
   async search(client: User, query: FoodSearchQuery): Promise<FoodSearchResponse> {
     assertRole(client, 'client');
-    const term = normalizeFoodName(query.q);
+    const term = normalizeSearchName(query.q);
     const [own, generic, off] = await Promise.all([
       this.repo.searchUserFoods(client.id, term, query.limit),
       this.repo.searchGeneric(term, query.limit),
@@ -73,7 +73,7 @@ export class FoodsService {
     try {
       const row =
         existing === null
-          ? await this.repo.createUserFood({ id: body.id, clientId: client.id, name: body.name, searchName: normalizeFoodName(body.name), values: body.values })
+          ? await this.repo.createUserFood({ id: body.id, clientId: client.id, name: body.name, searchName: normalizeSearchName(body.name), values: body.values })
           : await this.repo.findUserFood(body.id, client.id);
       if (row === null) throw notFound();
       return toFoodItem('user', { ...row, brand: null, kcalMismatch: false });

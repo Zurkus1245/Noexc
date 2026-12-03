@@ -1,4 +1,4 @@
-import { type FoodAssessment, assessFoodValues, normalizeFoodName } from '@noexcuse/domain';
+import { type FoodAssessment, assessFoodValues, normalizeSearchName } from '@noexcuse/domain';
 
 // USDA nutrient ids (FoodData Central): energy by Atwater general factors, energy, protein, total lipid, carbohydrate.
 const USDA = { kcalAtwater: '2047', kcal: '1008', protein: '1003', fat: '1004', carbs: '1005' } as const;
@@ -69,7 +69,7 @@ export function parseUsdaFood(fdcId: string, nutrients: ReadonlyMap<string, numb
   const name = nameRu.trim();
   return {
     ok: true,
-    food: { ref: fdcId, name, brand: null, searchName: normalizeFoodName(name), values: assessed.values, kcalMismatch: assessed.kcalMismatch },
+    food: { ref: fdcId, name, brand: null, searchName: normalizeSearchName(name), values: assessed.values, kcalMismatch: assessed.kcalMismatch },
   };
 }
 
@@ -125,6 +125,6 @@ export function parseOffLine(line: string, columns: OffColumns): ParseResult {
   const brand = (fields[columns.brands] ?? '').split(BRAND_SEPARATOR)[0]?.trim().slice(0, OFF_BRAND_MAX) || null;
   return {
     ok: true,
-    food: { ref: code, name, brand, searchName: normalizeFoodName(name), values: assessed.values, kcalMismatch: assessed.kcalMismatch },
+    food: { ref: code, name, brand, searchName: normalizeSearchName(name), values: assessed.values, kcalMismatch: assessed.kcalMismatch },
   };
 }

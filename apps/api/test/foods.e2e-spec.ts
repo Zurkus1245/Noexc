@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { AccountExportSchema, CONSENT_VERSIONS } from '@noexcuse/contracts';
-import { addDays, normalizeFoodName, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, normalizeSearchName, todayInTimeZone } from '@noexcuse/domain';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/common/prisma/prisma.service';
@@ -40,10 +40,10 @@ describe('food database and food log', () => {
   // Reference rows as the import tool writes them: a base food and a Russian product.
   async function seedReferenceFoods(): Promise<void> {
     await prisma().genericFood.create({
-      data: { sourceRef: '2512378', sourceVersion: 'test', nameRu: 'Гречка (крупа), сухая', nameEn: 'Buckwheat', searchName: normalizeFoodName('Гречка (крупа), сухая'), ...BUCKWHEAT, kcalMismatch: false },
+      data: { sourceRef: '2512378', sourceVersion: 'test', nameRu: 'Гречка (крупа), сухая', nameEn: 'Buckwheat', searchName: normalizeSearchName('Гречка (крупа), сухая'), ...BUCKWHEAT, kcalMismatch: false },
     });
     await prisma().offProduct.create({
-      data: { barcode: '4600000000017', name: 'Творог Ёлочка 5%', brand: 'Простоквашино', searchName: normalizeFoodName('Творог Ёлочка 5%'), ...COTTAGE, kcalMismatch: false, importedAt: new Date() },
+      data: { barcode: '4600000000017', name: 'Творог Ёлочка 5%', brand: 'Простоквашино', searchName: normalizeSearchName('Творог Ёлочка 5%'), ...COTTAGE, kcalMismatch: false, importedAt: new Date() },
     });
   }
 

@@ -13,7 +13,7 @@ export class SessionRepository {
   findPublicProfiles(userIds: readonly string[]) {
     return this.prisma.user.findMany({
       where: { id: { in: [...userIds] } },
-      select: { id: true, displayName: true, timezone: true },
+      select: { id: true, displayName: true, timezone: true, specializations: true },
     });
   }
 }

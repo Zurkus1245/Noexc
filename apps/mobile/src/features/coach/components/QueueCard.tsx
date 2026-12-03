@@ -21,6 +21,14 @@ export function QueueCard({ item }: { readonly item: TodayQueueItem }) {
               {t('today.missedSince', { date: item.since })}
             </Text>
           ) : null}
+          {item.flag === null ? null : (
+            <>
+              <Text variant="label">{item.flag}</Text>
+              <Text variant="caption" tone="muted">
+                {t('flag.todayHint')}
+              </Text>
+            </>
+          )}
         </View>
         <ClientStatusPill status={item.clientStatus} />
       </View>

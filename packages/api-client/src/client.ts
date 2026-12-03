@@ -4,6 +4,10 @@ import {
   ClientSurveySchema,
   PutSurveyRequestSchema,
   BarcodeSchema,
+  ClientFlagResponseSchema,
+  CoachClientsQuerySchema,
+  CoachProfileSchema,
+  SetClientFlagRequestSchema,
   BodyEntriesPageSchema,
   BodyEntrySchema,
   BodyEntryValuesSchema,
@@ -60,6 +64,7 @@ import {
 import {
   API_PATHS,
   bodyEntryPath,
+  coachClientFlagPath,
   clientFoodEntryPath,
   clientFoodPath,
   foodBarcodePath,
@@ -117,6 +122,14 @@ export const createApiClient = (options: ApiClientOptions) => {
     const page = parseRequest(PageQuerySchema, query);
     const params = new URLSearchParams({ limit: String(page.limit) });
     if (page.cursor !== undefined) params.set('cursor', page.cursor);
+    return params;
+  };
+
+  const clientsParams = (query: z.input<typeof CoachClientsQuerySchema>): URLSearchParams => {
+    const parsed = parseRequest(CoachClientsQuerySchema, query);
+    const params = pageParams(parsed);
+    if (parsed.status !== undefined) params.set('status', parsed.status);
+    if (parsed.q !== undefined) params.set('q', parsed.q);
     return params;
   };
 
@@ -183,6 +196,16 @@ export const createApiClient = (options: ApiClientOptions) => {
       delete: async (): Promise<void> => {
         await send({ method: 'DELETE', path: API_PATHS.me, auth: AUTHENTICATED });
       },
+      updateCoachProfile: async (body: z.input<typeof CoachProfileSchema>) =>
+        parseResponse(
+          CoachProfileSchema,
+          await send({
+            method: 'PUT',
+            path: API_PATHS.meCoachProfile,
+            auth: AUTHENTICATED,
+            body: parseRequest(CoachProfileSchema, body),
+          }),
+        ),
       export: async () =>
         parseResponse(
           AccountExportSchema,
@@ -246,14 +269,24 @@ export const createApiClient = (options: ApiClientOptions) => {
     },
 
     coach: {
-      listClients: async (query: z.input<typeof PageQuerySchema> = {}) =>
+      listClients: async (query: z.input<typeof CoachClientsQuerySchema> = {}) =>
         parseResponse(
           CoachClientPageSchema,
           await send({
             method: 'GET',
             path: API_PATHS.coachClients,
             auth: AUTHENTICATED,
-            query: pageParams(query),
+            query: clientsParams(query),
+          }),
+        ),
+      setFlag: async (clientId: string, text: string | null) =>
+        parseResponse(
+          ClientFlagResponseSchema,
+          await send({
+            method: 'PUT',
+            path: coachClientFlagPath(idOf(clientId)),
+            auth: AUTHENTICATED,
+            body: parseRequest(SetClientFlagRequestSchema, { text }),
           }),
         ),
       getClient: async (clientId: string) =>

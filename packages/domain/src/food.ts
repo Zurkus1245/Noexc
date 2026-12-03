@@ -57,8 +57,8 @@ export function sumTotals(items: readonly FoodTotals[]): FoodTotals {
   return { kcal: Math.round(sum.kcal), proteinG: roundTenth(sum.proteinG), fatG: roundTenth(sum.fatG), carbsG: roundTenth(sum.carbsG) };
 }
 
-// Search key: case and ё/е differences must not split results ("Творог" = "творог", "ёгурт" = "егурт").
-export const normalizeFoodName = (name: string): string => name.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е').trim();
+// Search key for names (foods, clients): case and ё/е differences must not split results ("Творог" = "творог").
+export const normalizeSearchName = (name: string): string => name.toLocaleLowerCase('ru-RU').replaceAll('ё', 'е').trim();
 
 // What the client ate on a day: the food log when it has entries, otherwise the manual day total (stage 3b), else 0.
 export function dayIntakeKcal(entries: readonly { totals: FoodTotals }[], manualKcal: number | null): number {

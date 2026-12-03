@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { FoodTotals } from '@noexcuse/contracts';
+import { escapeLike } from '../../common/prisma/like';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { type FoodSource, type Meal, Prisma } from '../../generated/prisma/client';
 
@@ -136,7 +137,5 @@ export class FoodsRepository {
   }
 }
 
-// LIKE treats % and _ as wildcards: a query "%" must match a literal percent sign, not every row.
-const escapeLike = (term: string): string => term.replace(/[\\%_]/g, '\\$&');
 const contains = (term: string): string => `%${escapeLike(term)}%`;
 const startsWith = (term: string): string => `${escapeLike(term)}%`;

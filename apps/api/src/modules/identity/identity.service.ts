@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AccountExport, CreateProfileRequest, UpdateProfileRequest, User } from '@noexcuse/contracts';
+import type {
+  AccountExport,
+  CoachProfile,
+  CreateProfileRequest,
+  UpdateProfileRequest,
+  User,
+} from '@noexcuse/contracts';
 import { ApiError } from '../../common/errors/api-error';
+import { assertRole } from '../../common/request/assert-role';
 import { isRecordNotFound, isUniqueViolation } from '../../common/prisma/prisma-errors';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { ConsentService } from '../consent/consent.service';
@@ -49,6 +56,17 @@ export class IdentityService {
       return toUser(await this.users.updateUser(userId, patch));
     } catch (error) {
       // The account was deleted after the caller authenticated: the row to update is gone.
+      if (isRecordNotFound(error)) throw profileRequired();
+      throw error;
+    }
+  }
+
+  async updateCoachProfile(coach: User, profile: CoachProfile): Promise<CoachProfile> {
+    assertRole(coach, 'coach');
+    try {
+      await this.users.updateCoachProfile(coach.id, profile);
+      return profile;
+    } catch (error) {
       if (isRecordNotFound(error)) throw profileRequired();
       throw error;
     }

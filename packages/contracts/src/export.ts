@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IsoDateTimeSchema, UuidSchema } from './common';
 import { ConsentSchema } from './consent';
 import { CalendarEntrySchema } from './calendar';
-import { CoachClientSchema } from './coaching';
+import { ClientFlagSchema, CoachClientSchema } from './coaching';
 import { FoodEntrySchema, FoodItemSchema } from './food';
 import { NutritionDaySchema, NutritionTargetSchema } from './nutrition';
 import { PlanSchema } from './plan';
@@ -25,7 +25,8 @@ export const AccountExportSchema = z.object({
   exportedAt: IsoDateTimeSchema,
   user: UserSchema,
   consents: z.array(ConsentSchema),
-  links: z.array(CoachClientSchema),
+  // flag: the coach's note about this user's health; null in a coach's own export.
+  links: z.array(CoachClientSchema.extend({ flag: ClientFlagSchema.nullable() })),
   invites: z.array(OwnInviteSchema),
   // Client's own health data: current plan of each of their links, their calendar entries, workout logs, nutrition and body records.
   plans: z.array(PlanSchema),
