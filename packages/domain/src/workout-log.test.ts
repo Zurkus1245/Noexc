@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '@noexcuse/contracts';
 import { todayInTimeZone } from './calendar';
-import { dayStatus, isLogDone, plannedSetCount, summarizeLog, weeklyAdherence } from './workout-log';
+import { dayStatus, isLogDone, plannedSetCount, streakOf, summarizeLog, weeklyAdherence } from './workout-log';
 
 const uuid = (n: number) => `123e4567-e89b-42d3-a456-${String(n).padStart(12, '0')}`;
 const exercise = (key: string, sets: number) => ({
@@ -70,5 +70,23 @@ describe('weeklyAdherence', () => {
   it('returns null when no finished day exists', () => {
     expect(weeklyAdherence([])).toBeNull();
     expect(weeklyAdherence(['not_marked', 'paused', 'unknown'])).toBeNull();
+  });
+});
+
+describe('streakOf', () => {
+  it('counts every completed workout when nothing was missed', () => {
+    expect(streakOf(['2026-11-16', '2026-11-18'], [])).toBe(2);
+  });
+
+  it('counts only workouts after the last missed day, whatever the order of the input', () => {
+    expect(streakOf(['2026-11-20', '2026-11-12', '2026-11-23'], ['2026-11-18', '2026-11-13'])).toBe(2);
+  });
+
+  it('is broken by a missed workout of the same day', () => {
+    expect(streakOf(['2026-11-18'], ['2026-11-18'])).toBe(0);
+  });
+
+  it('is zero without completed workouts', () => {
+    expect(streakOf([], [])).toBe(0);
   });
 });

@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { todayInTimeZone } from '@noexcuse/domain';
+import { startOfWeek, todayInTimeZone } from '@noexcuse/domain';
 import { CLIENT_ID, CREATED_AT, USER_ID, renderWithApi, signInTestSession, stubFetch } from '../../../shared/test/api-harness';
-import { startOfWeek } from '../../../shared/week';
 import { CalendarScreen } from './CalendarScreen';
 
 jest.mock('expo-localization', () => ({

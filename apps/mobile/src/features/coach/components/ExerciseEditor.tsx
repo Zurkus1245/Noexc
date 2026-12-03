@@ -1,7 +1,7 @@
 import { Button, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../../shared/i18n';
-import { EXERCISE_STEPS } from '../lib/exercise-steps';
+import { EXERCISE_STEPS } from '../../../shared/forms/exercise-steps';
 import type { ExercisePath, PlanControl } from '../lib/plan-form';
 import { ExerciseStepper } from './ExerciseStepper';
 import { ValueField } from './ValueField';

@@ -2,13 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma, type PlanVersion } from '../../generated/prisma/client';
 import type { PlanContent } from '@noexcuse/contracts';
+import { type PlanOwner, ownerWhere } from './plan-owner';
 
 export type Db = Prisma.TransactionClient;
 
 export type DateRange = { from: Date; to: Date };
 
-// The latest version of one link, the columns every plan read needs.
-export type PlanVersionHead = Pick<PlanVersion, 'linkId' | 'version' | 'content' | 'createdAt'>;
+// The latest version of one owner, the columns every plan read needs.
+export type PlanVersionHead = Pick<PlanVersion, 'linkId' | 'clientId' | 'version' | 'content' | 'createdAt'>;
 
 // Owns PlanVersion and CalendarEntry. Link rows belong to coaching and are never read or written here.
 // Link locks are taken by coaching's AccessPolicy: every writer runs under them.
@@ -20,44 +21,45 @@ export class PlansRepository {
     return this.prisma.$transaction(work);
   }
 
-  currentVersion(linkId: string, db: Db = this.prisma) {
-    return db.planVersion.findFirst({ where: { linkId }, orderBy: { version: 'desc' } });
+  currentVersion(owner: PlanOwner, db: Db = this.prisma) {
+    return db.planVersion.findFirst({ where: ownerWhere(owner), orderBy: { version: 'desc' } });
   }
 
-  // One statement: the highest version of each link, with the links bound as a single IN list.
-  async currentVersions(linkIds: readonly string[], db: Db = this.prisma): Promise<PlanVersionHead[]> {
-    if (linkIds.length === 0) return [];
-    return db.$queryRaw<PlanVersionHead[]>`
-      SELECT DISTINCT ON ("linkId") "linkId", "version", "content", "createdAt"
-      FROM "PlanVersion"
-      WHERE "linkId" IN (${Prisma.join(linkIds.map((id) => Prisma.sql`${id}::uuid`))})
-      ORDER BY "linkId", "version" DESC`;
+  // One statement per owner kind: the highest version of each link, and of each client's own plan.
+  async currentVersions(owners: readonly PlanOwner[], db: Db = this.prisma): Promise<PlanVersionHead[]> {
+    const linkIds = owners.flatMap((owner) => ('linkId' in owner ? [owner.linkId] : []));
+    const clientIds = owners.flatMap((owner) => ('clientId' in owner ? [owner.clientId] : []));
+    const [linked, own] = await Promise.all([this.latestLinkVersions(linkIds, db), this.latestOwnVersions(clientIds, db)]);
+    return [...linked, ...own];
   }
 
-  findVersion(linkId: string, version: number, db: Db = this.prisma) {
-    return db.planVersion.findFirst({ where: { linkId, version } });
+  findVersion(owner: PlanOwner, version: number, db: Db = this.prisma) {
+    return db.planVersion.findFirst({ where: { ...ownerWhere(owner), version } });
   }
 
-  // Keyset on version: versions are unique per link and dense, so "below the last seen version" is a total order.
-  listVersions(linkId: string, before: number | null, take: number, db: Db = this.prisma) {
+  // Keyset on version: versions are unique per owner and dense, so "below the last seen version" is a total order.
+  listVersions(owner: PlanOwner, before: number | null, take: number, db: Db = this.prisma) {
     return db.planVersion.findMany({
-      where: { linkId, ...(before === null ? {} : { version: { lt: before } }) },
+      where: { ...ownerWhere(owner), ...(before === null ? {} : { version: { lt: before } }) },
       orderBy: { version: 'desc' },
       select: { version: true, createdAt: true },
       take,
     });
   }
 
-  // Unique (linkId, version) is the race guard: a concurrent writer with the same base version fails here.
-  insertVersion(tx: Db, data: { linkId: string; version: number; content: PlanContent; createdById: string }) {
-    return tx.planVersion.create({ data: { ...data, content: data.content as Prisma.InputJsonValue } });
+  // Unique (owner, version) is the race guard: a concurrent writer with the same base version fails here.
+  insertVersion(tx: Db, data: { owner: PlanOwner; version: number; content: PlanContent; createdById: string }) {
+    const { owner, ...fields } = data;
+    return tx.planVersion.create({
+      data: { ...ownerWhere(owner), ...fields, content: fields.content as Prisma.InputJsonValue },
+    });
   }
 
-  // Distinct keys referenced by any entry of the link: the plan may not drop them.
-  // Workouts on entries dated from the cutoff (the client's local today). Past entries do not pin the plan.
-  async scheduledWorkoutKeys(linkId: string, from: Date, tx: Db): Promise<string[]> {
+  // Distinct keys referenced by the owner's entries from the cutoff on: the plan may not drop them.
+  // Past entries do not pin the plan for a coach link; the client's own week keeps its workouts from Monday on.
+  async workoutKeysFrom(owner: PlanOwner, from: Date, tx: Db): Promise<string[]> {
     const rows = await tx.calendarEntry.findMany({
-      where: { linkId, date: { gte: from } },
+      where: { ...ownerWhere(owner), date: { gte: from } },
       distinct: ['workoutKey'],
       select: { workoutKey: true },
     });
@@ -68,15 +70,28 @@ export class PlansRepository {
     return db.calendarEntry.findUnique({ where: { id: entryId } });
   }
 
-  findEntryOfLink(entryId: string, linkId: string, db: Db = this.prisma) {
-    return db.calendarEntry.findFirst({ where: { id: entryId, linkId } });
+  findEntriesByIds(entryIds: readonly string[], db: Db = this.prisma) {
+    return db.calendarEntry.findMany({ where: { id: { in: [...entryIds] } } });
   }
 
-  listEntriesOfLink(linkId: string, range: DateRange, db: Db = this.prisma) {
+  findEntryOfOwner(entryId: string, owner: PlanOwner, db: Db = this.prisma) {
+    return db.calendarEntry.findFirst({ where: { id: entryId, ...ownerWhere(owner) } });
+  }
+
+  findOwnEntryOnDate(clientId: string, date: Date, db: Db = this.prisma) {
+    return db.calendarEntry.findFirst({ where: { ...ownerWhere({ clientId }), date } });
+  }
+
+  listEntriesOfOwner(owner: PlanOwner, range: DateRange, db: Db = this.prisma) {
     return db.calendarEntry.findMany({
-      where: { linkId, date: { gte: range.from, lte: range.to } },
+      where: { ...ownerWhere(owner), date: { gte: range.from, lte: range.to } },
       orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
     });
+  }
+
+  // Own rows of a client's own entries on the given dates; the client's coach entries are not in the result.
+  listOwnEntriesOnDates(clientId: string, dates: readonly Date[], db: Db = this.prisma) {
+    return db.calendarEntry.findMany({ where: { ...ownerWhere({ clientId }), date: { in: [...dates] } } });
   }
 
   // range is omitted for the account export, which takes every entry of the client.
@@ -87,20 +102,27 @@ export class PlansRepository {
     });
   }
 
-  createEntry(tx: Db, data: { id: string; linkId: string; clientId: string; date: Date; workoutKey: string }) {
+  createEntry(tx: Db, data: { id: string; linkId: string | null; clientId: string; date: Date; workoutKey: string }) {
     return tx.calendarEntry.create({ data });
   }
 
   // Count-based: an entry deleted concurrently is reported as not found, not as a server error.
-  async moveEntry(tx: Db, entryId: string, linkId: string, date: Date): Promise<number> {
-    const { count } = await tx.calendarEntry.updateMany({ where: { id: entryId, linkId }, data: { date } });
+  async moveEntry(tx: Db, entryId: string, owner: PlanOwner, date: Date): Promise<number> {
+    const { count } = await tx.calendarEntry.updateMany({ where: { id: entryId, ...ownerWhere(owner) }, data: { date } });
     return count;
   }
 
   // Count-based: a concurrent delete of the same entry is reported as not found, not as success.
-  async deleteEntry(entryId: string, linkId: string, db: Db = this.prisma): Promise<number> {
-    const { count } = await db.calendarEntry.deleteMany({ where: { id: entryId, linkId } });
+  async deleteEntry(entryId: string, owner: PlanOwner, db: Db = this.prisma): Promise<number> {
+    const { count } = await db.calendarEntry.deleteMany({ where: { id: entryId, ...ownerWhere(owner) } });
     return count;
+  }
+
+  // Unlogged own entries of the dates: a logged entry is history and is never removed (its log would lose the link).
+  async deleteOwnEntriesOnDates(clientId: string, dates: readonly Date[], tx: Db): Promise<void> {
+    await tx.calendarEntry.deleteMany({
+      where: { ...ownerWhere({ clientId }), date: { in: [...dates] }, workoutLog: { is: null } },
+    });
   }
 
   // Entries dated on or after each link's cutoff date; one statement for all links of an account.
@@ -118,9 +140,10 @@ export class PlansRepository {
     await tx.calendarEntry.deleteMany({ where: { id: { in: [...entryIds] } } });
   }
 
-  // Health data of a deleted client: every calendar entry and plan version of links the client is party to.
+  // Health data of a deleted client: the plan versions of the client's own plan and of every link they were party to,
+  // and every calendar entry of the client.
   async deleteClientData(tx: Db, clientId: string): Promise<void> {
-    await tx.planVersion.deleteMany({ where: { link: { is: { clientId } } } });
+    await tx.planVersion.deleteMany({ where: { OR: [{ clientId }, { link: { is: { clientId } } }] } });
     await tx.calendarEntry.deleteMany({ where: { clientId } });
   }
 
@@ -144,6 +167,24 @@ export class PlansRepository {
       JOIN (VALUES ${cutoffValues(cutoffs)}) AS c("linkId", "from")
         ON e."linkId" = c."linkId" AND e."date" < c."from"
       ORDER BY e."linkId", e."date" DESC, e."createdAt" DESC`;
+  }
+
+  private async latestLinkVersions(linkIds: readonly string[], db: Db): Promise<PlanVersionHead[]> {
+    if (linkIds.length === 0) return [];
+    return db.$queryRaw<PlanVersionHead[]>`
+      SELECT DISTINCT ON ("linkId") "linkId", "clientId", "version", "content", "createdAt"
+      FROM "PlanVersion"
+      WHERE "linkId" IN (${Prisma.join(linkIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ORDER BY "linkId", "version" DESC`;
+  }
+
+  private async latestOwnVersions(clientIds: readonly string[], db: Db): Promise<PlanVersionHead[]> {
+    if (clientIds.length === 0) return [];
+    return db.$queryRaw<PlanVersionHead[]>`
+      SELECT DISTINCT ON ("clientId") "linkId", "clientId", "version", "content", "createdAt"
+      FROM "PlanVersion"
+      WHERE "linkId" IS NULL AND "clientId" IN (${Prisma.join(clientIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ORDER BY "clientId", "version" DESC`;
   }
 }
 

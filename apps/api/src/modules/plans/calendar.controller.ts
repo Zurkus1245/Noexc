@@ -8,6 +8,8 @@ import {
   type CreateCalendarEntryRequest,
   MoveCalendarEntryRequestSchema,
   type MoveCalendarEntryRequest,
+  ScheduleWorkoutsRequestSchema,
+  type ScheduleWorkoutsRequest,
   type User,
   UuidSchema,
 } from '@noexcuse/contracts';
@@ -66,7 +68,8 @@ export class CalendarController {
   }
 }
 
-// Own entries across all links, including the past of ended links. The links are read here (see ClientPlansController).
+// Entries across all links, including the past of ended links, and the client's own entries (ADR 0014).
+// The links are read here (see ClientPlansController).
 @Controller('client/calendar')
 export class ClientCalendarController {
   constructor(
@@ -77,5 +80,30 @@ export class ClientCalendarController {
   @Get()
   async list(@CurrentUser() user: User, @Query(RANGE_PIPE) range: CalendarRangeQuery): Promise<CalendarEntriesResponse> {
     return this.plans.listClientCalendar(user, range, await this.coaching.findClientLinks(user.id));
+  }
+
+  // The caller is the data subject of the stored response, so no @IdempotentDataSubject is needed.
+  @Post('schedule')
+  @UseInterceptors(IdempotencyInterceptor)
+  schedule(
+    @CurrentUser() user: User,
+    @Body(new ZodValidationPipe(ScheduleWorkoutsRequestSchema)) body: ScheduleWorkoutsRequest,
+  ): Promise<CalendarEntriesResponse> {
+    return this.plans.scheduleOwnWorkouts(user, body);
+  }
+
+  @Patch(':entryId')
+  move(
+    @CurrentUser() user: User,
+    @Param('entryId', UUID_PIPE) entryId: string,
+    @Body(new ZodValidationPipe(MoveCalendarEntryRequestSchema)) body: MoveCalendarEntryRequest,
+  ): Promise<CalendarEntry> {
+    return this.plans.moveOwnEntry(user, entryId, body);
+  }
+
+  @Delete(':entryId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@CurrentUser() user: User, @Param('entryId', UUID_PIPE) entryId: string): Promise<void> {
+    await this.plans.deleteOwnEntry(user, entryId);
   }
 }

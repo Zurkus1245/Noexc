@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
-import { todayInTimeZone } from '@noexcuse/domain';
+import { startOfWeek, todayInTimeZone } from '@noexcuse/domain';
 import { useCallback, useState } from 'react';
-import { shiftWeek, startOfWeek, weekDays } from '../week';
+import { shiftWeek, weekDays } from '../week';
 
 const PREVIOUS_WEEK = -1;
 const NEXT_WEEK = 1;

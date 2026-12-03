@@ -3,6 +3,7 @@ import type {
   AccountExport,
   CoachProfile,
   CreateProfileRequest,
+  UpdatePreferencesRequest,
   UpdateProfileRequest,
   User,
 } from '@noexcuse/contracts';
@@ -54,6 +55,17 @@ export class IdentityService {
   async updateProfile(userId: string, patch: UpdateProfileRequest): Promise<User> {
     try {
       return toUser(await this.users.updateUser(userId, patch));
+    } catch (error) {
+      // The account was deleted after the caller authenticated: the row to update is gone.
+      if (isRecordNotFound(error)) throw profileRequired();
+      throw error;
+    }
+  }
+
+  async updatePreferences(client: User, preferences: UpdatePreferencesRequest): Promise<User> {
+    assertRole(client, 'client');
+    try {
+      return toUser(await this.users.updatePreferences(client.id, preferences));
     } catch (error) {
       // The account was deleted after the caller authenticated: the row to update is gone.
       if (isRecordNotFound(error)) throw profileRequired();

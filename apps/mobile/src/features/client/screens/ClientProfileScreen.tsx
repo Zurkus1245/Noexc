@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Avatar, Button, Card, ListRow } from '@noexcuse/ui';
+import { Avatar, Button, Card, ListRow, Toggle } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
+import { useMe } from '../../account/hooks/useMe';
+import { useUpdatePreferences } from '../../account/hooks/usePreferences';
 import { ProfileScreen } from '../../account/screens/ProfileScreen';
 import { UnlinkCoachSheet } from '../components/UnlinkCoachSheet';
 import { useMyLinks } from '../hooks/useClientActions';
@@ -12,6 +14,8 @@ export function ClientProfileScreen() {
   const router = useRouter();
   const links = useMyLinks();
   const [unlinking, setUnlinking] = useState(false);
+  const me = useMe(true);
+  const preferences = useUpdatePreferences();
   const coachLink = links.data?.pages.flatMap((page) => page.items).find((link) => link.status !== 'ended');
 
   return (
@@ -30,6 +34,22 @@ export function ClientProfileScreen() {
             <UnlinkCoachSheet visible={unlinking} link={coachLink} onClose={() => setUnlinking(false)} />
           </>
         )}
+      </Card>
+      <Card>
+        {preferences.isError ? <ApiErrorBanner error={preferences.error} /> : null}
+        {/* The switch shows the stored value: a failed change leaves the cached user as the server has it. */}
+        <ListRow
+          title={t('streak.toggle')}
+          subtitle={t('streak.toggleHint')}
+          trailing={
+            <Toggle
+              label={t('streak.toggle')}
+              value={me.data?.showStreak !== false}
+              disabled={me.data === undefined || preferences.isPending}
+              onChange={(showStreak) => preferences.mutate(showStreak)}
+            />
+          }
+        />
       </Card>
     </ProfileScreen>
   );

@@ -12,5 +12,5 @@ export const toUser = (row: UserRow): User => ({
   displayName: row.displayName,
   timezone: row.timezone,
   createdAt: row.createdAt.toISOString(),
-  ...(row.role === 'coach' ? { coachProfile: toCoachProfile(row) } : {}),
+  ...(row.role === 'coach' ? { coachProfile: toCoachProfile(row) } : { showStreak: row.showStreak }),
 });

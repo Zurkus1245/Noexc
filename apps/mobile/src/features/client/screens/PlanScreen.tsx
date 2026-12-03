@@ -2,11 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
-import type { ClientLinkSummary } from '@noexcuse/contracts';
+import type { ClientLinkSummary, Plan } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
-import { PlanCard } from '../components/PlanCard';
+import { PlanCard, type LinkPlan } from '../components/PlanCard';
 import { useMyLinks, useMyPlans } from '../hooks/useClientActions';
 
 export function PlanScreen() {
@@ -24,7 +24,8 @@ export function PlanScreen() {
   if (plans.isPending) return <LoadingView />;
 
   const coachNames = coachNamesByLinkId(links.data?.pages.flatMap((page) => page.items) ?? []);
-  const items = plans.data?.items ?? [];
+  // The coach plan only: the client's own plan (no link) is shown in Today and Program, not here.
+  const items = (plans.data?.items ?? []).filter(isLinkPlan);
 
   return (
     <Screen>
@@ -46,6 +47,10 @@ export function PlanScreen() {
       />
     </Screen>
   );
+}
+
+function isLinkPlan(plan: Plan): plan is LinkPlan {
+  return plan.linkId !== null;
 }
 
 function coachNamesByLinkId(links: readonly ClientLinkSummary[]): Map<string, string> {

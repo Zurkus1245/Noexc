@@ -61,6 +61,12 @@ export const StrengthSeriesResponseSchema = z.object({
 });
 export type StrengthSeriesResponse = z.infer<typeof StrengthSeriesResponseSchema>;
 
+// Training days in a row since the last missed planned day.
+export const WorkoutStreakResponseSchema = z.object({
+  streak: z.number().int().min(0),
+});
+export type WorkoutStreakResponse = z.infer<typeof WorkoutStreakResponseSchema>;
+
 // Whether a coach currently sees the client's health data, decided by the server (FR-PROG-104).
 export const ClientProgressResponseSchema = z.object({
   coachSeesHealthData: z.boolean(),

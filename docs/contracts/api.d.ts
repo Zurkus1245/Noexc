@@ -21,7 +21,7 @@ export declare const CalendarRangeQuerySchema: z.ZodObject<{
 export type CalendarRangeQuery = z.infer<typeof CalendarRangeQuerySchema>;
 export declare const CalendarEntrySchema: z.ZodObject<{
     id: z.ZodUUID;
-    linkId: z.ZodUUID;
+    linkId: z.ZodNullable<z.ZodUUID>;
     clientId: z.ZodUUID;
     coachId: z.ZodNullable<z.ZodUUID>;
     date: z.ZodString;
@@ -60,7 +60,7 @@ export type CalendarEntry = z.infer<typeof CalendarEntrySchema>;
 export declare const CalendarEntriesResponseSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
-        linkId: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodUUID;
         coachId: z.ZodNullable<z.ZodUUID>;
         date: z.ZodString;
@@ -107,6 +107,36 @@ export declare const MoveCalendarEntryRequestSchema: z.ZodObject<{
     date: z.ZodString;
 }, z.core.$strip>;
 export type MoveCalendarEntryRequest = z.infer<typeof MoveCalendarEntryRequestSchema>;
+export declare const SCHEDULE_DAYS_MAX = 7;
+export declare const ScheduleDaySchema: z.ZodObject<{
+    entryId: z.ZodUUID;
+    date: z.ZodString;
+    workoutKey: z.ZodUUID;
+}, z.core.$strip>;
+export type ScheduleDay = z.infer<typeof ScheduleDaySchema>;
+export declare const ScheduleWorkoutsRequestSchema: z.ZodObject<{
+    blockTitle: z.ZodString;
+    workouts: z.ZodArray<z.ZodObject<{
+        key: z.ZodUUID;
+        title: z.ZodString;
+        exercises: z.ZodArray<z.ZodObject<{
+            key: z.ZodUUID;
+            name: z.ZodString;
+            sets: z.ZodNumber;
+            repsMin: z.ZodNumber;
+            repsMax: z.ZodNumber;
+            weightKg: z.ZodNullable<z.ZodNumber>;
+            restSec: z.ZodNullable<z.ZodNumber>;
+            note: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    days: z.ZodArray<z.ZodObject<{
+        entryId: z.ZodUUID;
+        date: z.ZodString;
+        workoutKey: z.ZodUUID;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type ScheduleWorkoutsRequest = z.infer<typeof ScheduleWorkoutsRequestSchema>;
 
 // coaching.d.ts
 import { z } from 'zod';
@@ -397,7 +427,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "AGE_OUT_OF_RANGE", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "AGE_OUT_OF_RANGE", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -417,6 +447,7 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     ENTRY_ID_CONFLICT: "ENTRY_ID_CONFLICT";
     ENTRY_IN_PAST: "ENTRY_IN_PAST";
     ENTRY_LOGGED: "ENTRY_LOGGED";
+    DAY_OCCUPIED: "DAY_OCCUPIED";
     ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
     WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
     LOG_EMPTY: "LOG_EMPTY";
@@ -452,6 +483,7 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         ENTRY_ID_CONFLICT: "ENTRY_ID_CONFLICT";
         ENTRY_IN_PAST: "ENTRY_IN_PAST";
         ENTRY_LOGGED: "ENTRY_LOGGED";
+        DAY_OCCUPIED: "DAY_OCCUPIED";
         ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
         WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
         LOG_EMPTY: "LOG_EMPTY";
@@ -491,6 +523,7 @@ export declare const AccountExportSchema: z.ZodObject<{
             }>, z.ZodLiteral<"unknown">]>>>;
             experienceYears: z.ZodNumber;
         }, z.core.$strip>>>;
+        showStreak: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     consents: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
@@ -533,7 +566,7 @@ export declare const AccountExportSchema: z.ZodObject<{
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
     plans: z.ZodArray<z.ZodObject<{
-        linkId: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodUUID;
         version: z.ZodNumber;
         content: z.ZodObject<{
@@ -560,7 +593,7 @@ export declare const AccountExportSchema: z.ZodObject<{
     }, z.core.$strip>>;
     calendarEntries: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
-        linkId: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodUUID;
         coachId: z.ZodNullable<z.ZodUUID>;
         date: z.ZodString;
@@ -597,7 +630,7 @@ export declare const AccountExportSchema: z.ZodObject<{
     }, z.core.$strip>>;
     workoutLogs: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
-        linkId: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodUUID;
         calendarEntryId: z.ZodNullable<z.ZodUUID>;
         date: z.ZodString;
@@ -1205,6 +1238,7 @@ export declare const PLAN_LIMITS: {
     readonly restSecMin: 0;
     readonly restSecMax: 900;
 };
+export declare const PlanTitleSchema: z.ZodString;
 export declare const ExerciseSchema: z.ZodObject<{
     key: z.ZodUUID;
     name: z.ZodString;
@@ -1272,7 +1306,7 @@ export declare const PlanContentSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type PlanContent = z.infer<typeof PlanContentSchema>;
 export declare const PlanSchema: z.ZodObject<{
-    linkId: z.ZodUUID;
+    linkId: z.ZodNullable<z.ZodUUID>;
     clientId: z.ZodUUID;
     version: z.ZodNumber;
     content: z.ZodObject<{
@@ -1337,7 +1371,7 @@ export declare const PlanVersionsPageSchema: z.ZodObject<{
 export type PlanVersionsPage = z.infer<typeof PlanVersionsPageSchema>;
 export declare const ClientPlansResponseSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
-        linkId: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
         clientId: z.ZodUUID;
         version: z.ZodNumber;
         content: z.ZodObject<{
@@ -1448,6 +1482,10 @@ export declare const StrengthSeriesResponseSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type StrengthSeriesResponse = z.infer<typeof StrengthSeriesResponseSchema>;
+export declare const WorkoutStreakResponseSchema: z.ZodObject<{
+    streak: z.ZodNumber;
+}, z.core.$strip>;
+export type WorkoutStreakResponse = z.infer<typeof WorkoutStreakResponseSchema>;
 export declare const ClientProgressResponseSchema: z.ZodObject<{
     coachSeesHealthData: z.ZodBoolean;
 }, z.core.$strip>;
@@ -1610,8 +1648,13 @@ export declare const UserSchema: z.ZodObject<{
         }>, z.ZodLiteral<"unknown">]>>>;
         experienceYears: z.ZodNumber;
     }, z.core.$strip>>>;
+    showStreak: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 export type User = z.infer<typeof UserSchema>;
+export declare const UpdatePreferencesRequestSchema: z.ZodObject<{
+    showStreak: z.ZodBoolean;
+}, z.core.$strip>;
+export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequestSchema>;
 export declare const CreateProfileRequestSchema: z.ZodObject<{
     role: z.ZodEnum<{
         coach: "coach";
@@ -1724,7 +1767,7 @@ export declare const WorkoutRecordSchema: z.ZodObject<{
 export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
 export declare const WorkoutLogSchema: z.ZodObject<{
     id: z.ZodUUID;
-    linkId: z.ZodUUID;
+    linkId: z.ZodNullable<z.ZodUUID>;
     clientId: z.ZodUUID;
     calendarEntryId: z.ZodNullable<z.ZodUUID>;
     date: z.ZodString;

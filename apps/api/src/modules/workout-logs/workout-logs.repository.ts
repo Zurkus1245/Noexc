@@ -24,7 +24,7 @@ export type HistoryRow = Prisma.WorkoutLogGetPayload<{ select: typeof COMPLETED_
 
 export type NewWorkoutLog = {
   id: string;
-  linkId: string;
+  linkId: string | null;
   clientId: string;
   calendarEntryId: string;
   date: Date;
@@ -69,9 +69,20 @@ export class WorkoutLogsRepository {
         calendarEntryId: true,
         status: true,
         workout: true,
+        blockTitle: true,
         sets: { select: { exerciseKey: true, setIndex: true } },
       },
     });
+  }
+
+  // Distinct dates of the client's completed logs in [from, to]: the streak counts days, not logs.
+  async completedDates(clientId: string, from: Date, to: Date, db: Db = this.prisma): Promise<Date[]> {
+    const rows = await db.workoutLog.findMany({
+      where: { clientId, status: 'completed', date: { gte: from, lte: to } },
+      select: { date: true },
+      distinct: ['date'],
+    });
+    return rows.map((row) => row.date);
   }
 
   listLogsOfClient(clientId: string, db: Db = this.prisma) {

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { CoachProfile, CreateProfileRequest, UpdateProfileRequest } from '@noexcuse/contracts';
+import type {
+  CoachProfile,
+  CreateProfileRequest,
+  UpdatePreferencesRequest,
+  UpdateProfileRequest,
+} from '@noexcuse/contracts';
 import { normalizeSearchName } from '@noexcuse/domain';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
@@ -17,6 +22,10 @@ export class IdentityRepository {
   updateUser(userId: string, patch: UpdateProfileRequest) {
     const searchName = patch.displayName === undefined ? {} : { searchName: normalizeSearchName(patch.displayName) };
     return this.prisma.user.update({ where: { id: userId }, data: { ...patch, ...searchName } });
+  }
+
+  updatePreferences(userId: string, preferences: UpdatePreferencesRequest) {
+    return this.prisma.user.update({ where: { id: userId }, data: preferences });
   }
 
   updateCoachProfile(userId: string, profile: CoachProfile) {

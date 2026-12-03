@@ -7,6 +7,8 @@ import {
   type CreateProfileRequest,
   UpdateProfileRequestSchema,
   type UpdateProfileRequest,
+  type UpdatePreferencesRequest,
+  UpdatePreferencesRequestSchema,
   type User,
 } from '@noexcuse/contracts';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
@@ -38,6 +40,14 @@ export class IdentityController {
     @Body(new ZodValidationPipe(UpdateProfileRequestSchema)) body: UpdateProfileRequest,
   ): Promise<User> {
     return this.identity.updateProfile(user.id, body);
+  }
+
+  @Patch('preferences')
+  updatePreferences(
+    @CurrentUser() user: User,
+    @Body(new ZodValidationPipe(UpdatePreferencesRequestSchema)) body: UpdatePreferencesRequest,
+  ): Promise<User> {
+    return this.identity.updatePreferences(user, body);
   }
 
   @Put('coach-profile')

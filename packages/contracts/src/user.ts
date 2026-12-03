@@ -44,8 +44,15 @@ export const UserSchema = z.object({
   createdAt: IsoDateTimeSchema,
   // Coaches only: null until the profile is set. Absent for clients.
   coachProfile: CoachProfileViewSchema.nullable().optional(),
+  // Clients only: whether the app shows the workout streak. Absent for coaches.
+  showStreak: z.boolean().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
+
+export const UpdatePreferencesRequestSchema = z.object({
+  showStreak: z.boolean(),
+});
+export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequestSchema>;
 
 export const CreateProfileRequestSchema = z.object({
   role: RoleSchema,

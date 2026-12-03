@@ -1,4 +1,5 @@
 import { PLAN_LIMITS } from '@noexcuse/contracts';
+import { formatNumber } from '../format/number';
 
 export interface StepRule {
   readonly step: number;
@@ -26,3 +27,9 @@ export function stepValue(current: number | null, direction: 1 | -1, rule: StepR
   if (current === null) return direction === 1 ? clamp(rule.step, rule) : null;
   return clamp(current + direction * rule.step, rule);
 }
+
+export const EMPTY_STEP_VALUE = '—';
+
+// An empty optional value reads as a dash; numbers as the locale writes them.
+export const formatStepValue = (value: number | null, rule: StepRule): string =>
+  value === null ? EMPTY_STEP_VALUE : formatNumber(value, rule.fractionDigits);

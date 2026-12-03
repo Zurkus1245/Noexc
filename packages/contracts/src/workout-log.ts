@@ -84,7 +84,8 @@ export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
 // The workout is a snapshot taken at start: later plan versions never change it.
 export const WorkoutLogSchema = z.object({
   id: UuidSchema,
-  linkId: UuidSchema,
+  // null: a workout of the client's own plan.
+  linkId: UuidSchema.nullable(),
   clientId: UuidSchema,
   calendarEntryId: UuidSchema.nullable(),
   date: LocalDateSchema,

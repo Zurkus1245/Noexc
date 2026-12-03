@@ -13,12 +13,14 @@ import { t } from '../../../shared/i18n';
 const RPE_VALUES = Array.from({ length: LOG_LIMITS.rpeMax - LOG_LIMITS.rpeMin + 1 }, (_, index) => LOG_LIMITS.rpeMin + index);
 
 interface ReportFormProps {
+  // A coach reads the report; without one it is the client's own note, so it has no message to a coach.
+  readonly forCoach: boolean;
   readonly submitting: boolean;
   readonly onSubmit: (report: CompleteWorkoutLogRequest) => void;
 }
 
-// The post-workout report is the client's channel to the coach (no chat in MVP). Every field is optional.
-export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
+// The post-workout report: with a coach it is the client's channel to them (no chat in MVP). Every field is optional.
+export function ReportForm({ forCoach, submitting, onSubmit }: ReportFormProps) {
   const form = useForm<CompleteWorkoutLogRequest>({
     resolver: zodResolver(CompleteWorkoutLogRequestSchema),
     defaultValues: { rpe: null, wellbeing: null, comment: null },
@@ -26,7 +28,7 @@ export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
 
   return (
     <Card>
-      <Text variant="heading">{t('workout.reportTitle')}</Text>
+      <Text variant="heading">{t(forCoach ? 'workout.reportTitle' : 'workout.ownReportTitle')}</Text>
       <Text variant="label">{t('workout.rpe')}</Text>
       <Controller
         control={form.control}
@@ -61,21 +63,23 @@ export function ReportForm({ submitting, onSubmit }: ReportFormProps) {
           </View>
         )}
       />
-      <Controller
-        control={form.control}
-        name="comment"
-        render={({ field, fieldState }) => (
-          <TextField
-            label={t('workout.comment')}
-            value={field.value ?? ''}
-            onChangeText={(text) => field.onChange(text === '' ? null : text)}
-            maxLength={LOG_LIMITS.commentMax}
-            multiline
-            error={fieldState.error === undefined ? undefined : t('form.invalid')}
-          />
-        )}
-      />
-      <Button label={t('workout.send')} loading={submitting} onPress={() => void form.handleSubmit(onSubmit)()} />
+      {forCoach ? (
+        <Controller
+          control={form.control}
+          name="comment"
+          render={({ field, fieldState }) => (
+            <TextField
+              label={t('workout.comment')}
+              value={field.value ?? ''}
+              onChangeText={(text) => field.onChange(text === '' ? null : text)}
+              maxLength={LOG_LIMITS.commentMax}
+              multiline
+              error={fieldState.error === undefined ? undefined : t('form.invalid')}
+            />
+          )}
+        />
+      ) : null}
+      <Button label={t(forCoach ? 'workout.send' : 'workout.ownReportSave')} loading={submitting} onPress={() => void form.handleSubmit(onSubmit)()} />
     </Card>
   );
 }

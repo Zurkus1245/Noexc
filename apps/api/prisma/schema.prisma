@@ -1,7 +1,7 @@
 generator client {
-  provider          = "prisma-client"
-  output            = "../src/generated/prisma"
-  moduleFormat      = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -80,14 +80,14 @@ enum CoachSpecialization {
 }
 
 model User {
-  id          String   @id @default(uuid()) @db.Uuid
-  authSubject String   @unique @db.VarChar(255)
-  role        UserRole
-  displayName String   @db.VarChar(80)
+  id           String    @id @default(uuid()) @db.Uuid
+  authSubject  String    @unique @db.VarChar(255)
+  role         UserRole
+  displayName  String    @db.VarChar(80)
   // Lower-cased, ё folded to е: the key the client-name search matches (trigram index below).
-  searchName  String   @db.VarChar(80)
-  timezone    String   @db.VarChar(64)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  searchName   String    @db.VarChar(80)
+  timezone     String    @db.VarChar(64)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   // Onboarding survey (ADR 0014), health data: all set together by PUT /v1/me/survey, or all null.
   birthDate    DateTime? @db.Date
   sex          Sex?
@@ -96,27 +96,30 @@ model User {
   level        Level?
   trainingDays Int[]     @default([])
   trainingTime String?   @db.VarChar(5)
+  // Client preference: whether the app shows the workout streak.
+  showStreak   Boolean   @default(true)
 
   // Coach profile; null/empty for clients. Specializations 1–3 and experience 0–40 are checked in the API contract.
-  specializations  CoachSpecialization[] @default([])
-  experienceYears Int? @db.SmallInt
+  specializations CoachSpecialization[] @default([])
+  experienceYears Int?                  @db.SmallInt
 
-  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_searchName_trgm")
-
-  consents    Consent[]
-  invites     Invite[]
-  coachLinks  CoachClient[] @relation("coachLinks")
-  clientLinks CoachClient[] @relation("clientLinks")
-  planVersions    PlanVersion[]
-  calendarEntries CalendarEntry[]
-  workoutLogs     WorkoutLog[]
-  productEvents   ProductEvent[]
+  consents                 Consent[]
+  invites                  Invite[]
+  coachLinks               CoachClient[]            @relation("coachLinks")
+  clientLinks              CoachClient[]            @relation("clientLinks")
+  planVersions             PlanVersion[]            @relation("planVersionsByAuthor")
+  ownPlanVersions          PlanVersion[]            @relation("ownPlanVersions")
+  calendarEntries          CalendarEntry[]
+  workoutLogs              WorkoutLog[]
+  productEvents            ProductEvent[]
   nutritionTargetsByCoach  NutritionTargetVersion[] @relation("nutritionTargetsByCoach")
   nutritionTargetsOfClient NutritionTargetVersion[] @relation("nutritionTargetsOfClient")
-  nutritionDays   NutritionDay[]
-  bodyEntries     BodyEntry[]
-  userFoods       UserFood[]
-  foodEntries     FoodEntry[]
+  nutritionDays            NutritionDay[]
+  bodyEntries              BodyEntry[]
+  userFoods                UserFood[]
+  foodEntries              FoodEntry[]
+
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_searchName_trgm")
 }
 
 // Append-only: a row is never updated or deleted except by account deletion.
@@ -148,20 +151,20 @@ model Invite {
 // At most one non-ended link per (coachId, clientId) and the open-parties check are created in the migration SQL.
 // A party is NULL only after that user deleted their account; the ended link stays with the other party.
 model CoachClient {
-  id        String    @id @default(uuid()) @db.Uuid
-  coachId   String?   @db.Uuid
-  clientId  String?   @db.Uuid
-  coach     User?     @relation("coachLinks", fields: [coachId], references: [id], onDelete: SetNull)
-  client    User?     @relation("clientLinks", fields: [clientId], references: [id], onDelete: SetNull)
-  status    LinkStatus
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  endedAt   DateTime? @db.Timestamptz(3)
-  endedBy   EndedBy?
+  id                      String                   @id @default(uuid()) @db.Uuid
+  coachId                 String?                  @db.Uuid
+  clientId                String?                  @db.Uuid
+  coach                   User?                    @relation("coachLinks", fields: [coachId], references: [id], onDelete: SetNull)
+  client                  User?                    @relation("clientLinks", fields: [clientId], references: [id], onDelete: SetNull)
+  status                  LinkStatus
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  endedAt                 DateTime?                @db.Timestamptz(3)
+  endedBy                 EndedBy?
   // Coach-only note on this link (e.g. an injury), set and cleared by the coach.
-  flag      String?   @db.VarChar(80)
-  planVersions    PlanVersion[]
-  calendarEntries CalendarEntry[]
-  workoutLogs     WorkoutLog[]
+  flag                    String?                  @db.VarChar(80)
+  planVersions            PlanVersion[]
+  calendarEntries         CalendarEntry[]
+  workoutLogs             WorkoutLog[]
   nutritionTargetVersions NutritionTargetVersion[]
 
   // Keyset-paged link lists: the party column, then the (createdAt, id) order; the coach list also filters on status.
@@ -169,32 +172,37 @@ model CoachClient {
   @@index([clientId, createdAt, id])
 }
 
-// Immutable plan versions of one link: an edit inserts version + 1 and never updates a row.
+// Immutable plan versions: an edit inserts version + 1 and never updates a row.
+// The owner is a link (coach plan) or a client (own plan), exactly one of them: CHECK in the migration (ADR 0014).
 // The current version is the highest one; version 0 (the empty plan) has no row.
 model PlanVersion {
-  id          String      @id @default(uuid()) @db.Uuid
-  linkId      String      @db.Uuid
-  link        CoachClient @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  id          String       @id @default(uuid()) @db.Uuid
+  linkId      String?      @db.Uuid
+  link        CoachClient? @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  clientId    String?      @db.Uuid
+  client      User?        @relation("ownPlanVersions", fields: [clientId], references: [id], onDelete: Cascade)
   version     Int
   content     Json
-  createdById String?     @db.Uuid
-  createdBy   User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  createdById String?      @db.Uuid
+  createdBy   User?        @relation("planVersionsByAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
 
   @@unique([linkId, version])
+  @@unique([clientId, version])
 }
 
-// Client-generated id. workoutKey resolves against the link's current plan version on every read.
+// Client-generated id. workoutKey resolves against the owner's current plan version on every read.
+// linkId null: the client's own entry; the migration allows one such entry per client and date.
 model CalendarEntry {
-  id         String      @id @db.Uuid
-  linkId     String      @db.Uuid
-  link       CoachClient @relation(fields: [linkId], references: [id], onDelete: Cascade)
-  clientId   String?     @db.Uuid
-  client     User?       @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  date       DateTime    @db.Date
-  workoutKey String      @db.Uuid
-  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
+  id         String       @id @db.Uuid
+  linkId     String?      @db.Uuid
+  link       CoachClient? @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  clientId   String?      @db.Uuid
+  client     User?        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date       DateTime     @db.Date
+  workoutKey String       @db.Uuid
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @db.Timestamptz(3)
   workoutLog WorkoutLog?
 
   @@index([clientId, date])
@@ -205,8 +213,8 @@ model CalendarEntry {
 // reach it. Date and workout key live here, so moving or losing the calendar entry leaves the log intact.
 model WorkoutLog {
   id              String           @id @db.Uuid
-  linkId          String           @db.Uuid
-  link            CoachClient      @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  linkId          String?          @db.Uuid
+  link            CoachClient?     @relation(fields: [linkId], references: [id], onDelete: Cascade)
   clientId        String           @db.Uuid
   client          User             @relation(fields: [clientId], references: [id], onDelete: Cascade)
   calendarEntryId String?          @unique @db.Uuid
@@ -390,15 +398,15 @@ model RateLimitHit {
 
 // Keyed by auth subject without a foreign key: account deletion removes these rows explicitly, in the same transaction.
 model IdempotencyRecord {
-  subject        String    @db.VarChar(255)
-  key            String    @db.Uuid
-  requestHash    String    @db.Char(64)
+  subject        String   @db.VarChar(255)
+  key            String   @db.Uuid
+  requestHash    String   @db.Char(64)
   responseStatus Int?
   responseBody   Json?
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
-  expiresAt      DateTime  @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt      DateTime @db.Timestamptz(3)
   // The user whose data the stored response carries, when it is not the caller (see IdempotentDataSubject).
-  dataSubjectId  String?   @db.Uuid
+  dataSubjectId  String?  @db.Uuid
 
   @@id([subject, key])
   @@index([expiresAt])

@@ -4,7 +4,6 @@ import { borders, colors, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
-
 export interface ListRowProps {
   readonly title: string;
   readonly subtitle?: string;
@@ -13,12 +12,14 @@ export interface ListRowProps {
   // Rows after the first in a card draw a divider above themselves.
   readonly divided?: boolean;
   readonly onPress?: () => void;
+  // A tappable row points further with a chevron; a row that acts in place (adds, toggles) turns it off.
+  readonly chevron?: boolean;
 }
 
 const CHEVRON_SIZE = 16;
 
 // A row inside a card: leading mark (number, avatar), title and subtitle, trailing value; a chevron when tappable.
-export function ListRow({ title, subtitle, leading, trailing, divided = false, onPress }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, trailing, divided = false, onPress, chevron = onPress !== undefined }: ListRowProps) {
   const content = (
     <>
       {leading}
@@ -31,9 +32,7 @@ export function ListRow({ title, subtitle, leading, trailing, divided = false, o
         )}
       </View>
       {trailing}
-      {onPress === undefined ? null : (
-        <Icon name="chev" size={CHEVRON_SIZE} color={colors.textMuted} />
-      )}
+      {chevron ? <Icon name="chev" size={CHEVRON_SIZE} color={colors.textMuted} /> : null}
     </>
   );
   const rowStyle = [styles.row, divided && styles.divided];

@@ -1,6 +1,6 @@
 import { ApiError } from '@noexcuse/api-client';
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, ErrorBanner, Meter, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
 import type { Exercise, LocalDate, WorkoutLog } from '@noexcuse/contracts';
@@ -15,6 +15,7 @@ import { RestTimer } from '../components/RestTimer';
 import { SetRow, SetRowHeader } from '../components/SetRow';
 import { WorkoutSummary } from '../components/WorkoutSummary';
 import { recordOf, recordsRange } from '../lib/strength';
+import { suggestedWeight } from '../lib/set-form';
 import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
 import { useCompleteWorkout, useWorkoutLog } from '../hooks/useWorkoutLog';
 import { useStrengthSeries } from '../hooks/useWorkoutHistory';
@@ -57,6 +58,9 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   const [reporting, setReporting] = useState(false);
   const [linkLost, setLinkLost] = useState(false);
   const complete = useCompleteWorkout(log.id);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The summary appears at the top while the client is at the report, below the last exercise.
+  const showSummary = () => scroll.current?.scrollTo({ y: 0 });
   // A record badge is shown only from the server's strength series; while it loads or fails, no badge is shown.
   const strength = useStrengthSeries(recordsRange(today));
   const strengthExercises = strength.data?.exercises ?? [];
@@ -64,7 +68,7 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   const { done, planned } = workoutProgress(log);
   const progressText = t('workout.progress', { done: String(done), planned: String(planned) });
 
-  // NOT_FOUND on a write means the link closed or consent was withdrawn meanwhile (FR-WORK-110).
+  // NOT_FOUND on a write means the link closed (a coach's workout) or the health consent was withdrawn meanwhile (FR-WORK-110).
   const onWriteError = useCallback((error: unknown) => {
     if (error instanceof ApiError && error.code === 'NOT_FOUND') setLinkLost(true);
   }, []);
@@ -82,18 +86,21 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <ScreenHeader
             title={log.workout.title}
-            eyebrow={[log.blockTitle, t('workout.planVersion', { version: String(log.planVersion) })].filter(Boolean).join(' · ')}
+            // Versions tell the client which plan of the coach this was; an own plan has no one to ask about it.
+            eyebrow={[log.blockTitle, log.linkId === null ? null : t('workout.planVersion', { version: String(log.planVersion) })]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <Text variant="caption" tone="muted">
             {progressText}
           </Text>
           <Meter value={done / planned} accessibilityLabel={progressText} />
         </View>
-        {linkLost ? <ErrorBanner message={t('workout.linkUnavailable')} /> : null}
+        {linkLost ? <ErrorBanner message={t(log.linkId === null ? 'workout.ownUnavailable' : 'workout.linkUnavailable')} /> : null}
         {editable && rest !== null ? <RestTimer key={rest.run} seconds={rest.seconds} onDone={endRest} /> : null}
         {log.status === 'completed' ? <WorkoutSummary log={log} /> : null}
         {log.workout.exercises.map((exercise) => {
@@ -121,6 +128,7 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
                     exercise={exercise}
                     setIndex={setIndex}
                     logged={log.sets.find((set) => set.exerciseKey === exercise.key && set.setIndex === setIndex)}
+                    startWeightKg={suggestedWeight(exercise, setIndex, log.sets)}
                     editable={editable}
                     onSaved={onSaved}
                     onLinkLost={onWriteError}
@@ -140,8 +148,9 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
         ) : null}
         {editable && reporting ? (
           <ReportForm
+            forCoach={log.linkId !== null}
             submitting={complete.isPending}
-            onSubmit={(report) => complete.mutate(report, { onError: onWriteError })}
+            onSubmit={(report) => complete.mutate(report, { onSuccess: showSummary, onError: onWriteError })}
           />
         ) : null}
       </ScrollView>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COACH_SPECIALIZATIONS, CoachProfileSchema, UserSchema } from './user';
+import { COACH_SPECIALIZATIONS, CoachProfileSchema, UpdatePreferencesRequestSchema, UserSchema } from './user';
 
 const profile = { specializations: ['strength', 'nutrition'], experienceYears: 5 };
 
@@ -34,5 +34,32 @@ describe('UserSchema coachProfile', () => {
     expect(UserSchema.parse({ ...user, coachProfile: null }).coachProfile).toBeNull();
     expect(UserSchema.parse({ ...user, coachProfile: profile }).coachProfile).toEqual(profile);
     expect(UserSchema.parse({ ...user, role: 'client' })).not.toHaveProperty('coachProfile');
+  });
+});
+
+describe('UserSchema showStreak', () => {
+  const client = {
+    id: '123e4567-e89b-42d3-a456-426614174000',
+    role: 'client',
+    displayName: 'Client',
+    timezone: 'Europe/Berlin',
+    createdAt: '2026-11-01T10:00:00.000Z',
+  };
+
+  it('accepts a client with the streak on or off, and a client without the field', () => {
+    expect(UserSchema.parse({ ...client, showStreak: true }).showStreak).toBe(true);
+    expect(UserSchema.parse({ ...client, showStreak: false }).showStreak).toBe(false);
+    expect(UserSchema.parse(client)).not.toHaveProperty('showStreak');
+  });
+
+  it('refuses a streak flag that is not a boolean', () => {
+    expect(UserSchema.safeParse({ ...client, showStreak: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('UpdatePreferencesRequestSchema', () => {
+  it('requires the showStreak flag', () => {
+    expect(UpdatePreferencesRequestSchema.safeParse({ showStreak: false }).success).toBe(true);
+    expect(UpdatePreferencesRequestSchema.safeParse({}).success).toBe(false);
   });
 });

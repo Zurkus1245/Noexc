@@ -3,12 +3,10 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, CheckButton, Stepper, Text, spacing } from '@noexcuse/ui';
 import type { Exercise, SetLog } from '@noexcuse/contracts';
-import { formatNumber } from '../../../shared/format/number';
+import { EXERCISE_STEPS, formatStepValue } from '../../../shared/forms/exercise-steps';
 import { t } from '../../../shared/i18n';
 import { usePutSet } from '../hooks/useWorkoutLog';
 import { REPS_STEP, WEIGHT_STEP_KG, initialSetValues, stepReps, stepWeight, toSetBody, type SetValues } from '../lib/set-form';
-
-const WEIGHT_DECIMALS = 2;
 
 // Column header of the set grid: index | weight | reps | check. Same widths as SetRow.
 export function SetRowHeader() {
@@ -33,6 +31,8 @@ interface SetRowProps {
   readonly exercise: Exercise;
   readonly setIndex: number;
   readonly logged: SetLog | undefined;
+  // Where the weight starts until the client changes it (suggestedWeight): it follows the sets logged above.
+  readonly startWeightKg: number | null;
   readonly editable: boolean;
   readonly onSaved: (exercise: Exercise, setIndex: number) => void;
   readonly onLinkLost: (error: unknown) => void;
@@ -40,21 +40,24 @@ interface SetRowProps {
 
 // One planned set. The set id is fixed for the row, so a retry resends the same id and the server replaces, never
 // duplicates. The check is one-way: once the server has the set it stays checked and ignores presses.
-export function SetRow({ logId, exercise, setIndex, logged, editable, onSaved, onLinkLost }: SetRowProps) {
+export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, editable, onSaved, onLinkLost }: SetRowProps) {
   const setId = useRef(logged?.id ?? randomUUID()).current;
   const save = usePutSet(logId);
-  const [values, setValues] = useState<SetValues>(() => initialSetValues(exercise, logged));
+  const [changed, setChanged] = useState<SetValues | null>(null);
+  const values = changed ?? initialSetValues(exercise, logged, startWeightKg);
   const checked = logged !== undefined || save.isSuccess;
   const locked = !editable || checked || save.isPending;
 
-  const submit = () =>
+  const submit = () => {
+    // Keep what was sent on screen: the suggestion may move on while the request runs.
+    setChanged(values);
     save.mutate(
       { setId, body: toSetBody(exercise, setIndex, values) },
       { onSuccess: () => onSaved(exercise, setIndex), onError: onLinkLost },
     );
+  };
 
   const status = save.isPending ? t('workout.saving') : save.isError ? t('workout.notSent') : null;
-  const weightText = values.weightKg === null ? t('workout.bodyweight') : formatNumber(values.weightKg, WEIGHT_DECIMALS);
 
   return (
     <View style={styles.wrap}>
@@ -65,12 +68,12 @@ export function SetRow({ logId, exercise, setIndex, logged, editable, onSaved, o
         <View style={styles.column}>
           <Stepper
             size="compact"
-            value={weightText}
+            value={formatStepValue(values.weightKg, EXERCISE_STEPS.weightKg)}
             decrementLabel={t('workout.weightDown')}
             incrementLabel={t('workout.weightUp')}
             disabled={locked}
-            onDecrement={() => setValues((current) => ({ ...current, weightKg: stepWeight(current.weightKg, -WEIGHT_STEP_KG) }))}
-            onIncrement={() => setValues((current) => ({ ...current, weightKg: stepWeight(current.weightKg, WEIGHT_STEP_KG) }))}
+            onDecrement={() => setChanged({ ...values, weightKg: stepWeight(values.weightKg, -WEIGHT_STEP_KG) })}
+            onIncrement={() => setChanged({ ...values, weightKg: stepWeight(values.weightKg, WEIGHT_STEP_KG) })}
           />
         </View>
         <View style={styles.column}>
@@ -80,8 +83,8 @@ export function SetRow({ logId, exercise, setIndex, logged, editable, onSaved, o
             decrementLabel={t('workout.repsDown')}
             incrementLabel={t('workout.repsUp')}
             disabled={locked}
-            onDecrement={() => setValues((current) => ({ ...current, reps: stepReps(current.reps, -REPS_STEP) }))}
-            onIncrement={() => setValues((current) => ({ ...current, reps: stepReps(current.reps, REPS_STEP) }))}
+            onDecrement={() => setChanged({ ...values, reps: stepReps(values.reps, -REPS_STEP) })}
+            onIncrement={() => setChanged({ ...values, reps: stepReps(values.reps, REPS_STEP) })}
           />
         </View>
         <View style={styles.check} pointerEvents={editable ? 'auto' : 'none'}>

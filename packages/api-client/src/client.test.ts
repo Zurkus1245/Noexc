@@ -593,6 +593,131 @@ describe('plans and calendar', () => {
   });
 });
 
+describe('own plans, schedule and preferences', () => {
+  const ENTRY_ID = '623e4567-e89b-42d3-a456-426614174001';
+  const WORKOUT_KEY = '723e4567-e89b-42d3-a456-426614174001';
+  const EXERCISE_KEY = '723e4567-e89b-42d3-a456-426614174002';
+  const WORKOUT = {
+    key: WORKOUT_KEY,
+    title: 'Push',
+    exercises: [{ key: EXERCISE_KEY, name: 'Bench press', sets: 3, repsMin: 8, repsMax: 8, weightKg: null, restSec: null, note: null }],
+  };
+  const OWN_ENTRY = {
+    id: ENTRY_ID,
+    linkId: null,
+    clientId: USER_ID,
+    coachId: null,
+    date: '2026-11-23',
+    workoutKey: WORKOUT_KEY,
+    blockTitle: 'Week',
+    workout: WORKOUT,
+    dayStatus: 'not_marked',
+    log: null,
+  };
+  const DAY = { entryId: ENTRY_ID, date: '2026-11-23', workoutKey: WORKOUT_KEY };
+  const SCHEDULE_BODY = { blockTitle: 'Week', workouts: [WORKOUT], days: [DAY] };
+  const ENTRY_PATH = `${BASE_URL}/v1/client/calendar/${ENTRY_ID}`;
+
+  it('schedules workouts with the Idempotency-Key header and parses the new entries', async () => {
+    const { client, fetch } = setup(json(201, { items: [OWN_ENTRY] }));
+
+    expect(await client.client.scheduleWorkouts(SCHEDULE_BODY, { idempotencyKey: IDEMPOTENCY_KEY })).toEqual({
+      items: [OWN_ENTRY],
+    });
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE_URL}/v1/client/calendar/schedule`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual(SCHEDULE_BODY);
+    expect((init?.headers as Record<string, string>)['Idempotency-Key']).toBe(IDEMPOTENCY_KEY);
+  });
+
+  it('rejects a day that uses a workout outside the request before fetch', async () => {
+    const { client, fetch } = setup();
+
+    const error = await captureError(
+      client.client.scheduleWorkouts({ ...SCHEDULE_BODY, days: [{ ...DAY, workoutKey: EXERCISE_KEY }] }),
+    );
+
+    expect(error).toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a logged day as ENTRY_LOGGED', async () => {
+    const { client } = setup(problem(409, 'ENTRY_LOGGED'));
+
+    await expect(client.client.scheduleWorkouts(SCHEDULE_BODY)).rejects.toMatchObject({ code: 'ENTRY_LOGGED', status: 409 });
+  });
+
+  it('moves an own entry with PATCH and the new date', async () => {
+    const { client, fetch } = setup(json(200, { ...OWN_ENTRY, date: '2026-11-24' }));
+
+    expect((await client.client.moveOwnEntry(ENTRY_ID, { date: '2026-11-24' })).date).toBe('2026-11-24');
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(ENTRY_PATH);
+    expect(init?.method).toBe('PATCH');
+    expect(JSON.parse(init?.body as string)).toEqual({ date: '2026-11-24' });
+  });
+
+  it('surfaces an occupied day as DAY_OCCUPIED', async () => {
+    const { client } = setup(problem(409, 'DAY_OCCUPIED'));
+
+    await expect(client.client.moveOwnEntry(ENTRY_ID, { date: '2026-11-24' })).rejects.toMatchObject({
+      code: 'DAY_OCCUPIED',
+    });
+  });
+
+  it('deletes an own entry', async () => {
+    const { client, fetch } = setup(new Response(null, { status: 204 }));
+
+    await expect(client.client.deleteOwnEntry(ENTRY_ID)).resolves.toBeUndefined();
+
+    expect(fetch.mock.calls[0]?.[0]).toBe(ENTRY_PATH);
+    expect(fetch.mock.calls[0]?.[1]?.method).toBe('DELETE');
+  });
+
+  it('rejects a malformed own entry id before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.client.deleteOwnEntry('not-a-uuid')).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('gets the workout streak', async () => {
+    const { client, fetch } = setup(json(200, { streak: 3 }));
+
+    expect(await client.client.getStreak()).toEqual({ streak: 3 });
+    expect(fetch.mock.calls[0]?.[0]).toBe(`${BASE_URL}/v1/client/progress/streak`);
+  });
+
+  it('rejects a negative streak as INVALID_RESPONSE', async () => {
+    const { client } = setup(json(200, { streak: -1 }));
+
+    await expect(client.client.getStreak()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  it('patches the streak preference and parses the client user', async () => {
+    const { client, fetch } = setup(json(200, { ...USER_PAYLOAD, showStreak: false }));
+
+    expect(await client.me.updatePreferences({ showStreak: false })).toEqual({ ...USER_PAYLOAD, showStreak: false });
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE_URL}/v1/me/preferences`);
+    expect(init?.method).toBe('PATCH');
+    expect(JSON.parse(init?.body as string)).toEqual({ showStreak: false });
+  });
+
+  it('rejects a non-boolean streak preference before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.me.updatePreferences({ showStreak: 'yes' as unknown as boolean })).rejects.toMatchObject({
+      code: 'INVALID_REQUEST',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('workout logs', () => {
   const LOG_ID = '823e4567-e89b-42d3-a456-426614174000';
   const SET_ID = '923e4567-e89b-42d3-a456-426614174000';

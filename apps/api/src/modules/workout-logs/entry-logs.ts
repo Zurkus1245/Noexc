@@ -16,7 +16,15 @@ export class EntryLogs implements EntryLogReader {
     return new Map(
       rows.flatMap((row) => {
         if (row.calendarEntryId === null) return [];
-        const state = { id: row.id, status: row.status, done: isLogDone(snapshotOf(row), row.sets), setCount: row.sets.length };
+        const workout = snapshotOf(row);
+        const state = {
+          id: row.id,
+          status: row.status,
+          done: isLogDone(workout, row.sets),
+          setCount: row.sets.length,
+          workout,
+          blockTitle: row.blockTitle,
+        };
         return [[row.calendarEntryId, state] as const];
       }),
     );

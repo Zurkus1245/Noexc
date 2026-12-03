@@ -46,4 +46,4 @@ export function groupByDate(entries: readonly CalendarEntry[]): Map<LocalDate, C
   return grouped;
 }
 
-const capitalize = (text: string): string => text.charAt(0).toLocaleUpperCase(currentLocale()) + text.slice(1);
+export const capitalize = (text: string): string => text.charAt(0).toLocaleUpperCase(currentLocale()) + text.slice(1);

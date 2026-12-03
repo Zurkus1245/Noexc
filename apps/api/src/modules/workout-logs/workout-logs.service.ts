@@ -1,26 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AccountExport,
-  CompleteWorkoutLogRequest,
-  PutSetLogRequest,
-  SetLog,
-  StartWorkoutLogRequest,
-  StrengthSeriesResponse,
-  User,
-  WorkoutHistoryRangeQuery,
-  WorkoutHistoryResponse,
-  WorkoutLog,
+import {
+  HISTORY_MAX_RANGE_DAYS,
+  type AccountExport,
+  type CompleteWorkoutLogRequest,
+  type PutSetLogRequest,
+  type SetLog,
+  type StartWorkoutLogRequest,
+  type StrengthSeriesResponse,
+  type User,
+  type WorkoutHistoryRangeQuery,
+  type WorkoutHistoryResponse,
+  type WorkoutLog,
+  type WorkoutStreakResponse,
 } from '@noexcuse/contracts';
 import { utcMsToLocalDate } from '@noexcuse/contracts';
-import { recordsBySession, strengthSeries, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { toDbDate } from '../../common/prisma/db-date';
 import { assertRole } from '../../common/request/assert-role';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors';
-import { ProductEvents } from '../../infra/product-events/product-events.service';
+import { type ProductEventType, ProductEvents } from '../../infra/product-events/product-events.service';
 import { AccessPolicy } from '../coaching';
-import { PlansService } from '../plans/plans.service';
+import { ownerKey, ownerOf } from '../plans/plan-owner';
+import { type OwnLink, PlansService } from '../plans/plans.service';
 import { toHistoryItem, toHistorySession, toWorkoutLog, snapshotOf, toSetLog } from './workout-logs.mapper';
 import { type Db, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
 
@@ -28,8 +31,8 @@ const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
 const UNPROCESSABLE_STATUS = 422;
 
-// Facts of the client's workouts. The client writes on their own open link; the coach reads through AccessPolicy.
-// The workout of a log is a snapshot taken at start, so plan edits never reach it (CLAUDE.md §5).
+// Facts of the client's workouts, on a coach link or on the client's own plan (ADR 0014). The coach reads through
+// AccessPolicy. The workout of a log is a snapshot taken at start, so plan edits never reach it (CLAUDE.md §5).
 @Injectable()
 export class WorkoutLogsService {
   constructor(
@@ -46,9 +49,13 @@ export class WorkoutLogsService {
     assertRole(client, 'client');
     try {
       return await this.repo.transaction(async (tx) => {
+        // The entry's owner picks the lock; the entry itself is read again under it.
+        const owner = await this.plans.findEntryOwner(tx, body.calendarEntryId);
+        if (owner === null || owner.clientId !== client.id) throw notFound();
+        await this.access.assertOwnWritableLocked(tx, client.id, owner.linkId);
+
         const source = await this.plans.findLogSource(tx, body.calendarEntryId);
         if (source === null || source.entry.clientId !== client.id) throw notFound();
-        await this.access.assertOwnLinkWritableLocked(tx, client.id, source.entry.linkId);
 
         const replay = await this.repo.findLog(body.id, tx);
         if (replay !== null) return this.replayStart(replay, client, body, tx);
@@ -91,7 +98,7 @@ export class WorkoutLogsService {
         const owner = await this.repo.findSet(setId, tx);
         if (owner !== null && owner.logId !== log.id) throw notFound();
         const row = await this.repo.upsertSet(tx, log.id, setId, body, this.clock.now());
-        await this.events.record(tx, { type: 'first_set_logged', userId: client.id, linkId: log.linkId });
+        await this.recordActivation(tx, client.id, log.linkId, 'first_set_logged');
         return toSetLog(row);
       });
     } catch (error) {
@@ -111,7 +118,7 @@ export class WorkoutLogsService {
     return this.writeOpenLog(client, logId, async (tx, log) => {
       if (log.sets.length === 0) throw logEmpty();
       if ((await this.repo.complete(tx, log.id, report, this.clock.now())) === 0) throw invalidTransition();
-      await this.events.record(tx, { type: 'first_workout_completed', userId: client.id, linkId: log.linkId });
+      await this.recordActivation(tx, client.id, log.linkId, 'first_workout_completed');
       const row = await this.repo.findLog(log.id, tx);
       if (row === null) throw notFound();
       return this.withState(row, null, tx);
@@ -150,23 +157,35 @@ export class WorkoutLogsService {
     return { exercises: strengthSeries(sessions) };
   }
 
+  // Training days in a row since the last missed planned day (own and linked days alike), over the history range.
+  async getStreak(client: User, links: readonly OwnLink[]): Promise<WorkoutStreakResponse> {
+    assertRole(client, 'client');
+    const today = todayInTimeZone(client.timezone, this.clock.now());
+    const from = addDays(today, -(HISTORY_MAX_RANGE_DAYS - 1));
+    const [completed, missed] = await Promise.all([
+      this.repo.completedDates(client.id, toDbDate(from), toDbDate(today)),
+      this.plans.missedDates(client, links, from, today),
+    ]);
+    return { streak: streakOf(completed.map((date) => utcMsToLocalDate(date.getTime())), missed) };
+  }
+
   async exportClientData(clientId: string): Promise<Pick<AccountExport, 'workoutLogs'>> {
     const rows = await this.repo.listLogsOfClient(clientId);
-    const versions = await this.plans.currentVersionNumbers([...new Set(rows.map((row) => row.linkId))]);
+    const versions = await this.plans.currentVersionNumbers(rows.map((row) => ownerOf(row)));
     const records = recordsBySession((await this.repo.listCompletedHistory(clientId, null)).map(toHistorySession));
     return {
-      workoutLogs: rows.map((row) => toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion, records.get(row.id) ?? [])),
+      workoutLogs: rows.map((row) => toWorkoutLog(row, currentVersionOf(versions, row), records.get(row.id) ?? [])),
     };
   }
 
-  // Every client write: own log, open link with health consent (under the link lock), log not yet completed and dated
-  // on the client's local today: a past day is history (FR-CAL-108), so an unfinished log stays as it was left.
+  // Every client write: own log, writable owner (under the owner's lock), log not yet completed and dated on the
+  // client's local today: a past day is history (FR-CAL-108), so an unfinished log stays as it was left.
   private async writeOpenLog<T>(client: User, logId: string, work: (tx: Db, log: WorkoutLogRow) => Promise<T>): Promise<T> {
     assertRole(client, 'client');
     return this.repo.transaction(async (tx) => {
       const found = await this.repo.findLogOfClient(logId, client.id, tx);
       if (found === null) throw notFound();
-      await this.access.assertOwnLinkWritableLocked(tx, client.id, found.linkId);
+      await this.access.assertOwnWritableLocked(tx, client.id, found.linkId);
       // Re-read under the lock: a completion that committed meanwhile is seen here.
       const log = await this.repo.findLogOfClient(logId, client.id, tx);
       if (log === null) throw notFound();
@@ -176,6 +195,12 @@ export class WorkoutLogsService {
     });
   }
 
+  // The activation funnel describes the coach relationship (ADR 0010): an own workout records no event.
+  private recordActivation(tx: Db, userId: string, linkId: string | null, type: ProductEventType): Promise<void> {
+    if (linkId === null) return Promise.resolve();
+    return this.events.record(tx, { type, userId, linkId });
+  }
+
   // A repeated start with the same log id answers with that log, if it is the caller's log of the same entry.
   private async replayStart(row: WorkoutLogRow, client: User, body: StartWorkoutLogRequest, db: Db): Promise<WorkoutLog> {
     if (row.clientId !== client.id) throw logIdConflict();
@@ -183,18 +208,23 @@ export class WorkoutLogsService {
     return this.withState(row, null, db);
   }
 
-  // Plan state from the link's current version; records only for a completed log, judged on the history of the scope:
+  // Plan state from the owner's current version; records only for a completed log, judged on the history of the scope:
   // every own log for the client (scope null), or one link's logs for the coach.
   private async withState(row: WorkoutLogRow, linkScope: string | null, db?: Db): Promise<WorkoutLog> {
-    const versions = await this.plans.currentVersionNumbers([row.linkId]);
+    const versions = await this.plans.currentVersionNumbers([ownerOf(row)]);
     const records = row.status === 'completed' ? await this.recordsOf(row, linkScope, db) : [];
-    return toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion, records);
+    return toWorkoutLog(row, currentVersionOf(versions, row), records);
   }
 
   private async recordsOf(row: WorkoutLogRow, linkScope: string | null, db?: Db) {
     const history = await this.repo.listCompletedHistory(row.clientId, linkScope, db);
     return recordsBySession(history.map(toHistorySession)).get(row.id) ?? [];
   }
+}
+
+// The owner's current plan version; the log's own version when the owner has no plan row (never in practice).
+function currentVersionOf(versions: ReadonlyMap<string, number>, row: WorkoutLogRow): number {
+  return versions.get(ownerKey(ownerOf(row))) ?? row.planVersion;
 }
 
 function alreadyLogged(logId: string): ApiError {

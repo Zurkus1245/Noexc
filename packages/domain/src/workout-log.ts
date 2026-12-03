@@ -44,6 +44,12 @@ export function dayStatus({ date, today, paused, log }: DayStatusInput): DayStat
   return paused ? 'paused' : 'missed';
 }
 
+// Training days in a row: a missed planned day breaks the streak, rest days and paused days do not.
+export function streakOf(completedDates: readonly LocalDate[], missedDates: readonly LocalDate[]): number {
+  const lastMissed = missedDates.reduce((latest, date) => (date > latest ? date : latest), '');
+  return completedDates.filter((date) => date > lastMissed).length;
+}
+
 // Share of finished past days that were done; paused and still-open days are left out. No such day → null, not 0.
 export function weeklyAdherence(statuses: readonly DayStatus[]): number | null {
   const counted = statuses.filter((status) => status === 'done' || status === 'partial' || status === 'missed');

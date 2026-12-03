@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, isWithinWindow, todayInTimeZone } from './calendar';
+import { addDays, daysBetween, isWithinWindow, isoWeekday, selfScheduleWindow, startOfWeek, todayInTimeZone } from './calendar';
 
 describe('todayInTimeZone', () => {
   it('reads the wall-clock date in the given zone, not UTC', () => {
@@ -117,5 +117,26 @@ describe('isWithinWindow', () => {
   it('measures the leap day inside the window correctly', () => {
     expect(isWithinWindow('2028-02-29', '2027-03-01', 366)).toBe(true);
     expect(isWithinWindow('2028-03-02', '2027-03-01', 366)).toBe(false);
+  });
+});
+
+describe('startOfWeek and isoWeekday', () => {
+  it('maps every day of the week to its Monday', () => {
+    expect(startOfWeek('2026-11-16')).toBe('2026-11-16');
+    expect(startOfWeek('2026-11-18')).toBe('2026-11-16');
+    expect(startOfWeek('2026-11-22')).toBe('2026-11-16');
+    expect(startOfWeek('2026-11-15')).toBe('2026-11-09');
+  });
+
+  it('counts Monday as 1 and Sunday as 7', () => {
+    expect(isoWeekday('2026-11-16')).toBe(1);
+    expect(isoWeekday('2026-11-22')).toBe(7);
+  });
+});
+
+describe('selfScheduleWindow', () => {
+  it('runs from today to the Sunday of next week', () => {
+    expect(selfScheduleWindow('2026-11-18')).toEqual({ from: '2026-11-18', to: '2026-11-29' });
+    expect(selfScheduleWindow('2026-11-22')).toEqual({ from: '2026-11-22', to: '2026-11-29' });
   });
 });

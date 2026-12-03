@@ -93,6 +93,40 @@ describe('identity', () => {
     });
   });
 
+  describe('preferences', () => {
+    it('shows the streak to a client by default and saves the choice in the profile and the export', async () => {
+      const { auth, user } = await createProfile();
+      expect(user).toMatchObject({ showStreak: true });
+
+      const updated = await api().patch('/v1/me/preferences').set('Authorization', auth).send({ showStreak: false }).expect(200);
+      expect(UserSchema.parse(updated.body)).toEqual({ ...user, showStreak: false });
+
+      const current = await api().get('/v1/me').set('Authorization', auth).expect(200);
+      expect(current.body).toMatchObject({ showStreak: false });
+      const exported = await api().get('/v1/me/export').set('Authorization', auth).expect(200);
+      expect(exported.body.user).toMatchObject({ showStreak: false });
+    });
+
+    it('refuses a coach with FORBIDDEN_ROLE and leaves the coach profile without showStreak', async () => {
+      const { auth, user } = await createProfile({ ...PROFILE, role: 'coach', displayName: 'Coach' });
+
+      const response = await api().patch('/v1/me/preferences').set('Authorization', auth).send({ showStreak: false }).expect(403);
+
+      expect(response.body).toMatchObject({ code: 'FORBIDDEN_ROLE' });
+      expect(user).not.toHaveProperty('showStreak');
+      const current = await api().get('/v1/me').set('Authorization', auth).expect(200);
+      expect(current.body).not.toHaveProperty('showStreak');
+    });
+
+    it('rejects a body without a boolean showStreak with per-field errors', async () => {
+      const { auth } = await createProfile();
+
+      const response = await api().patch('/v1/me/preferences').set('Authorization', auth).send({ showStreak: 'yes' }).expect(400);
+
+      expect(response.body).toMatchObject({ code: 'VALIDATION_FAILED', errors: [{ path: 'showStreak' }] });
+    });
+  });
+
   describe('consents', () => {
     const grant = (type: string, granted = true) => ({
       type,

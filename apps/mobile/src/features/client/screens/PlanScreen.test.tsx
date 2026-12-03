@@ -93,6 +93,14 @@ describe('PlanScreen', () => {
     expect(await screen.findByText(PLAIN_TITLE)).toBeTruthy();
   });
 
+  it('lists only coach plans, leaving out the own plan that has no link', async () => {
+    stubFetch(planHandler([{ ...plan, linkId: null, version: 3 }, plan], [link]));
+    await renderWithApi(<PlanScreen />);
+
+    expect(await screen.findByText(WITH_COACH_TITLE)).toBeTruthy();
+    expect(screen.queryByText('Plan · version 3')).toBeNull();
+  });
+
   it('shows the empty state when there are no plans', async () => {
     stubFetch(planHandler([]));
     await renderWithApi(<PlanScreen />);

@@ -1,6 +1,6 @@
 import type { PlanContent } from '@noexcuse/contracts';
 import { describe, expect, it } from 'vitest';
-import { findWorkout, missingScheduledKeys, workoutKeys } from './plan';
+import { findWorkout, mergeSelfPlan, missingScheduledKeys, workoutKeys } from './plan';
 
 const uuid = (n: number) => `123e4567-e89b-42d3-a456-${String(n).padStart(12, '0')}`;
 
@@ -77,5 +77,30 @@ describe('missingScheduledKeys', () => {
 
   it('returns nothing when no entries are scheduled', () => {
     expect(missingScheduledKeys({ blocks: [] }, [])).toEqual([]);
+  });
+});
+
+describe('mergeSelfPlan', () => {
+  const change = { blockTitle: 'Base', workouts: [DAY_A], newBlockKey: uuid(9), keptKeys: new Set<string>() };
+
+  it('creates the block for the first workout', () => {
+    expect(mergeSelfPlan({ blocks: [] }, change)).toEqual({ blocks: [{ key: uuid(9), title: 'Base', workouts: [DAY_A] }] });
+  });
+
+  it('replaces a workout with the same key instead of adding a copy', () => {
+    const edited = { ...DAY_A, title: 'Day A+' };
+    const next = mergeSelfPlan(PLAN, { ...change, workouts: [edited], keptKeys: new Set([uuid(10), uuid(11)]) });
+    expect(next).toEqual({ blocks: [{ ...BASE_BLOCK, workouts: [DAY_B, edited] }] });
+  });
+
+  it('drops workouts the calendar no longer references and the blocks they leave empty', () => {
+    const next = mergeSelfPlan(PLAN, { ...change, keptKeys: new Set([uuid(12)]) });
+    expect(next).toEqual({ blocks: [{ ...BASE_BLOCK, workouts: [DAY_A] }, PEAK_BLOCK] });
+  });
+
+  it('never changes the version it starts from', () => {
+    const before = structuredClone(PLAN);
+    mergeSelfPlan(PLAN, change);
+    expect(PLAN).toEqual(before);
   });
 });

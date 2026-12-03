@@ -1,11 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import { Card, Text, spacing } from '@noexcuse/ui';
 import type { Plan } from '@noexcuse/contracts';
+
+// A coach plan: the link it belongs to is known. The client's own plan has no link and no coach.
+export type LinkPlan = Plan & { readonly linkId: string };
 import { t } from '../../../shared/i18n';
 import { WorkoutCollapsible } from './WorkoutCollapsible';
 
 interface PlanCardProps {
-  readonly plan: Plan;
+  readonly plan: LinkPlan;
   readonly coachName: string | undefined;
 }
 

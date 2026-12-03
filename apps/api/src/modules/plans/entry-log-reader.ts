@@ -1,3 +1,4 @@
+import type { Workout } from '@noexcuse/contracts';
 import type { DayLogState } from '@noexcuse/domain';
 import type { Db } from './plans.repository';
 
@@ -5,7 +6,8 @@ import type { Db } from './plans.repository';
 // which itself depends on plans for the snapshot source.
 export const ENTRY_LOG_READER = Symbol('ENTRY_LOG_READER');
 
-export type EntryLogState = DayLogState & { id: string };
+// The workout is the log's snapshot: it still shows a past entry whose workout has left the plan.
+export type EntryLogState = DayLogState & { id: string; workout: Workout; blockTitle: string | null };
 
 export interface EntryLogReader {
   // Keyed by calendar entry id; entries without a log are absent. One query for the whole list.

@@ -4,6 +4,7 @@ import {
   DayStatusSchema,
   LOG_LIMITS,
   PutSetLogRequestSchema,
+  WorkoutLogSchema,
   WorkoutReportSchema,
 } from './workout-log';
 
@@ -54,5 +55,39 @@ describe('response enums', () => {
   it('map unknown values to unknown', () => {
     expect(DayStatusSchema.parse('moved')).toBe('unknown');
     expect(WorkoutReportSchema.parse({ rpe: null, wellbeing: 'sleepy', comment: null }).wellbeing).toBe('unknown');
+  });
+});
+
+describe('WorkoutLogSchema', () => {
+  const log = {
+    id: uuid(1),
+    linkId: null,
+    clientId: uuid(2),
+    calendarEntryId: uuid(3),
+    date: '2026-11-21',
+    workoutKey: uuid(4),
+    planVersion: 1,
+    blockTitle: 'Base',
+    workout: {
+      key: uuid(4),
+      title: 'Day A',
+      exercises: [{ key: uuid(5), name: 'Squat', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null }],
+    },
+    status: 'in_progress',
+    sets: [],
+    report: null,
+    summary: { totalSets: 0, plannedSets: 3, volumeKg: 0 },
+    startedAt: '2026-11-21T10:00:00.000Z',
+    completedAt: null,
+    planChangedSince: false,
+    records: [],
+  };
+
+  it('accepts a log of a self-scheduled workout with no link', () => {
+    expect(WorkoutLogSchema.parse(log).linkId).toBeNull();
+  });
+
+  it('refuses a link id that is not a UUID', () => {
+    expect(WorkoutLogSchema.safeParse({ ...log, linkId: 'not-a-uuid' }).success).toBe(false);
   });
 });

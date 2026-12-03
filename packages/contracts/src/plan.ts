@@ -21,12 +21,12 @@ export const PLAN_LIMITS = {
   restSecMax: 900,
 } as const;
 
-const TextSchema = z.string().trim().min(PLAN_LIMITS.textMin).max(PLAN_LIMITS.titleMax);
+export const PlanTitleSchema = z.string().trim().min(PLAN_LIMITS.textMin).max(PLAN_LIMITS.titleMax);
 
 export const ExerciseSchema = z
   .object({
     key: UuidSchema,
-    name: TextSchema,
+    name: PlanTitleSchema,
     sets: z.number().int().min(PLAN_LIMITS.setsMin).max(PLAN_LIMITS.setsMax),
     repsMin: z.number().int().min(PLAN_LIMITS.repsMin).max(PLAN_LIMITS.repsMax),
     repsMax: z.number().int().min(PLAN_LIMITS.repsMin).max(PLAN_LIMITS.repsMax),
@@ -47,7 +47,7 @@ export type Exercise = z.infer<typeof ExerciseSchema>;
 
 export const WorkoutSchema = z.object({
   key: UuidSchema,
-  title: TextSchema,
+  title: PlanTitleSchema,
   exercises: z
     .array(ExerciseSchema)
     .min(PLAN_LIMITS.exercisesPerWorkoutMin)
@@ -57,7 +57,7 @@ export type Workout = z.infer<typeof WorkoutSchema>;
 
 export const BlockSchema = z.object({
   key: UuidSchema,
-  title: TextSchema,
+  title: PlanTitleSchema,
   workouts: z.array(WorkoutSchema).max(PLAN_LIMITS.workoutsPerBlockMax),
 });
 export type Block = z.infer<typeof BlockSchema>;
@@ -80,8 +80,9 @@ export const PlanContentSchema = z
 export type PlanContent = z.infer<typeof PlanContentSchema>;
 
 // Version 0 is the empty plan and has no row, so updatedAt is null only then.
+// linkId null: the client's own plan without a coach (ADR 0014).
 export const PlanSchema = z.object({
-  linkId: UuidSchema,
+  linkId: UuidSchema.nullable(),
   clientId: UuidSchema,
   version: z.number().int().min(0),
   content: PlanContentSchema,

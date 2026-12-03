@@ -118,8 +118,8 @@ Matches requested behavior; fits architecture & contract; tests pass; edge cases
 no unrelated changes; no hardcode/hacks; verification reported honestly.
 
 ## 15. Current state (update with every stage)
-As of 2026-12-03, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b wave 1; specs: `docs/stage3*-spec.md`,
-`docs/stage4-spec.md`, `docs/stage4b-spec.md`). Next: 4b wave 2 (solo plans, templates, streak), then 4c (sign-in providers).
+As of 2026-12-03, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b; specs: `docs/stage3*-spec.md`,
+`docs/stage4-spec.md`, `docs/stage4b-spec.md`, `docs/stage4b-wave2-spec.md`). Next: 4c (sign-in providers; ADR first).
 Rules above stay binding; this section says what exists.
 - Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
 - API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
@@ -131,12 +131,14 @@ Rules above stay binding; this section says what exists.
   entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
   meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
-  client search and status filters; idempotency, rate limit,
+  client search and status filters; client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
+  never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference; idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 14 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  Prisma + Postgres 17, 15 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
   coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
-  client survey onboarding; coach Today tab, client status,
+  client survey onboarding; own week without a coach (program templates from `packages/domain`, workout builder, move and
+  clear days, early start; hidden while a coach is linked); workout streak; coach Today tab, client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,
@@ -146,7 +148,7 @@ Rules above stay binding; this section says what exists.
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
-  workout (FR-WORK-005), offline outbox (ADR 0006 T2), client-owned plans and templates, workout streak,
+  workout (FR-WORK-005), offline outbox (ADR 0006 T2),
   Apple / Google / email sign-in, barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
   web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).

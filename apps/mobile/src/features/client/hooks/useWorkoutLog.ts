@@ -4,6 +4,7 @@ import { useApi } from '../../../shared/api/api-context';
 import { useIdempotencyKey } from '../../../shared/api/idempotency';
 import {
   calendarQueryKey,
+  streakQueryKey,
   strengthQueryKey,
   workoutHistoryQueryKey,
   workoutLogQuery,
@@ -54,6 +55,8 @@ export const useCompleteWorkout = (logId: string) => {
       // A completed workout changes the history, the strength series and the records shown on the workout screen.
       void queryClient.invalidateQueries({ queryKey: workoutHistoryQueryKey });
       void queryClient.invalidateQueries({ queryKey: strengthQueryKey });
+      // The workout streak counts completed logs.
+      void queryClient.invalidateQueries({ queryKey: streakQueryKey });
     },
     onSettled: (_data, error) => key.settle(error),
   });

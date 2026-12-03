@@ -14,10 +14,12 @@ import {
   WorkoutHistoryRangeQuerySchema,
   type WorkoutHistoryResponse,
   type WorkoutLog,
+  type WorkoutStreakResponse,
 } from '@noexcuse/contracts';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { IdempotencyInterceptor } from '../../infra/idempotency/idempotency.interceptor';
 import { CurrentUser } from '../auth/session/current-user.decorator';
+import { CoachingService } from '../coaching';
 import { WorkoutLogsService } from './workout-logs.service';
 
 const UUID_PIPE = new ZodValidationPipe(UuidSchema);
@@ -82,10 +84,14 @@ export class ClientWorkoutLogsController {
   }
 }
 
-// Strength is derived from the client's own completed workouts, so it lives with the logs it reads.
+// Strength and streak are derived from the client's own completed workouts, so they live with the logs they read.
+// The links are read here (see ClientPlansController): a paused link's missed day is not a miss.
 @Controller('client/progress')
-export class ClientStrengthController {
-  constructor(private readonly logs: WorkoutLogsService) {}
+export class ClientTrainingProgressController {
+  constructor(
+    private readonly logs: WorkoutLogsService,
+    private readonly coaching: CoachingService,
+  ) {}
 
   @Get('strength')
   strength(
@@ -93,6 +99,11 @@ export class ClientStrengthController {
     @Query(HISTORY_RANGE_PIPE) range: WorkoutHistoryRangeQuery,
   ): Promise<StrengthSeriesResponse> {
     return this.logs.getStrength(user, range);
+  }
+
+  @Get('streak')
+  async streak(@CurrentUser() user: User): Promise<WorkoutStreakResponse> {
+    return this.logs.getStreak(user, await this.coaching.findClientLinks(user.id));
   }
 }
 

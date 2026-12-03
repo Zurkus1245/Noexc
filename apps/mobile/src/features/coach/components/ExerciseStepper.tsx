@@ -1,13 +1,9 @@
 import { Controller, type Path } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
-import { Stepper, Text, spacing } from '@noexcuse/ui';
-import { formatNumber } from '../../../shared/format/number';
 import { parseDecimal } from '../../../shared/forms/number-input';
+import { stepValue, formatStepValue, type StepRule } from '../../../shared/forms/exercise-steps';
 import { t } from '../../../shared/i18n';
-import { stepValue, type StepRule } from '../lib/exercise-steps';
+import { ValueStepper } from '../../../shared/components/ValueStepper';
 import type { PlanControl, PlanFormValues } from '../lib/plan-form';
-
-const EMPTY_VALUE = '—';
 
 interface ExerciseStepperProps {
   readonly control: PlanControl;
@@ -34,26 +30,17 @@ export function ExerciseStepper({ control, name, label, caption, rule, unit }: E
           field.onChange(next === null ? '' : String(next));
         };
         return (
-          <View style={styles.cell}>
-            <Stepper
-              size="compact"
-              value={current === null ? EMPTY_VALUE : formatNumber(current, rule.fractionDigits)}
-              unit={unit}
-              decrementLabel={t('coach.decrease', { label })}
-              incrementLabel={t('coach.increase', { label })}
-              onDecrement={() => step(-1)}
-              onIncrement={() => step(1)}
-            />
-            <Text variant="micro" tone="muted">
-              {caption}
-            </Text>
-          </View>
+          <ValueStepper
+            value={formatStepValue(current, rule)}
+            caption={caption}
+            unit={unit}
+            decrementLabel={t('coach.decrease', { label })}
+            incrementLabel={t('coach.increase', { label })}
+            onDecrement={() => step(-1)}
+            onIncrement={() => step(1)}
+          />
         );
       }}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  cell: { flex: 1, alignItems: 'center', gap: spacing.xxs },
-});

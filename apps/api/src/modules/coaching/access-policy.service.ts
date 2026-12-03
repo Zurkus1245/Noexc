@@ -69,6 +69,16 @@ export class AccessPolicy {
     return link;
   }
 
+  // Writers of the client's own plan, calendar and logs (linkId null) lock the client id; the link path is unchanged.
+  async assertOwnWritableLocked(tx: Db, clientId: string, linkId: string | null): Promise<void> {
+    if (linkId !== null) {
+      await this.assertOwnLinkWritableLocked(tx, clientId, linkId);
+      return;
+    }
+    await this.repo.lockLinks(tx, [clientId]);
+    await this.assertOwnHealthConsent(clientId);
+  }
+
   // Client-owned health records (nutrition, body) need no link, only the client's own valid health_data consent.
   async assertOwnHealthConsent(clientId: string): Promise<void> {
     const consents = await this.consents.findConsents(clientId, OWN_WRITE_CONSENT_TYPES);

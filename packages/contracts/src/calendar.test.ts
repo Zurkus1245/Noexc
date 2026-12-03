@@ -5,6 +5,8 @@ import {
   CalendarRangeQuerySchema,
   CreateCalendarEntryRequestSchema,
   MoveCalendarEntryRequestSchema,
+  SCHEDULE_DAYS_MAX,
+  ScheduleWorkoutsRequestSchema,
 } from './calendar';
 import { LocalDateSchema } from './common';
 
@@ -82,6 +84,10 @@ describe('CalendarEntrySchema', () => {
     expect(CalendarEntrySchema.safeParse({ ...entry, workout: null, blockTitle: null }).success).toBe(true);
   });
 
+  it('accepts a self-scheduled entry without a link or coach', () => {
+    expect(CalendarEntrySchema.safeParse({ ...entry, linkId: null, coachId: null }).success).toBe(true);
+  });
+
   it('accepts a null coach after the coach account was deleted', () => {
     expect(CalendarEntrySchema.safeParse({ ...entry, coachId: null }).success).toBe(true);
   });
@@ -116,5 +122,61 @@ describe('MoveCalendarEntryRequestSchema', () => {
 
   it('rejects an impossible date', () => {
     expect(MoveCalendarEntryRequestSchema.safeParse({ date: '2026-11-31' }).success).toBe(false);
+  });
+});
+
+describe('ScheduleWorkoutsRequestSchema', () => {
+  const squat = { key: uuid(11), name: 'Squat', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null };
+  const bench = { key: uuid(21), name: 'Bench', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null };
+  const dayA = { key: uuid(10), title: 'Day A', exercises: [squat] };
+  const dayB = { key: uuid(20), title: 'Day B', exercises: [bench] };
+  const workouts = [dayA, dayB];
+  const days = [
+    { entryId: uuid(30), date: '2026-11-23', workoutKey: uuid(10) },
+    { entryId: uuid(31), date: '2026-11-25', workoutKey: uuid(20) },
+  ];
+  const request = { blockTitle: 'Base', workouts, days };
+  const weekOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ entryId: uuid(40 + index), date: `2026-11-${23 + index}`, workoutKey: uuid(10) }));
+
+  it('accepts a block of workouts on distinct days', () => {
+    expect(ScheduleWorkoutsRequestSchema.safeParse(request).success).toBe(true);
+  });
+
+  it('accepts a full week of seven days, the maximum', () => {
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: weekOf(SCHEDULE_DAYS_MAX) }).success).toBe(true);
+  });
+
+  it('refuses eight days', () => {
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: weekOf(SCHEDULE_DAYS_MAX + 1) }).success).toBe(false);
+  });
+
+  it('refuses zero days', () => {
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: [] }).success).toBe(false);
+  });
+
+  it('refuses two days on the same date', () => {
+    const sameDate = [days[0], { ...days[1], date: '2026-11-23' }];
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: sameDate }).success).toBe(false);
+  });
+
+  it('refuses two days with the same entry id', () => {
+    const sameEntry = [days[0], { ...days[1], entryId: uuid(30) }];
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: sameEntry }).success).toBe(false);
+  });
+
+  it('refuses a workout key reused by another workout', () => {
+    const reused = [dayA, { ...dayB, key: uuid(10) }];
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, workouts: reused }).success).toBe(false);
+  });
+
+  it('refuses an exercise key reused in another workout', () => {
+    const reused = [dayA, { ...dayB, exercises: [{ ...bench, key: uuid(11) }] }];
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, workouts: reused }).success).toBe(false);
+  });
+
+  it('refuses a day whose workout key is not among the workouts', () => {
+    const unknown = [days[0], { ...days[1], workoutKey: uuid(99) }];
+    expect(ScheduleWorkoutsRequestSchema.safeParse({ ...request, days: unknown }).success).toBe(false);
   });
 });

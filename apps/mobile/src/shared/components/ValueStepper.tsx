@@ -1,0 +1,38 @@
+import { StyleSheet, View } from 'react-native';
+import { Stepper, Text, spacing } from '@noexcuse/ui';
+
+export interface ValueStepperProps {
+  // Already formatted for display (see formatStepValue).
+  readonly value: string;
+  // Visible caption under the stepper.
+  readonly caption: string;
+  readonly decrementLabel: string;
+  readonly incrementLabel: string;
+  readonly onDecrement: () => void;
+  readonly onIncrement: () => void;
+  readonly unit?: string;
+}
+
+// Dense − value + cell with a caption under it; the caller owns the value, its step and its limits.
+export function ValueStepper({ value, caption, decrementLabel, incrementLabel, onDecrement, onIncrement, unit }: ValueStepperProps) {
+  return (
+    <View style={styles.cell}>
+      <Stepper
+        size="compact"
+        value={value}
+        unit={unit}
+        decrementLabel={decrementLabel}
+        incrementLabel={incrementLabel}
+        onDecrement={onDecrement}
+        onIncrement={onIncrement}
+      />
+      <Text variant="micro" tone="muted">
+        {caption}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cell: { flex: 1, alignItems: 'center', gap: spacing.xxs },
+});

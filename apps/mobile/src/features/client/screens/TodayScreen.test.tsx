@@ -2,6 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { CLIENT_ID, USER_ID, renderWithApi, signInTestSession, stubFetch, type RecordedRequest } from '../../../shared/test/api-harness';
 import { TodayScreen } from './TodayScreen';
 
+// Coach-linked clients see the coach plan here; the own-week behaviour is covered in TodayOwnWeek.test.tsx.
+jest.mock('../hooks/useHasCoach', () => ({ useHasCoach: () => true }));
+
 jest.mock('expo-localization', () => ({
   getLocales: () => [{ languageCode: 'en' }],
   getCalendars: () => [{ timeZone: 'Europe/Berlin' }],

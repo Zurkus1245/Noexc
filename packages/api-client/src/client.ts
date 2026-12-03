@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   AccountExportSchema,
+  ScheduleWorkoutsRequestSchema,
+  UpdatePreferencesRequestSchema,
+  WorkoutStreakResponseSchema,
   ClientSurveySchema,
   PutSurveyRequestSchema,
   BarcodeSchema,
@@ -64,6 +67,7 @@ import {
 import {
   API_PATHS,
   bodyEntryPath,
+  clientCalendarEntryPath,
   coachClientFlagPath,
   clientFoodEntryPath,
   clientFoodPath,
@@ -204,6 +208,16 @@ export const createApiClient = (options: ApiClientOptions) => {
             path: API_PATHS.meCoachProfile,
             auth: AUTHENTICATED,
             body: parseRequest(CoachProfileSchema, body),
+          }),
+        ),
+      updatePreferences: async (body: z.input<typeof UpdatePreferencesRequestSchema>) =>
+        parseResponse(
+          UserSchema,
+          await send({
+            method: 'PATCH',
+            path: API_PATHS.mePreferences,
+            auth: AUTHENTICATED,
+            body: parseRequest(UpdatePreferencesRequestSchema, body),
           }),
         ),
       export: async () =>
@@ -412,6 +426,33 @@ export const createApiClient = (options: ApiClientOptions) => {
             query: rangeParams(range),
           }),
         ),
+      // Fills the client's own days from a template or a workout they built; returns the new entries.
+      scheduleWorkouts: async (body: z.input<typeof ScheduleWorkoutsRequestSchema>, opts?: MutationOptions) =>
+        parseResponse(
+          CalendarEntriesResponseSchema,
+          await send({
+            method: 'POST',
+            path: API_PATHS.clientSchedule,
+            auth: AUTHENTICATED,
+            body: parseRequest(ScheduleWorkoutsRequestSchema, body),
+            idempotencyKey: idempotencyKeyOf(opts),
+          }),
+        ),
+      moveOwnEntry: async (entryId: string, body: z.input<typeof MoveCalendarEntryRequestSchema>) =>
+        parseResponse(
+          CalendarEntrySchema,
+          await send({
+            method: 'PATCH',
+            path: clientCalendarEntryPath(idOf(entryId)),
+            auth: AUTHENTICATED,
+            body: parseRequest(MoveCalendarEntryRequestSchema, body),
+          }),
+        ),
+      deleteOwnEntry: async (entryId: string): Promise<void> => {
+        await send({ method: 'DELETE', path: clientCalendarEntryPath(idOf(entryId)), auth: AUTHENTICATED });
+      },
+      getStreak: async () =>
+        parseResponse(WorkoutStreakResponseSchema, await send({ method: 'GET', path: API_PATHS.clientStreak, auth: AUTHENTICATED })),
       listPlans: async () =>
         parseResponse(
           ClientPlansResponseSchema,

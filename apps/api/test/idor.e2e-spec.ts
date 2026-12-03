@@ -77,6 +77,11 @@ const EXPECTED_ROUTES = [
   'DELETE /v1/client/foods/:id',
   'POST /v1/client/food-entries',
   'DELETE /v1/client/food-entries/:id',
+  'PATCH /v1/me/preferences',
+  'POST /v1/client/calendar/schedule',
+  'PATCH /v1/client/calendar/:entryId',
+  'DELETE /v1/client/calendar/:entryId',
+  'GET /v1/client/progress/streak',
 ].sort();
 
 const UNKNOWN_CODE = '7K2QM9XA';
@@ -962,6 +967,205 @@ function verifyClientPlans(res: request.Response, { w, state, caller }: Ctx): vo
   for (const plan of res.body.items) expect(plan).toMatchObject({ clientId: callerId(w, caller), version: 2 });
 }
 
+// ---- Own plans, own entries and own logs of the clients (ADR 0014) ---------------------------------
+// Independent of the coach link: every client may hold a self plan, and no other client or coach may touch it.
+
+const SCHEDULE_PATH = '/v1/client/calendar/schedule';
+const ENTRY_LOGGED: Outcome = { status: 409, code: 'ENTRY_LOGGED' };
+const entryPath = (entryId: string): string => `/v1/client/calendar/${entryId}`;
+
+type OwnWorld = World & {
+  readonly ownWorkoutX: string;
+  readonly ownFutureX: string;
+  readonly ownTodayX: string;
+  readonly ownLogX: string;
+  readonly ownWorkoutY: string;
+  readonly ownFutureY: string;
+  readonly ownTodayY: string;
+  readonly ownLogY: string;
+};
+type OwnRow = {
+  readonly label: string;
+  readonly caller: CallerName;
+  readonly req: (w: OwnWorld) => Req;
+  readonly want: Expect;
+  readonly verify?: (res: request.Response, ctx: { w: OwnWorld; caller: CallerName }) => void;
+};
+
+function ownRowsOf(label: string, req: (w: OwnWorld) => Req, want: Record<CallerName, Expect>, verify?: OwnRow['verify']): OwnRow[] {
+  return (Object.keys(want) as CallerName[]).map((caller) => ({ label, caller, req, want: want[caller], verify }));
+}
+
+const clientsOnlyOwn = (x: Expect, y: Expect): Record<CallerName, Expect> => ({
+  ...GATES,
+  coachA: FORBIDDEN_ROLE,
+  coachB: FORBIDDEN_ROLE,
+  clientX: x,
+  clientY: y,
+});
+const coachOwnWant: Record<CallerName, Expect> = { ...GATES, coachA: NOT_FOUND, coachB: NOT_FOUND, clientX: FORBIDDEN_ROLE, clientY: FORBIDDEN_ROLE };
+
+const ownWorkout = (key: string) => ({
+  key,
+  title: 'Тяга',
+  exercises: [{ key: randomUUID(), name: 'Тяга гантели', sets: 3, repsMin: 8, repsMax: 8, weightKg: null, restSec: null, note: null }],
+});
+const scheduleOf = (entryId: string, date: string, workoutKey: string) => ({
+  blockTitle: 'Неделя',
+  workouts: [ownWorkout(workoutKey)],
+  days: [{ entryId, date, workoutKey }],
+});
+
+// The client's own entries: one today (started and logged) and one in the future, for X and for Y.
+async function buildOwnWorld(app: INestApplication): Promise<OwnWorld> {
+  const w = await buildWorld(app, 'active');
+  await call(app, w.clientY, {
+    method: 'post',
+    path: '/v1/me/consents',
+    body: { type: 'health_data', version: CONSENT_VERSIONS.health_data, granted: true },
+  }).expect(201);
+  const seed = async (client: Actor, workoutKey: string, todayId: string, futureId: string) => {
+    await call(app, client, {
+      method: 'post',
+      path: SCHEDULE_PATH,
+      body: {
+        blockTitle: 'Неделя',
+        workouts: [ownWorkout(workoutKey)],
+        days: [
+          { entryId: todayId, date: dayOffset(0), workoutKey },
+          { entryId: futureId, date: dayOffset(5), workoutKey },
+        ],
+      },
+    }).expect(201);
+    return (await startWithSet(app, client, todayId)).logId;
+  };
+  const own = { ownWorkoutX: randomUUID(), ownTodayX: randomUUID(), ownFutureX: randomUUID() };
+  const ownWorkoutY = randomUUID();
+  const ownTodayY = randomUUID();
+  const ownFutureY = randomUUID();
+  const ownLogX = await seed(w.clientX, own.ownWorkoutX, own.ownTodayX, own.ownFutureX);
+  const ownLogY = await seed(w.clientY, ownWorkoutY, ownTodayY, ownFutureY);
+  return { ...w, ...own, ownLogX, ownWorkoutY, ownTodayY, ownFutureY, ownLogY };
+}
+
+// Coach routes never carry the client's own plan, entries or logs.
+function verifyNoOwnLeak(res: request.Response, { w }: { w: OwnWorld }): void {
+  const text = JSON.stringify(res.body);
+  for (const id of [w.ownWorkoutX, w.ownFutureX, w.ownTodayX, w.ownLogX]) expect(text).not.toContain(id);
+}
+
+function ownPlanRows(): OwnRow[] {
+  return [
+    ...ownRowsOf(
+      'schedule own workouts',
+      () => ({ method: 'post', path: SCHEDULE_PATH, body: scheduleOf(randomUUID(), dayOffset(6), randomUUID()) }),
+      clientsOnlyOwn(CREATED, CREATED),
+      (res, { w, caller }) =>
+        expect(res.body.items).toEqual([expect.objectContaining({ linkId: null, coachId: null, clientId: callerId(w, caller), date: dayOffset(6) })]),
+    ),
+    ...ownRowsOf(
+      'schedule under the entry id of the own entry of client Y',
+      (w) => ({ method: 'post', path: SCHEDULE_PATH, body: scheduleOf(w.ownFutureY, dayOffset(6), randomUUID()) }),
+      clientsOnlyOwn(ENTRY_ID_CONFLICT, ENTRY_ID_CONFLICT),
+    ),
+    ...ownRowsOf(
+      'list own plans',
+      () => ({ method: 'get', path: '/v1/client/plans' }),
+      clientsOnlyOwn(OK, OK),
+      (res) => expect(res.body.items.filter((plan: { linkId: string | null }) => plan.linkId === null)).toHaveLength(1),
+    ),
+    ...ownRowsOf(
+      'move own entry of client X',
+      (w) => ({ method: 'patch', path: entryPath(w.ownFutureX), body: { date: dayOffset(6) } }),
+      clientsOnlyOwn(OK, NOT_FOUND),
+      (res) => expect(res.body).toMatchObject({ date: dayOffset(6) }),
+    ),
+    ...ownRowsOf(
+      'move own entry of client Y',
+      (w) => ({ method: 'patch', path: entryPath(w.ownFutureY), body: { date: dayOffset(6) } }),
+      clientsOnlyOwn(NOT_FOUND, OK),
+      (res) => expect(res.body).toMatchObject({ date: dayOffset(6) }),
+    ),
+    ...ownRowsOf(
+      'move own logged entry of client X',
+      (w) => ({ method: 'patch', path: entryPath(w.ownTodayX), body: { date: dayOffset(1) } }),
+      clientsOnlyOwn(ENTRY_LOGGED, NOT_FOUND),
+    ),
+    ...ownRowsOf(
+      'delete own entry of client X',
+      (w) => ({ method: 'delete', path: entryPath(w.ownFutureX) }),
+      clientsOnlyOwn(NO_CONTENT, NOT_FOUND),
+    ),
+    ...ownRowsOf(
+      'delete own entry of client Y',
+      (w) => ({ method: 'delete', path: entryPath(w.ownFutureY) }),
+      clientsOnlyOwn(NOT_FOUND, NO_CONTENT),
+    ),
+    ...ownRowsOf(
+      'delete own logged entry of client X',
+      (w) => ({ method: 'delete', path: entryPath(w.ownTodayX) }),
+      clientsOnlyOwn(ENTRY_LOGGED, NOT_FOUND),
+    ),
+    ...ownRowsOf(
+      'start a log on the own entry of client Y',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.ownFutureY } }),
+      clientsOnlyOwn(NOT_FOUND, ENTRY_NOT_TODAY),
+    ),
+    ...ownRowsOf(
+      'start a log on the own entry of client X',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.ownFutureX } }),
+      clientsOnlyOwn(ENTRY_NOT_TODAY, NOT_FOUND),
+    ),
+    ...ownRowsOf(
+      'read own log of client X',
+      (w) => ({ method: 'get', path: logPath(w.ownLogX) }),
+      clientsOnlyOwn(OK, NOT_FOUND),
+      (res, { w }) => expect(res.body).toMatchObject({ id: w.ownLogX, calendarEntryId: w.ownTodayX }),
+    ),
+    ...ownRowsOf(
+      'read own log of client Y',
+      (w) => ({ method: 'get', path: logPath(w.ownLogY) }),
+      clientsOnlyOwn(NOT_FOUND, OK),
+      (res, { w }) => expect(res.body).toMatchObject({ id: w.ownLogY, calendarEntryId: w.ownTodayY }),
+    ),
+    ...ownRowsOf('coach reads own log of linked client X', (w) => ({ method: 'get', path: coachLogPath(w.clientX, w.ownLogX) }), coachOwnWant),
+    ...ownRowsOf('coach reads own log of client Y', (w) => ({ method: 'get', path: coachLogPath(w.clientY, w.ownLogY) }), coachOwnWant),
+    ...ownRowsOf('coach reads plan of linked client X', (w) => ({ method: 'get', path: planPath(w.clientX) }), coachWant(OK), verifyNoOwnLeak),
+    ...ownRowsOf(
+      'coach lists calendar of linked client X',
+      (w) => ({ method: 'get', path: `${calendarPath(w.clientX)}?${dateRangeOf()}` }),
+      coachWant(OK),
+      verifyNoOwnLeak,
+    ),
+    ...ownRowsOf(
+      'coach reads status of linked client X',
+      (w) => coachDetailReq(w.clientX.id),
+      { ...GATES, coachA: OK, coachB: NOT_FOUND, clientX: FORBIDDEN_ROLE, clientY: FORBIDDEN_ROLE },
+      verifyNoOwnLeak,
+    ),
+    ...ownRowsOf(
+      'coach reads Today queue',
+      () => ({ method: 'get', path: '/v1/coach/today' }),
+      { ...GATES, coachA: OK, coachB: OK, clientX: FORBIDDEN_ROLE, clientY: FORBIDDEN_ROLE },
+      verifyNoOwnLeak,
+    ),
+    ...ownRowsOf('read own streak', () => ({ method: 'get', path: '/v1/client/progress/streak' }), clientsOnlyOwn(OK, OK), (res) =>
+      expect(res.body).toEqual({ streak: 0 }),
+    ),
+    ...ownRowsOf(
+      'hide own streak',
+      () => ({ method: 'patch', path: '/v1/me/preferences', body: { showStreak: false } }),
+      { ...GATES, coachA: FORBIDDEN_ROLE, coachB: FORBIDDEN_ROLE, clientX: OK, clientY: OK },
+      (res) => expect(res.body).toMatchObject({ role: 'client', showStreak: false }),
+    ),
+    ...ownRowsOf(
+      'invalid streak preference',
+      () => ({ method: 'patch', path: '/v1/me/preferences', body: { showStreak: 'no' } }),
+      { anon: UNAUTHENTICATED, noProfile: VALIDATION_FAILED, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED },
+    ),
+  ];
+}
+
 describe('IDOR and authorization matrix', () => {
   let app: INestApplication;
 
@@ -1318,6 +1522,20 @@ describe('IDOR and authorization matrix', () => {
       const zPlans = await call(app, w.clientZ, { method: 'get', path: '/v1/client/plans' }).expect(200);
       expect(xPlans.body.items.map((plan: { linkId: string }) => plan.linkId)).toEqual([w.linkX]);
       expect(zPlans.body.items.map((plan: { linkId: string }) => plan.linkId)).toEqual([w.linkZ]);
+    });
+  });
+
+  describe('own plans, entries and logs of the clients', () => {
+    let w: OwnWorld;
+
+    beforeEach(async () => {
+      w = await buildOwnWorld(app);
+    }, 30_000);
+
+    it.each(ownPlanRows())('$caller: $label', async (row) => {
+      const res = await call(app, callerOf(w, row.caller), row.req(w));
+      expectOutcome(res, resolve(row.want, 'active'));
+      if (res.status < 300) row.verify?.(res, { w, caller: row.caller });
     });
   });
 

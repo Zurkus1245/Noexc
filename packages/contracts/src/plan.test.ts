@@ -154,6 +154,10 @@ describe('PlanSchema', () => {
   it('rejects a negative version', () => {
     expect(PlanSchema.safeParse({ ...plan, version: -1 }).success).toBe(false);
   });
+
+  it('accepts the own plan of a client without a coach, with no link', () => {
+    expect(PlanSchema.parse({ ...plan, linkId: null }).linkId).toBeNull();
+  });
 });
 
 describe('PutPlanRequestSchema', () => {

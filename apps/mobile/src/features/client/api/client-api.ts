@@ -41,11 +41,18 @@ export const workoutLogQuery = (api: ApiClient, logId: string) =>
 
 export const workoutHistoryQueryKey = ['client', 'workout-history'] as const;
 export const strengthQueryKey = ['client', 'strength'] as const;
+export const streakQueryKey = ['client', 'streak'] as const;
 
 export const workoutHistoryQuery = (api: ApiClient, range: CalendarRange) =>
   queryOptions({
     queryKey: [...workoutHistoryQueryKey, range.from, range.to],
     queryFn: () => api.client.listWorkoutHistory(range),
+  });
+
+export const streakQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: streakQueryKey,
+    queryFn: () => api.client.getStreak(),
   });
 
 export const strengthQuery = (api: ApiClient, range: CalendarRange) =>

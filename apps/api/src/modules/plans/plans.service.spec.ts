@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PlanContent, User } from '@noexcuse/contracts';
+import type { PlanContent, User, Workout } from '@noexcuse/contracts';
 import type { AccessPolicy } from '../coaching/access-policy.service';
 import { type Db, PlansRepository } from './plans.repository';
 import { PlansService } from './plans.service';
@@ -12,30 +12,46 @@ const COACH: User = {
   timezone: 'Europe/Berlin',
   createdAt: '2026-01-01T00:00:00.000Z',
 };
-const CLIENT_ID = '22222222-2222-4222-8222-222222222222';
+const CLIENT: User = { ...COACH, id: '22222222-2222-4222-8222-222222222222', role: 'client' };
+const CLIENT_ID = CLIENT.id;
 const LINK_ID = '33333333-3333-4333-8333-333333333333';
 const WORKOUT_KEY = '44444444-4444-4444-8444-444444444444';
 const OTHER_KEY = '55555555-5555-4555-8555-555555555555';
 const ENTRY_ID = '66666666-6666-4666-8666-666666666666';
+const OTHER_ENTRY_ID = '77777777-7777-4777-8777-777777777777';
 const NOW = new Date('2026-11-21T10:00:00.000Z');
+
+const workout = (key: string): Workout => ({
+  key,
+  title: 'Push',
+  exercises: [
+    { key: '88888888-8888-4888-8888-888888888888', name: 'Bench', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null },
+  ],
+});
 
 const content = (...workoutKeys: string[]): PlanContent => ({
   blocks: [
     {
-      key: '77777777-7777-4777-8777-777777777777',
+      key: '99999999-9999-4999-8999-999999999999',
       title: 'Block',
-      workouts: workoutKeys.map((key) => ({
-        key,
-        title: 'Push',
-        exercises: [
-          { key: '88888888-8888-4888-8888-888888888888', name: 'Bench', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null },
-        ],
-      })),
+      workouts: workoutKeys.map(workout),
     },
   ],
 });
 
 const link = { id: LINK_ID, coachId: COACH.id, client: { id: CLIENT_ID, timezone: 'Europe/Berlin' } };
+
+// A stored calendar entry; linkId null is the client's own entry (ADR 0014).
+const storedEntry = (overrides: Partial<{ id: string; linkId: string | null; date: Date; workoutKey: string }> = {}) => ({
+  id: ENTRY_ID,
+  linkId: LINK_ID as string | null,
+  clientId: CLIENT_ID,
+  date: new Date('2026-11-22T00:00:00.000Z'),
+  workoutKey: WORKOUT_KEY,
+  createdAt: NOW,
+  updatedAt: NOW,
+  ...overrides,
+});
 
 // Only the collaborators a test exercises are stubbed; the transaction runs its work with a placeholder client.
 function buildService(
@@ -45,20 +61,28 @@ function buildService(
     transaction: vi.fn(async (work: (tx: Db) => Promise<unknown>) => work({} as Db)),
     currentVersion: vi.fn(async () => null),
     currentVersions: vi.fn(async () => []),
-    scheduledWorkoutKeys: vi.fn(async () => []),
+    workoutKeysFrom: vi.fn(async () => []),
     insertVersion: vi.fn(async (_tx: Db, data: { version: number; content: PlanContent }) => ({
       version: data.version,
       content: data.content,
       createdAt: NOW,
     })),
     findEntry: vi.fn(async () => null),
-    findEntryOfLink: vi.fn(async () => null),
+    findEntriesByIds: vi.fn(async () => []),
+    findEntryOfOwner: vi.fn(async () => null),
+    findOwnEntryOnDate: vi.fn(async () => null),
+    listOwnEntriesOnDates: vi.fn(async () => []),
     createEntry: vi.fn(),
     moveEntry: vi.fn(async () => 1),
     deleteEntry: vi.fn(async () => 1),
+    deleteOwnEntriesOnDates: vi.fn(async () => undefined),
     ...overrides.repo,
   };
-  const access = { assertClientAccess: vi.fn(async () => link), assertClientAccessLocked: vi.fn(async () => link) };
+  const access = {
+    assertClientAccess: vi.fn(async () => link),
+    assertClientAccessLocked: vi.fn(async () => link),
+    assertOwnWritableLocked: vi.fn(async () => undefined),
+  };
   const clock = { now: () => overrides.now ?? NOW };
   const logs = { findByEntries: vi.fn(async () => new Map<string, EntryLogState>(overrides.logs ?? [])) };
   const service = new PlansService(
@@ -67,7 +91,7 @@ function buildService(
     clock,
     logs,
   );
-  return { service, repo, access };
+  return { service, repo, access, logs };
 }
 
 describe('PlansService.putPlan', () => {
@@ -102,14 +126,17 @@ describe('PlansService.putPlan', () => {
     const plan = await service.putPlan(COACH, CLIENT_ID, { baseVersion: 0, content: content(WORKOUT_KEY) });
 
     expect(plan).toMatchObject({ linkId: LINK_ID, clientId: CLIENT_ID, version: 1 });
-    expect(repo.insertVersion).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ version: 1, createdById: COACH.id }));
+    expect(repo.insertVersion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ owner: { linkId: LINK_ID }, version: 1, createdById: COACH.id }),
+    );
   });
 
   it('answers WORKOUT_SCHEDULED listing each scheduled key that the new version drops', async () => {
     const { service, repo } = buildService({
       repo: {
         currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
-        scheduledWorkoutKeys: vi.fn(async () => [WORKOUT_KEY, OTHER_KEY]),
+        workoutKeysFrom: vi.fn(async () => [WORKOUT_KEY, OTHER_KEY]),
       },
     });
 
@@ -174,7 +201,7 @@ describe('PlansService calendar writes', () => {
     const { service, repo } = buildService({
       now: new Date('2026-11-21T23:30:00.000Z'),
       repo: {
-        createEntry: vi.fn(async (_tx: Db, data: { id: string; linkId: string; clientId: string; date: Date; workoutKey: string }) => ({
+        createEntry: vi.fn(async (_tx: Db, data: { id: string; linkId: string | null; clientId: string; date: Date; workoutKey: string }) => ({
           ...data,
           createdAt: NOW,
           updatedAt: NOW,
@@ -193,22 +220,11 @@ describe('PlansService calendar writes', () => {
     const { service } = buildService({
       repo: {
         currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
-        findEntry: vi.fn(async () => ({ id: ENTRY_ID, linkId: '99999999-9999-4999-8999-999999999999' })),
+        findEntry: vi.fn(async () => storedEntry({ linkId: '99999999-9999-4999-8999-999999999999' })),
       },
     });
 
     await expect(service.createEntry(COACH, CLIENT_ID, entryBody)).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
-  });
-
-  const storedEntry = (overrides: Partial<{ linkId: string; date: Date; workoutKey: string }> = {}) => ({
-    id: ENTRY_ID,
-    linkId: LINK_ID,
-    clientId: CLIENT_ID,
-    date: new Date('2026-11-22T00:00:00.000Z'),
-    workoutKey: WORKOUT_KEY,
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...overrides,
   });
 
   it('answers ENTRY_ID_CONFLICT when the entry id holds another date or workout', async () => {
@@ -254,7 +270,7 @@ describe('PlansService calendar writes', () => {
     const { service, repo } = buildService({
       repo: {
         currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
-        findEntryOfLink: vi.fn(async () => storedEntry()),
+        findEntryOfOwner: vi.fn(async () => storedEntry()),
         moveEntry: vi.fn(async () => 0),
       },
     });
@@ -263,12 +279,12 @@ describe('PlansService calendar writes', () => {
       status: 404,
       code: 'NOT_FOUND',
     });
-    expect(repo.moveEntry).toHaveBeenCalledWith(expect.anything(), ENTRY_ID, LINK_ID, expect.any(Date));
+    expect(repo.moveEntry).toHaveBeenCalledWith(expect.anything(), ENTRY_ID, { linkId: LINK_ID }, expect.any(Date));
   });
 
   it('answers 404 when the entry is deleted between the read and the delete', async () => {
     const { service } = buildService({
-      repo: { findEntryOfLink: vi.fn(async () => storedEntry()), deleteEntry: vi.fn(async () => 0) },
+      repo: { findEntryOfOwner: vi.fn(async () => storedEntry()), deleteEntry: vi.fn(async () => 0) },
     });
 
     await expect(service.deleteEntry(COACH, CLIENT_ID, ENTRY_ID)).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
@@ -277,18 +293,10 @@ describe('PlansService calendar writes', () => {
 
 // Regression: past entries could be moved or deleted, and they pinned their workouts in the plan forever.
 describe('PlansService keeps history fixed', () => {
-  const pastEntry = {
-    id: ENTRY_ID,
-    linkId: LINK_ID,
-    clientId: CLIENT_ID,
-    date: new Date('2026-11-20T00:00:00.000Z'),
-    workoutKey: WORKOUT_KEY,
-    createdAt: NOW,
-    updatedAt: NOW,
-  };
+  const pastEntry = storedEntry({ date: new Date('2026-11-20T00:00:00.000Z') });
 
   it('answers ENTRY_IN_PAST when moving an entry dated before the client today', async () => {
-    const { service, repo } = buildService({ repo: { findEntryOfLink: vi.fn(async () => pastEntry) } });
+    const { service, repo } = buildService({ repo: { findEntryOfOwner: vi.fn(async () => pastEntry) } });
 
     await expect(service.moveEntry(COACH, CLIENT_ID, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
       status: 409,
@@ -298,7 +306,7 @@ describe('PlansService keeps history fixed', () => {
   });
 
   it('answers ENTRY_IN_PAST when deleting an entry dated before the client today', async () => {
-    const { service, repo } = buildService({ repo: { findEntryOfLink: vi.fn(async () => pastEntry) } });
+    const { service, repo } = buildService({ repo: { findEntryOfOwner: vi.fn(async () => pastEntry) } });
 
     await expect(service.deleteEntry(COACH, CLIENT_ID, ENTRY_ID)).rejects.toMatchObject({ status: 409, code: 'ENTRY_IN_PAST' });
     expect(repo.deleteEntry).not.toHaveBeenCalled();
@@ -309,7 +317,116 @@ describe('PlansService keeps history fixed', () => {
 
     await service.putPlan(COACH, CLIENT_ID, { baseVersion: 0, content: content(OTHER_KEY) });
 
-    expect(repo.scheduledWorkoutKeys).toHaveBeenCalledWith(LINK_ID, new Date('2026-11-21T00:00:00.000Z'), expect.anything());
+    expect(repo.workoutKeysFrom).toHaveBeenCalledWith({ linkId: LINK_ID }, new Date('2026-11-21T00:00:00.000Z'), expect.anything());
+  });
+});
+
+describe('PlansService own calendar (linkId null)', () => {
+  // Today is Saturday 2026-11-21 in Berlin; the current week starts Monday 2026-11-16 and self entries reach 2026-11-29.
+  const ownEntry = storedEntry({ linkId: null, date: new Date('2026-11-23T00:00:00.000Z') });
+  const schedule = {
+    blockTitle: 'Week',
+    workouts: [workout(WORKOUT_KEY)],
+    days: [{ entryId: ENTRY_ID, date: '2026-11-23', workoutKey: WORKOUT_KEY }],
+  };
+
+  it('answers DAY_OCCUPIED when the client moves an entry onto a day that already has an own entry', async () => {
+    const { service, access, repo } = buildService({
+      repo: {
+        findEntryOfOwner: vi.fn(async () => ownEntry),
+        currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
+        findOwnEntryOnDate: vi.fn(async () => storedEntry({ id: OTHER_ENTRY_ID, linkId: null })),
+      },
+    });
+
+    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
+      status: 409,
+      code: 'DAY_OCCUPIED',
+    });
+    expect(access.assertOwnWritableLocked).toHaveBeenCalledWith(expect.anything(), CLIENT_ID, null);
+    expect(repo.moveEntry).not.toHaveBeenCalled();
+  });
+
+  it('answers ENTRY_IN_PAST for an own entry dated before the week of today', async () => {
+    const { service } = buildService({
+      repo: { findEntryOfOwner: vi.fn(async () => storedEntry({ linkId: null, date: new Date('2026-11-13T00:00:00.000Z') })) },
+    });
+
+    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
+      status: 409,
+      code: 'ENTRY_IN_PAST',
+    });
+  });
+
+  it('answers VALIDATION_FAILED when an own entry moves beyond the self-schedule window', async () => {
+    const { service } = buildService({
+      repo: {
+        findEntryOfOwner: vi.fn(async () => ownEntry),
+        currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
+      },
+    });
+
+    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-12-10' })).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      errors: [{ path: 'date' }],
+    });
+  });
+
+  it('answers ENTRY_IN_PAST when the client deletes an own entry dated before today', async () => {
+    const { service, repo } = buildService({
+      repo: { findEntryOfOwner: vi.fn(async () => storedEntry({ linkId: null, date: new Date('2026-11-20T00:00:00.000Z') })) },
+    });
+
+    await expect(service.deleteOwnEntry(CLIENT, ENTRY_ID)).rejects.toMatchObject({ status: 409, code: 'ENTRY_IN_PAST' });
+    expect(repo.deleteEntry).not.toHaveBeenCalled();
+  });
+
+  it('answers ENTRY_LOGGED when a scheduled day already holds an own entry with a log', async () => {
+    const { service, repo } = buildService({
+      repo: { listOwnEntriesOnDates: vi.fn(async () => [ownEntry]) },
+      logs: [[ENTRY_ID, { id: 'log', status: 'in_progress', done: false, setCount: 1, workout: workout(WORKOUT_KEY), blockTitle: 'Week' }]],
+    });
+
+    await expect(service.scheduleOwnWorkouts(CLIENT, schedule)).rejects.toMatchObject({ status: 409, code: 'ENTRY_LOGGED' });
+    expect(repo.insertVersion).not.toHaveBeenCalled();
+  });
+
+  it('answers VALIDATION_FAILED when a day of the schedule is outside the self-schedule window', async () => {
+    const { service, repo } = buildService();
+
+    const outside ={ ...schedule, days: [{ entryId: ENTRY_ID, date: '2026-12-10', workoutKey: WORKOUT_KEY }] };
+
+    await expect(service.scheduleOwnWorkouts(CLIENT, outside)).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      errors: [{ path: 'days' }],
+    });
+    expect(repo.insertVersion).not.toHaveBeenCalled();
+  });
+
+  it('answers the stored entries without a new plan version when a repeated schedule matches them', async () => {
+    const { service, repo } = buildService({
+      repo: {
+        findEntriesByIds: vi.fn(async () => [ownEntry]),
+        currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
+      },
+    });
+
+    const result = await service.scheduleOwnWorkouts(CLIENT, schedule);
+
+    expect(result.items).toMatchObject([{ id: ENTRY_ID, linkId: null, coachId: null, date: '2026-11-23', dayStatus: 'not_marked' }]);
+    expect(repo.insertVersion).not.toHaveBeenCalled();
+    expect(repo.deleteOwnEntriesOnDates).not.toHaveBeenCalled();
+  });
+
+  it('answers ENTRY_ID_CONFLICT when a schedule id is used by another row', async () => {
+    const { service, repo } = buildService({
+      repo: { findEntriesByIds: vi.fn(async () => [storedEntry({ linkId: LINK_ID })]) },
+    });
+
+    await expect(service.scheduleOwnWorkouts(CLIENT, schedule)).rejects.toMatchObject({ status: 409, code: 'ENTRY_ID_CONFLICT' });
+    expect(repo.insertVersion).not.toHaveBeenCalled();
   });
 });
 
@@ -319,7 +436,12 @@ describe('PlansService.onLinksClosed', () => {
     const deleteEntries = vi.fn(async () => undefined);
     const repo = { listFutureEntryIds, deleteEntries } as unknown as PlansRepository;
     const logs = {
-      findByEntries: vi.fn(async () => new Map([['entry-logged', { id: 'log', status: 'in_progress' as const, done: false, setCount: 1 }]])),
+      findByEntries: vi.fn(
+        async () =>
+          new Map([
+            ['entry-logged', { id: 'log', status: 'in_progress' as const, done: false, setCount: 1, workout: workout(WORKOUT_KEY), blockTitle: null }],
+          ]),
+      ),
     };
     const service = new PlansService(repo, {} as AccessPolicy, { now: () => new Date('2026-11-21T23:00:00.000Z') }, logs);
     const tx = {} as Db;

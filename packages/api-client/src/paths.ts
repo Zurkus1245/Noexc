@@ -5,17 +5,20 @@ export const API_PATHS = {
   meExport: '/v1/me/export',
   meSurvey: '/v1/me/survey',
   meCoachProfile: '/v1/me/coach-profile',
+  mePreferences: '/v1/me/preferences',
   invites: '/v1/invites',
   invitesRedeem: '/v1/invites/redeem',
   coachClients: '/v1/coach/clients',
   clientLinks: '/v1/client/links',
   clientCalendar: '/v1/client/calendar',
+  clientSchedule: '/v1/client/calendar/schedule',
   clientPlans: '/v1/client/plans',
   clientWorkoutLogs: '/v1/client/workout-logs',
   clientNutrition: '/v1/client/nutrition',
   clientBody: '/v1/client/body',
   clientProgress: '/v1/client/progress',
   clientStrength: '/v1/client/progress/strength',
+  clientStreak: '/v1/client/progress/streak',
   coachToday: '/v1/coach/today',
   foodSearch: '/v1/foods/search',
   clientFoods: '/v1/client/foods',
@@ -44,6 +47,8 @@ export const coachCalendarEntryPath = (clientId: string, entryId: string): strin
 
 export const coachWorkoutLogPath = (clientId: string, logId: string): string =>
   `${coachClientPath(clientId)}/workout-logs/${logId}`;
+
+export const clientCalendarEntryPath = (entryId: string): string => `${API_PATHS.clientCalendar}/${entryId}`;
 
 export const workoutLogPath = (logId: string): string => `${API_PATHS.clientWorkoutLogs}/${logId}`;
 
