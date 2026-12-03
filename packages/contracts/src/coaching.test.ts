@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CoachClientDetailSchema, ClientLinksPageSchema, CoachClientSchema } from './coaching';
+import {
+  CoachClientDetailSchema,
+  CoachClientsQuerySchema,
+  ClientFlagSchema,
+  ClientLinksPageSchema,
+  CoachClientSchema,
+  SetClientFlagRequestSchema,
+} from './coaching';
 
 const ID = '123e4567-e89b-42d3-a456-426614174000';
 const OTHER_ID = '223e4567-e89b-42d3-a456-426614174000';
@@ -19,6 +26,7 @@ const clientLink = {
   id: ID,
   coachId: OTHER_ID,
   coachDisplayName: 'Coach',
+  coachSpecializations: ['strength'],
   status: 'paused',
   createdAt: CREATED_AT,
 };
@@ -28,6 +36,7 @@ describe('CoachClientDetailSchema', () => {
     const parsed = CoachClientDetailSchema.parse({
       link,
       client: { id: ID, displayName: 'Ada', timezone: 'Europe/Berlin' },
+      flag: null,
     });
 
     expect(parsed.client.timezone).toBe('Europe/Berlin');
@@ -71,5 +80,30 @@ describe('ClientLinksPageSchema', () => {
     });
 
     expect(items[0]?.status).toBe('unknown');
+  });
+});
+
+describe('client flag and coach client filters', () => {
+  it('trims the flag and refuses an empty or over-long one', () => {
+    expect(ClientFlagSchema.parse('  Колено  ')).toBe('Колено');
+    expect(ClientFlagSchema.safeParse('   ').success).toBe(false);
+    expect(ClientFlagSchema.safeParse('я'.repeat(81)).success).toBe(false);
+  });
+
+  it('accepts a null flag to clear it and rejects a missing text key', () => {
+    expect(SetClientFlagRequestSchema.parse({ text: null })).toEqual({ text: null });
+    expect(SetClientFlagRequestSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('parses the list filters and rejects unknown statuses and empty searches', () => {
+    expect(CoachClientsQuerySchema.parse({ status: 'paused', q: ' Анна ' })).toMatchObject({ status: 'paused', q: 'Анна' });
+    expect(CoachClientsQuerySchema.safeParse({ status: 'ended' }).success).toBe(false);
+    expect(CoachClientsQuerySchema.safeParse({ q: '   ' }).success).toBe(false);
+    expect(CoachClientsQuerySchema.parse({})).toMatchObject({ limit: 20 });
+  });
+
+  it('keeps the coach detail flag nullable', () => {
+    const detail = { link, client: { id: ID, displayName: 'Ada', timezone: 'Europe/Berlin' }, flag: null };
+    expect(CoachClientDetailSchema.parse(detail).flag).toBeNull();
   });
 });

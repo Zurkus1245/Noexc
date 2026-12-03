@@ -401,6 +401,35 @@ export const en = {
   'coach.stepRest': "rest",
   'coach.stepRestUnit': "s",
 
+
+  // stage4:coach-profile — keys for this area go below this line.
+  'coachProfile.title': 'Specialization',
+  'coachProfile.hint': 'Up to three directions. The client sees them.',
+  'coachProfile.selected': 'Selected {count} of 3',
+  'coachProfile.maxReached': 'Three directions at most',
+  'coachProfile.experience': 'Experience',
+  'coachProfile.experienceHint': 'years of coaching',
+  'coachProfile.yearsUnit': 'yrs',
+  'coachProfile.save': 'Save',
+  'coachProfile.spec.strength': 'Strength',
+  'coachProfile.spec.weight_loss': 'Weight loss',
+  'coachProfile.spec.muscle_gain': 'Muscle gain',
+  'coachProfile.spec.rehab': 'Rehab',
+  'coachProfile.spec.functional': 'Functional',
+  'coachProfile.spec.nutrition': 'Nutrition',
+  'flag.title': 'Client flag',
+  'flag.hint': 'An injury or a limit, up to 80 characters. It stays in Today until cleared.',
+  'flag.placeholder': 'For example, knee pain',
+  'flag.set': 'Set flag',
+  'flag.save': 'Save flag',
+  'flag.banner': 'Take into account in the plan',
+  'flag.clear': 'Clear',
+  'flag.todayHint': 'Change the exercises this week',
+  'coachClients.active': 'Active',
+  'coachClients.paused': 'Paused',
+  'coachClients.search': 'Search by name',
+  'coachClients.noMatches': 'Nobody found. Reset the filter or the search.',
+
 } as const;
 
 export type MessageKey = keyof typeof en;

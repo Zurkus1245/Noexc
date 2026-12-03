@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { User } from '@noexcuse/contracts';
+import type { CoachSpecialization, User } from '@noexcuse/contracts';
 import { ApiError } from '../../../common/errors/api-error';
 import { SessionRepository } from './session.repository';
 import { toUser } from './user.mapper';
@@ -7,7 +7,8 @@ import { toUser } from './user.mapper';
 const FORBIDDEN_STATUS = 403;
 
 // Display fields of any user. Safe to show to a party of a link; never includes the auth subject.
-export type PublicProfile = { id: string; displayName: string; timezone: string };
+// specializations: a coach's directions (empty for clients); shown to the clients of a link.
+export type PublicProfile = { id: string; displayName: string; timezone: string; specializations: CoachSpecialization[] };
 
 // The answer whenever the authenticated caller no longer has a profile, including after deleting it mid-request.
 export const profileRequired = (): ApiError => new ApiError(FORBIDDEN_STATUS, 'PROFILE_REQUIRED', 'Create a profile first');

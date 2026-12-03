@@ -3,6 +3,7 @@ export const API_PATHS = {
   me: '/v1/me',
   meConsents: '/v1/me/consents',
   meExport: '/v1/me/export',
+  meCoachProfile: '/v1/me/coach-profile',
   invites: '/v1/invites',
   invitesRedeem: '/v1/invites/redeem',
   coachClients: '/v1/coach/clients',
@@ -24,6 +25,8 @@ export type LinkAction = 'pause' | 'resume' | 'end';
 
 // Ids are validated as UUIDs by the caller before they reach a path.
 export const coachClientPath = (clientId: string): string => `${API_PATHS.coachClients}/${clientId}`;
+
+export const coachClientFlagPath = (clientId: string): string => `${coachClientPath(clientId)}/flag`;
 
 export const coachPlanPath = (clientId: string): string => `${coachClientPath(clientId)}/plan`;
 

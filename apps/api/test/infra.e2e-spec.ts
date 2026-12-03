@@ -189,8 +189,8 @@ describe('database constraints', () => {
 
   it('allows one open link per coach and client, and a new one once the previous link ended', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-c', role: 'coach', displayName: 'C', timezone: 'UTC' } })).id;
-    const clientId = (await prisma.user.create({ data: { authSubject: 'client-c', role: 'client', displayName: 'K', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-c', role: 'coach', displayName: 'C', searchName: 'c', timezone: 'UTC' } })).id;
+    const clientId = (await prisma.user.create({ data: { authSubject: 'client-c', role: 'client', displayName: 'K', searchName: 'k', timezone: 'UTC' } })).id;
     await prisma.coachClient.create({ data: { coachId, clientId, status: 'active' } });
 
     await expect(prisma.coachClient.create({ data: { coachId, clientId, status: 'paused' } })).rejects.toMatchObject({ code: 'P2002' });
@@ -204,7 +204,7 @@ describe('database constraints', () => {
 
   it('keeps a party only on ended links: an open link cannot lose its coach or client', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-p', role: 'coach', displayName: 'P', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-p', role: 'coach', displayName: 'P', searchName: 'p', timezone: 'UTC' } })).id;
 
     // The pg adapter reports CHECK violations as the generic database error P2039 (not a unique violation).
     await expect(prisma.coachClient.create({ data: { coachId, clientId: null, status: 'active' } })).rejects.toMatchObject({
@@ -227,7 +227,7 @@ describe('database constraints', () => {
 
   it('never stores two invites with the same code hash', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-i', role: 'coach', displayName: 'I', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-i', role: 'coach', displayName: 'I', searchName: 'i', timezone: 'UTC' } })).id;
     const data = { coachId, codeHash: 'c'.repeat(64), expiresAt: new Date(Date.now() + HOUR_MS) };
     await prisma.invite.create({ data });
 

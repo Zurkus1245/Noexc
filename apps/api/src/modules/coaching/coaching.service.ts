@@ -4,8 +4,10 @@ import {
   type ClientLinksPage,
   type CoachClient,
   type CoachClientDetail,
+  type ClientFlagResponse,
   type ClientStatus,
   type CoachClientPage,
+  type CoachClientsQuery,
   type CreateInviteResponse,
   type LocalDate,
   type PageQuery,
@@ -22,6 +24,7 @@ import {
   inviteExpiresAt,
   inviteState,
   missingRequiredForRedeem,
+  normalizeSearchName,
   transitionLink as decideLinkTransition,
 } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
@@ -32,13 +35,13 @@ import { parseOrThrow } from '../../common/validation/zod-validation.pipe';
 import { RateLimiter } from '../../infra/rate-limit/rate-limiter.service';
 import { ConsentService } from '../consent/consent.service';
 import { profileRequired, SessionService } from '../auth/session/session.service';
-import type { Db } from './coaching.repository';
+import type { ClientListFilter, Db } from './coaching.repository';
 import { CoachingRepository } from './coaching.repository';
 import { AccessPolicy } from './access-policy.service';
 import { ProductEvents } from '../../infra/product-events/product-events.service';
 import { LINK_LIFECYCLE_HOOK, type LinkLifecycleHook } from './link-lifecycle';
 import { CLIENT_ACTIVITY_READER, type ClientActivityReader } from './client-activity';
-import { toClientLinkSummary, toClientSummary, toCoachClient, toOwnInvite } from './coaching.mapper';
+import { toClientLinkSummary, toClientSummary, toCoachClient, toExportedLink, toOwnInvite } from './coaching.mapper';
 import { type LinkCursor, decodeCursor, encodeCursor } from './pagination';
 import { type InviteCodeGenerator, INVITE_CODE_GENERATOR, hashInviteCode } from './invite-code';
 
@@ -48,11 +51,16 @@ const CONFLICT_STATUS = 409;
 // Upper bound on batches one list request reads while skipping clients who withdrew coach_access.
 export const MAX_LINK_SCAN_BATCHES = 5;
 
-// Reasons that put a client into the Today queue, in display order (misses first).
+// Reasons that put a client into the Today queue, in display order (misses first). A flagged client with any other
+// status sits after them.
 const QUEUE_ORDER: readonly ClientStatus[] = ['missed', 'waiting_plan'];
 const QUEUE_STATUSES: ReadonlySet<ClientStatus> = new Set(QUEUE_ORDER);
+const queueRank = (status: ClientStatus): number => {
+  const index = QUEUE_ORDER.indexOf(status);
+  return index === -1 ? QUEUE_ORDER.length : index;
+};
 const byQueueOrder = (a: TodayQueueItem, b: TodayQueueItem): number =>
-  QUEUE_ORDER.indexOf(a.clientStatus) - QUEUE_ORDER.indexOf(b.clientStatus) || a.displayName.localeCompare(b.displayName);
+  queueRank(a.clientStatus) - queueRank(b.clientStatus) || a.displayName.localeCompare(b.displayName);
 
 type OpenLinkRow = Awaited<ReturnType<CoachingRepository['listOpenLinksOfCoach']>>[number];
 
@@ -133,10 +141,11 @@ export class CoachingService {
     }
   }
 
-  async listClients(coach: User, query: PageQuery): Promise<CoachClientPage> {
+  async listClients(coach: User, query: CoachClientsQuery): Promise<CoachClientPage> {
     assertRole(coach, 'coach');
     const after = query.cursor === undefined ? null : decodeCursor(query.cursor);
-    const page = await this.visibleLinkPage(coach.id, after, query.limit);
+    const filter = { status: query.status, nameKey: query.q === undefined ? undefined : normalizeSearchName(query.q) };
+    const page = await this.visibleLinkPage(coach.id, after, query.limit, filter);
     const clients = await this.session.findPublicProfiles(presentIds(page.items.map((row) => row.clientId)));
     const statuses = await this.statusesOf(page.items, clients);
     return {
@@ -149,8 +158,9 @@ export class CoachingService {
     };
   }
 
-  // "Today — who needs a reaction": every visible client with a miss or without a plan ahead, misses first.
-  // Computed live on each request, so the answer is never a stale stored counter.
+  // "Today — who needs a reaction": every visible client with a miss, without a plan ahead, or with a flag; misses first.
+  // Computed live on each request, so the answer is never a stale stored counter. A client whose training status the
+  // coach may not see (health_data withdrawn) has no status to show, so the queue omits them even when flagged.
   async todayQueue(coach: User): Promise<TodayQueueResponse> {
     assertRole(coach, 'coach');
     const links = await this.access.filterVisibleLinks(coach.id, await this.repo.listAllOpenLinksOfCoach(coach.id));
@@ -159,10 +169,30 @@ export class CoachingService {
     const items = links.flatMap((row) => {
       const client = row.clientId === null ? undefined : clients.get(row.clientId);
       const status = statuses.get(row.id);
-      if (client === undefined || status === undefined || !QUEUE_STATUSES.has(status.clientStatus)) return [];
-      return [{ clientId: client.id, displayName: client.displayName, clientStatus: status.clientStatus, since: status.since }];
+      if (client === undefined || status === undefined) return [];
+      if (!QUEUE_STATUSES.has(status.clientStatus) && row.flag === null) return [];
+      return [
+        {
+          clientId: client.id,
+          displayName: client.displayName,
+          clientStatus: status.clientStatus,
+          since: status.since,
+          flag: row.flag,
+        },
+      ];
     });
     return { items: items.sort(byQueueOrder) };
+  }
+
+  // Coach-only note on a client's link. It names injuries, so it is health data: written and read only while the client's
+  // health consent is valid, erased when the link ends (repository), and part of the client's export.
+  async setClientFlag(coach: User, clientId: string, text: string | null): Promise<ClientFlagResponse> {
+    assertRole(coach, 'coach');
+    return this.repo.transaction(async (tx) => {
+      const link = await this.access.assertClientAccessLocked(tx, { id: coach.id, role: 'coach' }, clientId, 'health');
+      await this.repo.updateLink(tx, link.id, { flag: text });
+      return { flag: text };
+    });
   }
 
   // Client status per link, only for clients whose health data the coach may see (training status is health data).
@@ -198,11 +228,12 @@ export class CoachingService {
     coachId: string,
     after: LinkCursor | null,
     limit: number,
+    filter: ClientListFilter,
   ): Promise<{ items: OpenLinkRow[]; next: LinkCursor | null }> {
     const items: OpenLinkRow[] = [];
     let cursor = after;
     for (let batch = 1; ; batch += 1) {
-      const rows = await this.repo.listOpenLinksOfCoach(coachId, cursor, limit);
+      const rows = await this.repo.listOpenLinksOfCoach(coachId, cursor, limit, filter);
       const visible = new Set((await this.access.filterVisibleLinks(coachId, rows)).map((row) => row.id));
       for (const row of rows) {
         cursor = cursorOf(row);
@@ -219,9 +250,11 @@ export class CoachingService {
   async getClientDetail(coach: User, clientId: string): Promise<CoachClientDetail> {
     assertRole(coach, 'coach');
     const link = await this.access.assertClientAccess({ id: coach.id, role: 'coach' }, clientId, 'profile');
+    const healthVisible = await this.access.healthVisibleClients([clientId]);
     return {
       link: toCoachClient(link),
       client: { id: link.client.id, displayName: link.client.displayName, timezone: link.client.timezone },
+      flag: healthVisible.has(clientId) ? link.flag : null,
     };
   }
 
@@ -253,7 +286,7 @@ export class CoachingService {
       const transition = decideLinkTransition(current.status, action, actor);
       if (!transition.ok) throw invalidTransition();
 
-      const endedFields = transition.status === 'ended' ? { endedAt: this.clock.now(), endedBy: actor } : {};
+      const endedFields = transition.status === 'ended' ? { endedAt: this.clock.now(), endedBy: actor, flag: null } : {};
       const updated = await this.repo.updateLink(tx, linkId, { status: transition.status, ...endedFields });
       // Ending the link and dropping its future calendar entries commit together, or neither does.
       if (transition.status === 'ended') {
@@ -285,7 +318,7 @@ export class CoachingService {
 
   async exportAccountData(userId: string): Promise<Pick<AccountExport, 'links' | 'invites'>> {
     const [links, invites] = await Promise.all([this.repo.listLinksOf(userId), this.repo.listInvitesOf(userId)]);
-    return { links: links.map(toCoachClient), invites: invites.map(toOwnInvite) };
+    return { links: links.map((row) => toExportedLink(row, userId)), invites: invites.map(toOwnInvite) };
   }
 
   private async timezoneOf(clientId: string | null): Promise<string> {

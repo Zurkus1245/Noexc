@@ -9,12 +9,41 @@ export const DISPLAY_NAME_MIN_LENGTH = 1;
 export const DISPLAY_NAME_MAX_LENGTH = 80;
 export const DisplayNameSchema = z.string().trim().min(DISPLAY_NAME_MIN_LENGTH).max(DISPLAY_NAME_MAX_LENGTH);
 
+// Stable codes; labels live in the mobile i18n (stage4:coach-profile). The six directions of the trainer mockup.
+export const COACH_SPECIALIZATIONS = ['strength', 'weight_loss', 'muscle_gain', 'rehab', 'functional', 'nutrition'] as const;
+export const CoachSpecializationSchema = z.enum(COACH_SPECIALIZATIONS);
+export type CoachSpecialization = z.infer<typeof CoachSpecializationSchema>;
+
+export const COACH_SPECIALIZATIONS_MAX = 3;
+export const COACH_EXPERIENCE_MAX_YEARS = 40;
+
+export const CoachProfileSchema = z.object({
+  specializations: z
+    .array(CoachSpecializationSchema)
+    .min(1)
+    .max(COACH_SPECIALIZATIONS_MAX)
+    .refine((values) => new Set(values).size === values.length, { error: 'Specializations must be unique' }),
+  experienceYears: z.number().int().min(0).max(COACH_EXPERIENCE_MAX_YEARS),
+});
+export type CoachProfile = z.infer<typeof CoachProfileSchema>;
+
+// As read from the API: a direction added later must not stop an older app from reading the profile.
+export const CoachSpecializationViewSchema = tolerantEnum(COACH_SPECIALIZATIONS);
+export type CoachSpecializationView = z.infer<typeof CoachSpecializationViewSchema>;
+export const CoachProfileViewSchema = z.object({
+  specializations: z.array(CoachSpecializationViewSchema),
+  experienceYears: z.number().int().min(0),
+});
+export type CoachProfileView = z.infer<typeof CoachProfileViewSchema>;
+
 export const UserSchema = z.object({
   id: UuidSchema,
   role: tolerantEnum(ROLES),
   displayName: DisplayNameSchema,
   timezone: IanaTimezoneSchema,
   createdAt: IsoDateTimeSchema,
+  // Coaches only: null until the profile is set. Absent for clients.
+  coachProfile: CoachProfileViewSchema.nullable().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 

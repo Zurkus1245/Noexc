@@ -1,13 +1,16 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { DEFAULT_PAGE_LIMIT, type LocalDate } from '@noexcuse/contracts';
+import { type CoachClientsQuery, DEFAULT_PAGE_LIMIT, type LocalDate } from '@noexcuse/contracts';
 import type { ApiClient } from '@noexcuse/api-client';
 
 export const clientsQueryKey = ['coach', 'clients'] as const;
 
-export const clientsQuery = (api: ApiClient) =>
+// Server-side filters of the clients list; the cache key carries them so each filter pages on its own.
+export type ClientListFilter = Pick<CoachClientsQuery, 'status' | 'q'>;
+
+export const clientsQuery = (api: ApiClient, filter: ClientListFilter = {}) =>
   infiniteQueryOptions({
-    queryKey: clientsQueryKey,
-    queryFn: ({ pageParam }) => api.coach.listClients({ limit: DEFAULT_PAGE_LIMIT, cursor: pageParam }),
+    queryKey: [...clientsQueryKey, filter.status ?? 'all', filter.q ?? ''] as const,
+    queryFn: ({ pageParam }) => api.coach.listClients({ ...filter, limit: DEFAULT_PAGE_LIMIT, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });

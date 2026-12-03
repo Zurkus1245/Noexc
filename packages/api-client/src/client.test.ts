@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CoachProfile } from '@noexcuse/contracts';
 import { ApiError, createApiClient, type FetchLike } from './index';
 import { DEFAULT_REQUEST_TIMEOUT_MS } from './transport';
 
@@ -235,8 +236,15 @@ describe('coach and client links', () => {
     endedAt: null,
     endedBy: null,
   };
-  const DETAIL = { link: LINK, client: { id: CLIENT_ID, displayName: 'Ada', timezone: 'Europe/Berlin' } };
-  const LINK_SUMMARY = { id: INVITE_ID, coachId: USER_ID, coachDisplayName: 'Coach', status: 'paused', createdAt: CREATED_AT };
+  const DETAIL = { link: LINK, client: { id: CLIENT_ID, displayName: 'Ada', timezone: 'Europe/Berlin' }, flag: null };
+  const LINK_SUMMARY = {
+    id: INVITE_ID,
+    coachId: USER_ID,
+    coachDisplayName: 'Coach',
+    coachSpecializations: ['strength'],
+    status: 'paused',
+    createdAt: CREATED_AT,
+  };
 
   it('fetches a client detail for the coach and parses it', async () => {
     const { client, fetch } = setup(json(200, DETAIL));
@@ -293,6 +301,45 @@ describe('coach and client links', () => {
     const { client } = setup(json(200, [LINK_SUMMARY]));
 
     await expect(client.links.listOwn()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  it('sends the status and name search with the page of the coach client list', async () => {
+    const { client, fetch } = setup(json(200, { items: [], nextCursor: null }));
+
+    await client.coach.listClients({ status: 'paused', q: 'Анна', limit: 5 });
+
+    const url = new URL(fetch.mock.calls[0]?.[0] as string);
+    expect(url.pathname).toBe('/v1/coach/clients');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '5', status: 'paused', q: 'Анна' });
+  });
+
+  it('rejects an unknown status or an empty search before fetch', async () => {
+    const { client, fetch } = setup();
+
+    await expect(client.coach.listClients({ status: 'ended' as 'active' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await expect(client.coach.listClients({ q: '  ' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('puts the client flag as a text or null and parses the answer', async () => {
+    const { client, fetch } = setup(json(200, { flag: 'Колено' }));
+
+    expect(await client.coach.setFlag(CLIENT_ID, 'Колено')).toEqual({ flag: 'Колено' });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE_URL}/v1/coach/clients/${CLIENT_ID}/flag`);
+    expect(init?.method).toBe('PUT');
+    expect(JSON.parse(init?.body as string)).toEqual({ text: 'Колено' });
+  });
+
+  it('puts the coach profile and parses the saved profile', async () => {
+    const profile: CoachProfile = { specializations: ['strength', 'nutrition'], experienceYears: 6 };
+    const { client, fetch } = setup(json(200, profile));
+
+    expect(await client.me.updateCoachProfile(profile)).toEqual(profile);
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE_URL}/v1/me/coach-profile`);
+    expect(init?.method).toBe('PUT');
+    expect(JSON.parse(init?.body as string)).toEqual(profile);
   });
 });
 
@@ -656,7 +703,9 @@ describe('nutrition and body', () => {
   });
 
   it('reads the coach Today queue', async () => {
-    const queue = { items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-29' }] };
+    const queue = {
+      items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-29', flag: null }],
+    };
     const { client, fetch } = setup(json(200, queue));
 
     expect(await client.coach.getToday()).toEqual(queue);

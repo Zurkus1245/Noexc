@@ -33,6 +33,7 @@ const client = {
     endedBy: null,
   },
   client: { id: CLIENT_ID, displayName: 'Anna', timezone: TIMEZONE },
+  flag: null,
 };
 
 const plan = {

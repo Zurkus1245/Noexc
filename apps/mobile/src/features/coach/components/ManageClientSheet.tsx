@@ -10,10 +10,12 @@ interface ManageClientSheetProps {
   readonly clientId: string;
   readonly link: CoachClient;
   readonly onClose: () => void;
+  // Opens the flag sheet; the parent closes this one.
+  readonly onFlag: () => void;
 }
 
 // Link actions the server supports for the coach: pause and resume are reversible; ending the link is confirmed first.
-export function ManageClientSheet({ visible, clientId, link, onClose }: ManageClientSheetProps) {
+export function ManageClientSheet({ visible, clientId, link, onClose, onFlag }: ManageClientSheetProps) {
   const action = useLinkAction(clientId, link.id);
 
   const unlink = async () => {
@@ -33,6 +35,7 @@ export function ManageClientSheet({ visible, clientId, link, onClose }: ManageCl
   return (
     <Sheet visible={visible} title={t('coach.manage')} onClose={onClose}>
       {canPause || canResume || canEnd ? null : <Text tone="muted">{t('coach.linkEnded')}</Text>}
+      {canEnd ? <Button label={t('flag.set')} variant="secondary" onPress={onFlag} /> : null}
       {canPause ? <Button label={t('coach.pause')} variant="secondary" disabled={action.isPending} onPress={() => action.mutate('pause')} /> : null}
       {canResume ? <Button label={t('coach.resume')} variant="secondary" disabled={action.isPending} onPress={() => action.mutate('resume')} /> : null}
       {canEnd ? <Button label={t('coach.unlink')} variant="danger" disabled={action.isPending} onPress={() => void unlink()} /> : null}

@@ -17,7 +17,13 @@ export function OnboardingScreen() {
       <ProfileForm
         pending={createProfile.isPending}
         error={createProfile.error}
-        onSubmit={(body) => createProfile.mutate(body, { onSuccess: () => router.replace('/') })}
+        onSubmit={(body) =>
+          createProfile.mutate(body, {
+            // A coach names their directions before the invite screen (prototype t-name → t-spec).
+            onSuccess: (user) =>
+              router.replace(user.role === 'coach' ? { pathname: '/specialization', params: { onboarding: 'true' } } : '/'),
+          })
+        }
       />
     </Screen>
   );

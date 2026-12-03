@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { escapeLike } from '../../common/prisma/like';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type { LinkCursor } from './pagination';
@@ -12,6 +13,9 @@ export type InviteLock = {
   usedAt: Date | null;
   revokedAt: Date | null;
 };
+
+// status: a link status (default: every open link). nameKey: normalized client-name fragment (see normalizeSearchName).
+export type ClientListFilter = { status?: 'active' | 'paused'; nameKey?: string };
 
 // Rows strictly after the cursor in the (createdAt desc, id desc) order used by every link list.
 const keysetAfter = (after: LinkCursor | null): Prisma.CoachClientWhereInput =>
@@ -86,9 +90,16 @@ export class CoachingRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
-  listOpenLinksOfCoach(coachId: string, after: LinkCursor | null, take: number) {
+  // The filters run in SQL, so a page is full of matches; the (coachId, status) index serves the link side and the
+  // trigram index on User.searchName serves the name side.
+  listOpenLinksOfCoach(coachId: string, after: LinkCursor | null, take: number, filter: ClientListFilter) {
     return this.prisma.coachClient.findMany({
-      where: { coachId, status: { not: 'ended' }, ...keysetAfter(after) },
+      where: {
+        coachId,
+        status: filter.status ?? { not: 'ended' },
+        ...(filter.nameKey === undefined ? {} : { client: { is: { searchName: { contains: escapeLike(filter.nameKey) } } } }),
+        ...keysetAfter(after),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
     });
@@ -115,11 +126,11 @@ export class CoachingRepository {
   async closeLinksOf(userId: string, endedAt: Date, tx: Db): Promise<void> {
     await tx.coachClient.updateMany({
       where: { clientId: userId, status: { not: 'ended' } },
-      data: { status: 'ended', endedAt, endedBy: 'client' },
+      data: { status: 'ended', endedAt, endedBy: 'client', flag: null },
     });
     await tx.coachClient.updateMany({
       where: { coachId: userId, status: { not: 'ended' } },
-      data: { status: 'ended', endedAt, endedBy: 'coach' },
+      data: { status: 'ended', endedAt, endedBy: 'coach', flag: null },
     });
     await tx.invite.updateMany({
       where: { coachId: userId, usedAt: null, revokedAt: null },

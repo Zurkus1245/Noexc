@@ -1,47 +1,73 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState, type ReactElement } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Screen, ScreenHeader, Segmented, Text, spacing } from '@noexcuse/ui';
+import { Button, Card, Chip, Screen, ScreenHeader, Text, TextField, spacing } from '@noexcuse/ui';
 import type { CoachClientSummary } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
-import { t } from '../../../shared/i18n';
+import { type MessageKey, t } from '../../../shared/i18n';
+import type { ClientListFilter } from '../api/coach-api';
 import { ClientRow } from '../components/ClientRow';
 import { QueueCard } from '../components/QueueCard';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useCoachClients, useTodayQueue } from '../hooks/useCoachActions';
 
 // Fraction of a screen left below the last row when the next page is requested.
 const END_REACHED_THRESHOLD = 0.5;
+const SEARCH_DEBOUNCE_MS = 300;
 
-type Filter = 'all' | 'reaction';
+// "Reaction" is the server's Today queue, which is always complete; filtering the paginated list on the phone would
+// show a partial list as if it were all of it. The other chips are server filters of the list.
+type Filter = 'all' | 'reaction' | 'active' | 'paused';
 
-// Prototype t-clients: one list, the difference is only the filter. "Reaction" is the server's Today queue, which is
-// always complete; filtering the paginated list on the phone would show a partial list as if it were all of it.
+const FILTERS: readonly { readonly value: Filter; readonly labelKey: MessageKey }[] = [
+  { value: 'all', labelKey: 'coachClients.all' },
+  { value: 'reaction', labelKey: 'coachClients.reaction' },
+  { value: 'active', labelKey: 'coachClients.active' },
+  { value: 'paused', labelKey: 'coachClients.paused' },
+];
+
+const LIST_FILTER: Record<Exclude<Filter, 'reaction'>, Pick<ClientListFilter, 'status'>> = {
+  all: {},
+  active: { status: 'active' },
+  paused: { status: 'paused' },
+};
+
+// Prototype t-clients: one list, the difference is only the filter. The search and the status filter run on the server.
 export function ClientsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
+  const name = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const header = (
     <View style={styles.header}>
       <ScreenHeader
         title={t('coach.clientsTitle')}
         trailing={<Button label={t('coach.addClient')} variant="secondary" onPress={() => router.navigate('/invite')} />}
       />
-      <Segmented
-        options={[
-          { value: 'all', label: t('coachClients.all') },
-          { value: 'reaction', label: t('coachClients.reaction') },
-        ]}
-        value={filter}
-        onChange={setFilter}
-      />
+      {filter === 'reaction' ? null : <TextField label={t('coachClients.search')} value={search} onChangeText={setSearch} />}
+      <View style={styles.chips}>
+        {FILTERS.map((option) => (
+          <Chip
+            key={option.value}
+            label={t(option.labelKey)}
+            selected={filter === option.value}
+            onPress={() => setFilter(option.value)}
+          />
+        ))}
+      </View>
     </View>
   );
-  return <Screen>{filter === 'all' ? <AllClients header={header} /> : <ReactionClients header={header} />}</Screen>;
+  const listFilter = { ...(filter === 'reaction' ? {} : LIST_FILTER[filter]), q: name === '' ? undefined : name };
+  return (
+    <Screen>{filter === 'reaction' ? <ReactionClients header={header} /> : <AllClients header={header} filter={listFilter} />}</Screen>
+  );
 }
 
-function AllClients({ header }: { readonly header: ReactElement }) {
+function AllClients({ header, filter }: { readonly header: ReactElement; readonly filter: ClientListFilter }) {
   const router = useRouter();
-  const clients = useCoachClients();
+  const clients = useCoachClients(filter);
   const items = clients.data?.pages.flatMap((page) => page.items) ?? [];
+  const filtered = filter.status !== undefined || filter.q !== undefined;
 
   const openClient = useCallback(
     (client: CoachClientSummary) => router.push({ pathname: '/clients/[clientId]', params: { clientId: client.clientId } }),
@@ -72,7 +98,7 @@ function AllClients({ header }: { readonly header: ReactElement }) {
       ListEmptyComponent={
         clients.isSuccess ? (
           <Card variant="outline">
-            <Text tone="muted">{t('coach.clientsEmpty')}</Text>
+            <Text tone="muted">{t(filtered ? 'coachClients.noMatches' : 'coach.clientsEmpty')}</Text>
           </Card>
         ) : undefined
       }
@@ -114,4 +140,5 @@ function ReactionClients({ header }: { readonly header: ReactElement }) {
 const styles = StyleSheet.create({
   list: { gap: spacing.sm, paddingBottom: spacing.xl },
   header: { gap: spacing.md, paddingBottom: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

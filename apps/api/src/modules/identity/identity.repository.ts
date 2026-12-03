@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateProfileRequest, UpdateProfileRequest } from '@noexcuse/contracts';
+import type { CoachProfile, CreateProfileRequest, UpdateProfileRequest } from '@noexcuse/contracts';
+import { normalizeSearchName } from '@noexcuse/domain';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 
@@ -8,11 +9,21 @@ export class IdentityRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   createUser(authSubject: string, profile: CreateProfileRequest) {
-    return this.prisma.user.create({ data: { authSubject, ...profile } });
+    return this.prisma.user.create({
+      data: { authSubject, ...profile, searchName: normalizeSearchName(profile.displayName) },
+    });
   }
 
   updateUser(userId: string, patch: UpdateProfileRequest) {
-    return this.prisma.user.update({ where: { id: userId }, data: patch });
+    const searchName = patch.displayName === undefined ? {} : { searchName: normalizeSearchName(patch.displayName) };
+    return this.prisma.user.update({ where: { id: userId }, data: { ...patch, ...searchName } });
+  }
+
+  updateCoachProfile(userId: string, profile: CoachProfile) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { specializations: profile.specializations, experienceYears: profile.experienceYears },
+    });
   }
 
   // One transaction: the foreign module closes its own rows first, then the user row goes.

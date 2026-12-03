@@ -10,6 +10,8 @@ import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
 import { BodyEntriesCard } from '../components/BodyEntriesCard';
+import { FlagBanner } from '../components/FlagBanner';
+import { FlagSheet } from '../components/FlagSheet';
 import { ManageClientSheet } from '../components/ManageClientSheet';
 import { NutritionTargetCard } from '../components/NutritionTargetCard';
 import { useCoachBody, useCoachClient } from '../hooks/useCoachActions';
@@ -24,6 +26,7 @@ export function ClientDetailScreen() {
   const body = useCoachBody(clientId);
   const [section, setSection] = useState<Section>('plan');
   const [manageOpen, setManageOpen] = useState(false);
+  const [flagOpen, setFlagOpen] = useState(false);
   const goBack = () => router.back();
 
   if (detail.isPending) return <LoadingView />;
@@ -68,6 +71,7 @@ export function ClientDetailScreen() {
           <Icon name="more" size={24} color={colors.text} />
         </Pressable>
       </View>
+      {detail.data.flag === null ? null : <FlagBanner clientId={clientId} flag={detail.data.flag} />}
       <Segmented
         options={[
           { value: 'plan', label: t('coachClient.plan') },
@@ -80,7 +84,17 @@ export function ClientDetailScreen() {
       {section === 'plan' ? <PlanSection clientId={clientId} /> : null}
       {section === 'food' ? <NutritionTargetCard clientId={clientId} today={today} /> : null}
       {section === 'progress' ? <BodyEntriesCard clientId={clientId} today={today} /> : null}
-      <ManageClientSheet visible={manageOpen} clientId={clientId} link={link} onClose={() => setManageOpen(false)} />
+      <ManageClientSheet
+        visible={manageOpen}
+        clientId={clientId}
+        link={link}
+        onClose={() => setManageOpen(false)}
+        onFlag={() => {
+          setManageOpen(false);
+          setFlagOpen(true);
+        }}
+      />
+      <FlagSheet visible={flagOpen} clientId={clientId} flag={detail.data.flag} onClose={() => setFlagOpen(false)} />
     </Screen>
   );
 }

@@ -403,4 +403,33 @@ export const ru: Record<MessageKey, string> = {
   'coach.stepRest': "отдых",
   'coach.stepRestUnit': "с",
 
+
+  // stage4:coach-profile — keys for this area go below this line.
+  'coachProfile.title': 'Специализация',
+  'coachProfile.hint': '1–3 направления — клиент поймёт, к кому пришёл.',
+  'coachProfile.selected': 'Выбрано {count} из 3',
+  'coachProfile.maxReached': 'Максимум 3 направления',
+  'coachProfile.experience': 'Опыт',
+  'coachProfile.experienceHint': 'лет тренерской практики',
+  'coachProfile.yearsUnit': 'л.',
+  'coachProfile.save': 'Сохранить',
+  'coachProfile.spec.strength': 'Силовые',
+  'coachProfile.spec.weight_loss': 'Похудение',
+  'coachProfile.spec.muscle_gain': 'Набор массы',
+  'coachProfile.spec.rehab': 'Реабилитация',
+  'coachProfile.spec.functional': 'Функционал',
+  'coachProfile.spec.nutrition': 'Питание',
+  'flag.title': 'Флаг клиента',
+  'flag.hint': 'Травма или ограничение, до 80 символов. Видно в «Сегодня», пока не снят.',
+  'flag.placeholder': 'Например, колено болит',
+  'flag.set': 'Поставить флаг',
+  'flag.save': 'Сохранить флаг',
+  'flag.banner': 'Учти в плане',
+  'flag.clear': 'Снять',
+  'flag.todayHint': 'Замени упражнения на этой неделе',
+  'coachClients.active': 'Активные',
+  'coachClients.paused': 'Пауза',
+  'coachClients.search': 'Поиск по имени',
+  'coachClients.noMatches': 'Никого не нашли. Сбрось фильтр или поиск',
+
 };

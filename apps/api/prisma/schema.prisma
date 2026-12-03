@@ -44,13 +44,29 @@ enum EndedBy {
   admin
 }
 
+enum CoachSpecialization {
+  strength
+  weight_loss
+  muscle_gain
+  rehab
+  functional
+  nutrition
+}
+
 model User {
   id          String   @id @default(uuid()) @db.Uuid
   authSubject String   @unique @db.VarChar(255)
   role        UserRole
   displayName String   @db.VarChar(80)
+  // Lower-cased, ё folded to е: the key the client-name search matches (trigram index below).
+  searchName  String   @db.VarChar(80)
   timezone    String   @db.VarChar(64)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  // Coach profile; null/empty for clients. Specializations 1–3 and experience 0–40 are checked in the API contract.
+  specializations  CoachSpecialization[] @default([])
+  experienceYears Int? @db.SmallInt
+
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_searchName_trgm")
 
   consents    Consent[]
   invites     Invite[]
@@ -106,6 +122,8 @@ model CoachClient {
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   endedAt   DateTime? @db.Timestamptz(3)
   endedBy   EndedBy?
+  // Coach-only note on this link (e.g. an injury), set and cleared by the coach.
+  flag      String?   @db.VarChar(80)
   planVersions    PlanVersion[]
   calendarEntries CalendarEntry[]
   workoutLogs     WorkoutLog[]

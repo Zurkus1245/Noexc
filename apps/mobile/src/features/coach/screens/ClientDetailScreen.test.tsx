@@ -29,6 +29,7 @@ const END_PATH = `/v1/links/${USER_ID}/end`;
 const detail = (status: string) => ({
   link: { id: USER_ID, coachId: USER_ID, clientId: CLIENT_ID, status, createdAt: CREATED_AT, endedAt: null, endedBy: null },
   client: { id: CLIENT_ID, displayName: 'Anna', timezone: 'Europe/Berlin' },
+  flag: null,
 });
 
 const bodyPage = (weightKg: number | null) => ({

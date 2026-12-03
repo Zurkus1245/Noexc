@@ -150,6 +150,17 @@ export declare const ClientStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEn
     waiting_plan: "waiting_plan";
 }>, z.ZodLiteral<"unknown">]>>;
 export type ClientStatus = z.infer<typeof ClientStatusSchema>;
+export declare const CLIENT_FLAG_MAX_LENGTH = 80;
+export declare const ClientFlagSchema: z.ZodString;
+export type ClientFlag = z.infer<typeof ClientFlagSchema>;
+export declare const SetClientFlagRequestSchema: z.ZodObject<{
+    text: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type SetClientFlagRequest = z.infer<typeof SetClientFlagRequestSchema>;
+export declare const ClientFlagResponseSchema: z.ZodObject<{
+    flag: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type ClientFlagResponse = z.infer<typeof ClientFlagResponseSchema>;
 export declare const CoachClientSummarySchema: z.ZodObject<{
     id: z.ZodUUID;
     clientId: z.ZodUUID;
@@ -165,9 +176,22 @@ export declare const CoachClientSummarySchema: z.ZodObject<{
         active: "active";
         waiting_plan: "waiting_plan";
     }>, z.ZodLiteral<"unknown">]>>>;
+    flag: z.ZodNullable<z.ZodString>;
     createdAt: z.ZodISODateTime;
 }, z.core.$strip>;
 export type CoachClientSummary = z.infer<typeof CoachClientSummarySchema>;
+export declare const CLIENT_LIST_STATUSES: readonly ["active", "paused"];
+export declare const CLIENT_SEARCH_MAX_LENGTH = 80;
+export declare const CoachClientsQuerySchema: z.ZodObject<{
+    limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    cursor: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<z.ZodEnum<{
+        paused: "paused";
+        active: "active";
+    }>>;
+    q: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+export type CoachClientsQuery = z.infer<typeof CoachClientsQuerySchema>;
 export declare const CoachClientPageSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
@@ -184,6 +208,7 @@ export declare const CoachClientPageSchema: z.ZodObject<{
             active: "active";
             waiting_plan: "waiting_plan";
         }>, z.ZodLiteral<"unknown">]>>>;
+        flag: z.ZodNullable<z.ZodString>;
         createdAt: z.ZodISODateTime;
     }, z.core.$strip>>;
     nextCursor: z.ZodNullable<z.ZodString>;
@@ -212,12 +237,21 @@ export declare const CoachClientDetailSchema: z.ZodObject<{
         displayName: z.ZodString;
         timezone: z.ZodString;
     }, z.core.$strip>;
+    flag: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export type CoachClientDetail = z.infer<typeof CoachClientDetailSchema>;
 export declare const ClientLinkSummarySchema: z.ZodObject<{
     id: z.ZodUUID;
     coachId: z.ZodNullable<z.ZodUUID>;
     coachDisplayName: z.ZodNullable<z.ZodString>;
+    coachSpecializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        strength: "strength";
+        weight_loss: "weight_loss";
+        muscle_gain: "muscle_gain";
+        rehab: "rehab";
+        functional: "functional";
+        nutrition: "nutrition";
+    }>, z.ZodLiteral<"unknown">]>>>;
     status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
         paused: "paused";
         active: "active";
@@ -231,6 +265,14 @@ export declare const ClientLinksPageSchema: z.ZodObject<{
         id: z.ZodUUID;
         coachId: z.ZodNullable<z.ZodUUID>;
         coachDisplayName: z.ZodNullable<z.ZodString>;
+        coachSpecializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            strength: "strength";
+            weight_loss: "weight_loss";
+            muscle_gain: "muscle_gain";
+            rehab: "rehab";
+            functional: "functional";
+            nutrition: "nutrition";
+        }>, z.ZodLiteral<"unknown">]>>>;
         status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
             paused: "paused";
             active: "active";
@@ -251,6 +293,7 @@ export declare const TodayQueueItemSchema: z.ZodObject<{
         waiting_plan: "waiting_plan";
     }>, z.ZodLiteral<"unknown">]>>;
     since: z.ZodNullable<z.ZodString>;
+    flag: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export type TodayQueueItem = z.infer<typeof TodayQueueItemSchema>;
 export declare const TodayQueueResponseSchema: z.ZodObject<{
@@ -264,6 +307,7 @@ export declare const TodayQueueResponseSchema: z.ZodObject<{
             waiting_plan: "waiting_plan";
         }>, z.ZodLiteral<"unknown">]>>;
         since: z.ZodNullable<z.ZodString>;
+        flag: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type TodayQueueResponse = z.infer<typeof TodayQueueResponseSchema>;
@@ -422,6 +466,17 @@ export declare const AccountExportSchema: z.ZodObject<{
         displayName: z.ZodString;
         timezone: z.ZodString;
         createdAt: z.ZodISODateTime;
+        coachProfile: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                strength: "strength";
+                weight_loss: "weight_loss";
+                muscle_gain: "muscle_gain";
+                rehab: "rehab";
+                functional: "functional";
+                nutrition: "nutrition";
+            }>, z.ZodLiteral<"unknown">]>>>;
+            experienceYears: z.ZodNumber;
+        }, z.core.$strip>>>;
     }, z.core.$strip>;
     consents: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
@@ -452,6 +507,7 @@ export declare const AccountExportSchema: z.ZodObject<{
             client: "client";
             admin: "admin";
         }>, z.ZodLiteral<"unknown">]>>>;
+        flag: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
     invites: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
@@ -1288,6 +1344,51 @@ export type Role = z.infer<typeof RoleSchema>;
 export declare const DISPLAY_NAME_MIN_LENGTH = 1;
 export declare const DISPLAY_NAME_MAX_LENGTH = 80;
 export declare const DisplayNameSchema: z.ZodString;
+export declare const COACH_SPECIALIZATIONS: readonly ["strength", "weight_loss", "muscle_gain", "rehab", "functional", "nutrition"];
+export declare const CoachSpecializationSchema: z.ZodEnum<{
+    strength: "strength";
+    weight_loss: "weight_loss";
+    muscle_gain: "muscle_gain";
+    rehab: "rehab";
+    functional: "functional";
+    nutrition: "nutrition";
+}>;
+export type CoachSpecialization = z.infer<typeof CoachSpecializationSchema>;
+export declare const COACH_SPECIALIZATIONS_MAX = 3;
+export declare const COACH_EXPERIENCE_MAX_YEARS = 40;
+export declare const CoachProfileSchema: z.ZodObject<{
+    specializations: z.ZodArray<z.ZodEnum<{
+        strength: "strength";
+        weight_loss: "weight_loss";
+        muscle_gain: "muscle_gain";
+        rehab: "rehab";
+        functional: "functional";
+        nutrition: "nutrition";
+    }>>;
+    experienceYears: z.ZodNumber;
+}, z.core.$strip>;
+export type CoachProfile = z.infer<typeof CoachProfileSchema>;
+export declare const CoachSpecializationViewSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    strength: "strength";
+    weight_loss: "weight_loss";
+    muscle_gain: "muscle_gain";
+    rehab: "rehab";
+    functional: "functional";
+    nutrition: "nutrition";
+}>, z.ZodLiteral<"unknown">]>>;
+export type CoachSpecializationView = z.infer<typeof CoachSpecializationViewSchema>;
+export declare const CoachProfileViewSchema: z.ZodObject<{
+    specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        strength: "strength";
+        weight_loss: "weight_loss";
+        muscle_gain: "muscle_gain";
+        rehab: "rehab";
+        functional: "functional";
+        nutrition: "nutrition";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    experienceYears: z.ZodNumber;
+}, z.core.$strip>;
+export type CoachProfileView = z.infer<typeof CoachProfileViewSchema>;
 export declare const UserSchema: z.ZodObject<{
     id: z.ZodUUID;
     role: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -1297,6 +1398,17 @@ export declare const UserSchema: z.ZodObject<{
     displayName: z.ZodString;
     timezone: z.ZodString;
     createdAt: z.ZodISODateTime;
+    coachProfile: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            strength: "strength";
+            weight_loss: "weight_loss";
+            muscle_gain: "muscle_gain";
+            rehab: "rehab";
+            functional: "functional";
+            nutrition: "nutrition";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        experienceYears: z.ZodNumber;
+    }, z.core.$strip>>>;
 }, z.core.$strip>;
 export type User = z.infer<typeof UserSchema>;
 export declare const CreateProfileRequestSchema: z.ZodObject<{

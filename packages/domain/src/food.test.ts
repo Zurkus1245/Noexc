@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessFoodValues, dayIntakeKcal, entryTotals, normalizeFoodName, sumTotals } from './food';
+import { assessFoodValues, dayIntakeKcal, entryTotals, normalizeSearchName, sumTotals } from './food';
 
 const raw = { kcal: 165, kj: null, proteinG: 31, fatG: 3.6, carbsG: 0 };
 
@@ -50,9 +50,9 @@ describe('entry math', () => {
   });
 });
 
-describe('normalizeFoodName', () => {
+describe('normalizeSearchName', () => {
   it('folds case and ё', () => {
-    expect(normalizeFoodName('  Творог Ёжик ')).toBe('творог ежик');
+    expect(normalizeSearchName('  Творог Ёжик ')).toBe('творог ежик');
   });
 });
 

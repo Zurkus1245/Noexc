@@ -1,11 +1,16 @@
-import type { User } from '@noexcuse/contracts';
+import type { CoachProfile, User } from '@noexcuse/contracts';
 import type { User as UserRow } from '../../../generated/prisma/client';
 
-// Row -> contract shape. authSubject never leaves the API.
+// Coach profile is null until the coach sets it (experienceYears is written together with the specializations).
+const toCoachProfile = (row: UserRow): CoachProfile | null =>
+  row.experienceYears === null ? null : { specializations: row.specializations, experienceYears: row.experienceYears };
+
+// Row -> contract shape. authSubject and the search key never leave the API.
 export const toUser = (row: UserRow): User => ({
   id: row.id,
   role: row.role,
   displayName: row.displayName,
   timezone: row.timezone,
   createdAt: row.createdAt.toISOString(),
+  ...(row.role === 'coach' ? { coachProfile: toCoachProfile(row) } : {}),
 });
