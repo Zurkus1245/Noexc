@@ -49,7 +49,10 @@ import {
   UserFoodsResponseSchema,
   UpdateProfileRequestSchema,
   UserSchema,
+  StrengthSeriesResponseSchema,
   UuidSchema,
+  WorkoutHistoryRangeQuerySchema,
+  WorkoutHistoryResponseSchema,
   WorkoutLogSchema,
 } from '@noexcuse/contracts';
 import {
@@ -117,6 +120,11 @@ export const createApiClient = (options: ApiClientOptions) => {
 
   const rangeParams = (range: z.input<typeof CalendarRangeQuerySchema>): URLSearchParams => {
     const parsed = parseRequest(CalendarRangeQuerySchema, range);
+    return new URLSearchParams({ from: parsed.from, to: parsed.to });
+  };
+
+  const historyRangeParams = (range: z.input<typeof WorkoutHistoryRangeQuerySchema>): URLSearchParams => {
+    const parsed = parseRequest(WorkoutHistoryRangeQuerySchema, range);
     return new URLSearchParams({ from: parsed.from, to: parsed.to });
   };
 
@@ -378,6 +386,21 @@ export const createApiClient = (options: ApiClientOptions) => {
         ),
       getWorkoutLog: async (logId: string) =>
         parseResponse(WorkoutLogSchema, await send({ method: 'GET', path: workoutLogPath(idOf(logId)), auth: AUTHENTICATED })),
+      listWorkoutHistory: async (range: z.input<typeof WorkoutHistoryRangeQuerySchema>) =>
+        parseResponse(
+          WorkoutHistoryResponseSchema,
+          await send({
+            method: 'GET',
+            path: API_PATHS.clientWorkoutLogs,
+            auth: AUTHENTICATED,
+            query: historyRangeParams(range),
+          }),
+        ),
+      getStrengthSeries: async (range: z.input<typeof WorkoutHistoryRangeQuerySchema>) =>
+        parseResponse(
+          StrengthSeriesResponseSchema,
+          await send({ method: 'GET', path: API_PATHS.clientStrength, auth: AUTHENTICATED, query: historyRangeParams(range) }),
+        ),
       // PUT by the client-generated set id: a retry with the same id replaces, never duplicates.
       putSet: async (logId: string, setId: string, body: z.input<typeof PutSetLogRequestSchema>) =>
         parseResponse(

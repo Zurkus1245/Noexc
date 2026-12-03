@@ -9,6 +9,19 @@ const WITH_SETS = { sets: { orderBy: [{ loggedAt: 'asc' }, { id: 'asc' }] } } as
 
 export type WorkoutLogRow = Prisma.WorkoutLogGetPayload<{ include: typeof WITH_SETS }>;
 
+// Completed logs for lists and strength; the set fields are what the domain lifts and summaries read.
+const COMPLETED_SELECT = {
+  id: true,
+  linkId: true,
+  date: true,
+  completedAt: true,
+  rpe: true,
+  workout: true,
+  sets: { select: { exerciseKey: true, setIndex: true, reps: true, weightKg: true } },
+} as const satisfies Prisma.WorkoutLogSelect;
+
+export type HistoryRow = Prisma.WorkoutLogGetPayload<{ select: typeof COMPLETED_SELECT }>;
+
 export type NewWorkoutLog = {
   id: string;
   linkId: string;
@@ -63,6 +76,24 @@ export class WorkoutLogsRepository {
 
   listLogsOfClient(clientId: string, db: Db = this.prisma) {
     return db.workoutLog.findMany({ where: { clientId }, include: WITH_SETS, orderBy: [{ date: 'asc' }, { startedAt: 'asc' }] });
+  }
+
+  // Every completed log of the client in record order (date, then completion), optionally of one link only.
+  listCompletedHistory(clientId: string, linkId: string | null, db: Db = this.prisma): Promise<HistoryRow[]> {
+    return db.workoutLog.findMany({
+      where: { clientId, status: 'completed', ...(linkId === null ? {} : { linkId }) },
+      select: COMPLETED_SELECT,
+      orderBy: [{ date: 'asc' }, { completedAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  // Completed logs of the client dated within [from, to], oldest first.
+  listCompletedInRange(clientId: string, from: Date, to: Date, db: Db = this.prisma): Promise<HistoryRow[]> {
+    return db.workoutLog.findMany({
+      where: { clientId, status: 'completed', date: { gte: from, lte: to } },
+      select: COMPLETED_SELECT,
+      orderBy: [{ date: 'asc' }, { completedAt: 'asc' }, { id: 'asc' }],
+    });
   }
 
   createLog(tx: Db, data: NewWorkoutLog) {

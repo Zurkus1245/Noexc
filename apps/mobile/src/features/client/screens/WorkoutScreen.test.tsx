@@ -67,6 +67,7 @@ const log = (patch: Record<string, unknown> = {}) => ({
   startedAt: '2026-11-18T11:00:00.000Z',
   completedAt: null,
   planChangedSince: false,
+  records: [],
   ...patch,
 });
 

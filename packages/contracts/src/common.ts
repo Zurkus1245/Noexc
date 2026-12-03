@@ -56,3 +56,14 @@ const isRealCalendarDate = (value: string): boolean => {
 
 export const LocalDateSchema = z.string().refine(isRealCalendarDate, { error: 'Must be a real calendar date (YYYY-MM-DD)' });
 export type LocalDate = z.infer<typeof LocalDateSchema>;
+
+// Inclusive length of a date range in days: both ends count.
+export const rangeDays = (range: { from: LocalDate; to: LocalDate }): number =>
+  (localDateToUtcMs(range.to) - localDateToUtcMs(range.from)) / MS_PER_DAY + 1;
+
+// A from/to range with `to` not before `from` and at most maxDays inclusive days.
+export const dateRangeQuery = (maxDays: number) =>
+  z
+    .object({ from: LocalDateSchema, to: LocalDateSchema })
+    .refine((range) => rangeDays(range) >= 1, { path: ['to'], error: '"to" must not be before "from"' })
+    .refine((range) => rangeDays(range) <= maxDays, { path: ['to'], error: `Range must not exceed ${maxDays} days` });

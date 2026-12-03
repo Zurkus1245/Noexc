@@ -48,6 +48,7 @@ const log = {
   startedAt: '2026-11-18T11:00:00.000Z',
   completedAt: '2026-11-18T11:40:00.000Z',
   planChangedSince: true,
+  records: [],
 };
 
 describe('WorkoutFactScreen', () => {

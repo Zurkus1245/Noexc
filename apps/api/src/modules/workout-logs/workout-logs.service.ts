@@ -5,19 +5,23 @@ import type {
   PutSetLogRequest,
   SetLog,
   StartWorkoutLogRequest,
+  StrengthSeriesResponse,
   User,
+  WorkoutHistoryRangeQuery,
+  WorkoutHistoryResponse,
   WorkoutLog,
 } from '@noexcuse/contracts';
 import { utcMsToLocalDate } from '@noexcuse/contracts';
-import { todayInTimeZone } from '@noexcuse/domain';
+import { recordsBySession, strengthSeries, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
+import { toDbDate } from '../../common/prisma/db-date';
 import { assertRole } from '../../common/request/assert-role';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors';
 import { ProductEvents } from '../../infra/product-events/product-events.service';
 import { AccessPolicy } from '../coaching';
 import { PlansService } from '../plans/plans.service';
-import { snapshotOf, toSetLog, toWorkoutLog } from './workout-logs.mapper';
+import { toHistoryItem, toHistorySession, toWorkoutLog, snapshotOf, toSetLog } from './workout-logs.mapper';
 import { type Db, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
 
 const NOT_FOUND_STATUS = 404;
@@ -47,7 +51,7 @@ export class WorkoutLogsService {
         await this.access.assertOwnLinkWritableLocked(tx, client.id, source.entry.linkId);
 
         const replay = await this.repo.findLog(body.id, tx);
-        if (replay !== null) return this.replayStart(replay, client, body, source.planVersion);
+        if (replay !== null) return this.replayStart(replay, client, body, tx);
         const existing = await this.repo.findIdByEntry(body.calendarEntryId, tx);
         if (existing !== null) throw alreadyLogged(existing.id);
 
@@ -68,7 +72,7 @@ export class WorkoutLogsService {
           workout: source.location.workout,
           startedAt: this.clock.now(),
         });
-        return toWorkoutLog(row, source.planVersion);
+        return toWorkoutLog(row, source.planVersion, []);
       });
     } catch (error) {
       // Two starts of one entry raced: the unique entry reference decides, the loser learns the winner's log.
@@ -110,7 +114,7 @@ export class WorkoutLogsService {
       await this.events.record(tx, { type: 'first_workout_completed', userId: client.id, linkId: log.linkId });
       const row = await this.repo.findLog(log.id, tx);
       if (row === null) throw notFound();
-      return this.withPlanState(row);
+      return this.withState(row, null, tx);
     });
   }
 
@@ -119,22 +123,40 @@ export class WorkoutLogsService {
     assertRole(client, 'client');
     const row = await this.repo.findLogOfClient(logId, client.id);
     if (row === null) throw notFound();
-    return this.withPlanState(row);
+    return this.withState(row, null);
   }
 
   // Only logs of the coach's current open link: a previous link with the same client grants nothing.
+  // Records are judged on that link's logs alone, the only history the coach may see.
   async getForCoach(coach: User, clientId: string, logId: string): Promise<WorkoutLog> {
     assertRole(coach, 'coach');
     const link = await this.access.assertClientAccess({ id: coach.id, role: 'coach' }, clientId, 'health');
     const row = await this.repo.findLogOfLink(logId, link.id);
     if (row === null) throw notFound();
-    return this.withPlanState(row);
+    return this.withState(row, link.id);
+  }
+
+  // Completed workouts of the client, newest first; the range is bounded by the contract.
+  async listOwnHistory(client: User, range: WorkoutHistoryRangeQuery): Promise<WorkoutHistoryResponse> {
+    assertRole(client, 'client');
+    const rows = await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to));
+    return { items: rows.map(toHistoryItem).reverse() };
+  }
+
+  async getStrength(client: User, range: WorkoutHistoryRangeQuery): Promise<StrengthSeriesResponse> {
+    assertRole(client, 'client');
+    const rows = await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to));
+    const sessions = rows.map((row) => ({ ...toHistorySession(row), date: utcMsToLocalDate(row.date.getTime()) }));
+    return { exercises: strengthSeries(sessions) };
   }
 
   async exportClientData(clientId: string): Promise<Pick<AccountExport, 'workoutLogs'>> {
     const rows = await this.repo.listLogsOfClient(clientId);
     const versions = await this.plans.currentVersionNumbers([...new Set(rows.map((row) => row.linkId))]);
-    return { workoutLogs: rows.map((row) => toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion)) };
+    const records = recordsBySession((await this.repo.listCompletedHistory(clientId, null)).map(toHistorySession));
+    return {
+      workoutLogs: rows.map((row) => toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion, records.get(row.id) ?? [])),
+    };
   }
 
   // Every client write: own log, open link with health consent (under the link lock), log not yet completed and dated
@@ -155,15 +177,23 @@ export class WorkoutLogsService {
   }
 
   // A repeated start with the same log id answers with that log, if it is the caller's log of the same entry.
-  private replayStart(row: WorkoutLogRow, client: User, body: StartWorkoutLogRequest, planVersion: number): WorkoutLog {
+  private async replayStart(row: WorkoutLogRow, client: User, body: StartWorkoutLogRequest, db: Db): Promise<WorkoutLog> {
     if (row.clientId !== client.id) throw logIdConflict();
     if (row.calendarEntryId !== body.calendarEntryId) throw alreadyLogged(row.id);
-    return toWorkoutLog(row, planVersion);
+    return this.withState(row, null, db);
   }
 
-  private async withPlanState(row: WorkoutLogRow): Promise<WorkoutLog> {
+  // Plan state from the link's current version; records only for a completed log, judged on the history of the scope:
+  // every own log for the client (scope null), or one link's logs for the coach.
+  private async withState(row: WorkoutLogRow, linkScope: string | null, db?: Db): Promise<WorkoutLog> {
     const versions = await this.plans.currentVersionNumbers([row.linkId]);
-    return toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion);
+    const records = row.status === 'completed' ? await this.recordsOf(row, linkScope, db) : [];
+    return toWorkoutLog(row, versions.get(row.linkId) ?? row.planVersion, records);
+  }
+
+  private async recordsOf(row: WorkoutLogRow, linkScope: string | null, db?: Db) {
+    const history = await this.repo.listCompletedHistory(row.clientId, linkScope, db);
+    return recordsBySession(history.map(toHistorySession)).get(row.id) ?? [];
   }
 }
 

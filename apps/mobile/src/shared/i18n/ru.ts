@@ -403,4 +403,22 @@ export const ru: Record<MessageKey, string> = {
   'coach.stepRest': "отдых",
   'coach.stepRestUnit': "с",
 
+  // stage4:records — keys for this area go below this line.
+  'records.strengthCaption': "{name} · РАСЧЁТНЫЙ 1ПМ, КГ",
+  'records.strengthLabel': "График силы",
+  'records.delta': "{value} кг",
+  'records.stable': "Стабильно",
+  'records.needTwoSessions': "Нужно минимум 2 тренировки с этим упражнением",
+  'records.strengthEmpty': "Закрой тренировку с подходами — здесь появится сила",
+  'records.recordsTitle': "Рекорды",
+  'records.recordsEmpty': "Рекорды появятся после первой закрытой тренировки",
+  'records.historyTitle': "История",
+  'records.historyEmpty': "Закрой тренировку в приложении — она появится здесь",
+  'records.setsCount': "{count} подх.",
+  'records.rpe': "RPE {value}",
+  'records.bestLine': "{date} · {kg} × {reps}",
+  'records.badge': "рекорд {kg} кг",
+  'records.newRecord': "Новый рекорд",
+  'records.recordLine': "{name} · {kg} кг",
+
 };

@@ -13,6 +13,7 @@ export const API_PATHS = {
   clientNutrition: '/v1/client/nutrition',
   clientBody: '/v1/client/body',
   clientProgress: '/v1/client/progress',
+  clientStrength: '/v1/client/progress/strength',
   coachToday: '/v1/coach/today',
   foodSearch: '/v1/foods/search',
   clientFoods: '/v1/client/foods',

@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { IsoDateTimeSchema, LocalDateSchema, UuidSchema, tolerantEnum } from './common';
+import { IsoDateTimeSchema, LocalDateSchema, UuidSchema, dateRangeQuery, tolerantEnum } from './common';
 import { PLAN_LIMITS, WorkoutSchema } from './plan';
+
+export const HISTORY_MAX_RANGE_DAYS = 366;
 
 // Logged weight follows the plan's weight rule so plan and fact compare on one scale.
 export const LOG_LIMITS = {
@@ -72,6 +74,13 @@ export const WorkoutLogSummarySchema = z.object({
 });
 export type WorkoutLogSummary = z.infer<typeof WorkoutLogSummarySchema>;
 
+// A personal record: the completed log's best Epley 1RM for an exercise beat every earlier completed log of it.
+export const WorkoutRecordSchema = z.object({
+  exerciseKey: UuidSchema,
+  oneRepMaxKg: z.number().min(0),
+});
+export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
+
 // The workout is a snapshot taken at start: later plan versions never change it.
 export const WorkoutLogSchema = z.object({
   id: UuidSchema,
@@ -90,6 +99,8 @@ export const WorkoutLogSchema = z.object({
   startedAt: IsoDateTimeSchema,
   completedAt: IsoDateTimeSchema.nullable(),
   planChangedSince: z.boolean(),
+  // Empty while in progress; a completed log lists the exercises that set a record.
+  records: z.array(WorkoutRecordSchema),
 });
 export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
 
@@ -98,3 +109,23 @@ export const WorkoutLogRefSchema = z.object({
   status: WorkoutLogStatusSchema,
 });
 export type WorkoutLogRef = z.infer<typeof WorkoutLogRefSchema>;
+
+export const WorkoutHistoryRangeQuerySchema = dateRangeQuery(HISTORY_MAX_RANGE_DAYS);
+export type WorkoutHistoryRangeQuery = z.infer<typeof WorkoutHistoryRangeQuerySchema>;
+
+// Completed workouts only, newest first.
+export const WorkoutHistoryItemSchema = z.object({
+  id: UuidSchema,
+  date: LocalDateSchema,
+  title: z.string(),
+  sets: z.number().int().min(0),
+  volumeKg: z.number().min(0),
+  rpe: z.number().int().min(LOG_LIMITS.rpeMin).max(LOG_LIMITS.rpeMax).nullable(),
+  completedAt: IsoDateTimeSchema.nullable(),
+});
+export type WorkoutHistoryItem = z.infer<typeof WorkoutHistoryItemSchema>;
+
+export const WorkoutHistoryResponseSchema = z.object({
+  items: z.array(WorkoutHistoryItemSchema),
+});
+export type WorkoutHistoryResponse = z.infer<typeof WorkoutHistoryResponseSchema>;

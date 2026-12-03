@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, Screen, ScreenHeader, Segmented, Text } from '@noexcuse/ui';
+import { Button, Card, Screen, ScreenHeader, Text } from '@noexcuse/ui';
 import { BODY_MEASUREMENTS, localDateToUtcMs, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
-import { addDays, bodyDeltas } from '@noexcuse/domain';
+import { bodyDeltas } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
 import { LoadingView } from '../../../shared/components/LoadingView';
@@ -11,11 +11,15 @@ import { confirm } from '../../../shared/components/confirm';
 import { WeightChart } from '../../../shared/components/WeightChart';
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
+import { PeriodControl } from '../components/PeriodControl';
+import { RecordsCard } from '../components/RecordsCard';
+import { StrengthPanel } from '../components/StrengthPanel';
 import { WeightSheet } from '../components/WeightSheet';
+import { WorkoutHistoryCard } from '../components/WorkoutHistoryCard';
 import { useBodyEntries, useDeleteBodyEntry, useProgressState } from '../hooks/useHealthRecords';
-
-const PERIOD_DAYS = { '4w': 28, '3m': 91, all: null } as const;
-type Period = keyof typeof PERIOD_DAYS;
+import { useStrengthSeries, useWorkoutHistory } from '../hooks/useWorkoutHistory';
+import { periodStart, type Period } from '../lib/periods';
+import { recordsRange } from '../lib/strength';
 
 export function ProgressScreen() {
   return <MyTodayGate>{(today) => <Progress today={today} />}</MyTodayGate>;
@@ -25,13 +29,20 @@ function Progress({ today }: { readonly today: LocalDate }) {
   const state = useProgressState();
   const entries = useBodyEntries();
   const remove = useDeleteBodyEntry();
+  const range = recordsRange(today);
+  const strength = useStrengthSeries(range);
+  const history = useWorkoutHistory(range);
   const [period, setPeriod] = useState<Period>('all');
+  const [strengthPeriod, setStrengthPeriod] = useState<Period>('all');
+  const [selectedExercise, setSelectedExercise] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       void state.refetch();
-    }, [state.refetch]),
+      void strength.refetch();
+      void history.refetch();
+    }, [state.refetch, strength.refetch, history.refetch]),
   );
 
   // Newest first, as the API returns them.
@@ -53,6 +64,20 @@ function Progress({ today }: { readonly today: LocalDate }) {
         <Text tone="muted">{t(state.data.coachSeesHealthData ? 'progress.coachSees' : 'progress.coachHidden')}</Text>
       )}
       {state.isError ? <ApiErrorBanner error={state.error} onRetry={() => void state.refetch()} /> : null}
+      <Card>
+        {strength.isError ? <ApiErrorBanner error={strength.error} onRetry={() => void strength.refetch()} /> : null}
+        {strength.isPending ? <LoadingView /> : null}
+        {strength.data === undefined ? null : (
+          <StrengthPanel
+            exercises={strength.data.exercises}
+            today={today}
+            period={strengthPeriod}
+            onPeriod={setStrengthPeriod}
+            selectedName={selectedExercise}
+            onSelect={setSelectedExercise}
+          />
+        )}
+      </Card>
       <WeightCard entries={loaded} today={today} period={period} onPeriod={setPeriod} onRecord={() => setSheetOpen(true)} />
       <WeightSheet
         visible={sheetOpen}
@@ -61,6 +86,9 @@ function Progress({ today }: { readonly today: LocalDate }) {
         latestWeightKg={latestWeightKg}
         onClose={() => setSheetOpen(false)}
       />
+      {history.isError ? <ApiErrorBanner error={history.error} onRetry={() => void history.refetch()} /> : null}
+      <RecordsCard exercises={strength.data?.exercises ?? []} onSelect={setSelectedExercise} />
+      <WorkoutHistoryCard items={history.data?.items ?? []} />
       <Card variant="outline">
         {entries.isError ? <ApiErrorBanner error={entries.error} onRetry={() => void entries.refetch()} /> : null}
         {entries.isPending ? <LoadingView /> : null}
@@ -92,22 +120,14 @@ interface WeightCardProps {
 
 // Weight chart with its period control and the way to log a weight.
 function WeightCard({ entries, today, period, onPeriod, onRecord }: WeightCardProps) {
-  const days = PERIOD_DAYS[period];
-  const fromMs = days === null ? undefined : localDateToUtcMs(addDays(today, -days));
+  const from = periodStart(today, period);
+  const fromMs = from === null ? undefined : localDateToUtcMs(from);
   const hasWeights = entries.some((entry) => entry.weightKg !== null);
 
   return (
     <Card>
       {hasWeights ? <WeightChart entries={entries} fromMs={fromMs} /> : <Text tone="muted">{t('progress.chartEmpty')}</Text>}
-      <Segmented<Period>
-        options={[
-          { value: '4w', label: t('progress.periodFourWeeks') },
-          { value: '3m', label: t('progress.periodThreeMonths') },
-          { value: 'all', label: t('progress.periodAll') },
-        ]}
-        value={period}
-        onChange={onPeriod}
-      />
+      <PeriodControl value={period} onChange={onPeriod} />
       <Button label={t('progress.recordWeight')} variant="secondary" onPress={onRecord} />
     </Card>
   );

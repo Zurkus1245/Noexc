@@ -10,3 +10,4 @@ export * from './nutrition';
 export * from './progress';
 export * from './food';
 export * from './trend';
+export * from './strength';
