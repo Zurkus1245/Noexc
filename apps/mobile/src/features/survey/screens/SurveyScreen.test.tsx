@@ -40,6 +40,10 @@ describe('SurveyScreen', () => {
   const serve = () =>
     stubFetch((request: RecordedRequest) => {
       if (request.method === 'GET' && request.path === '/v1/me') return { body: profile };
+      // Today already has a waist measurement: the survey's weight must not erase it.
+      if (request.method === 'GET' && request.path === '/v1/client/body') {
+        return { body: { items: [{ date: TODAY, weightKg: null, waistCm: 81, chestCm: null, hipsCm: null, bicepsCm: null, updatedAt: CREATED_AT }], nextCursor: null } };
+      }
       if (request.method === 'PUT' && request.path === `/v1/client/body/${TODAY}`) return { body: { date: TODAY, ...(request.body as object), updatedAt: CREATED_AT } };
       if (request.method === 'PUT' && request.path === '/v1/me/survey') return { body: request.body };
       return { status: 500, body: {} };
@@ -78,7 +82,7 @@ describe('SurveyScreen', () => {
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(requests.filter((request) => request.method === 'PUT').map((request) => [request.path, request.body])).toEqual([
-      [`/v1/client/body/${TODAY}`, { weightKg: 80, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null }],
+      [`/v1/client/body/${TODAY}`, { weightKg: 80, waistCm: 81, chestCm: null, hipsCm: null, bicepsCm: null }],
       [
         '/v1/me/survey',
         {

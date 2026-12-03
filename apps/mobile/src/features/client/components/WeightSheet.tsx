@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Sheet, Stepper, Text, spacing } from '@noexcuse/ui';
-import { BODY_LIMITS, type BodyEntry, type BodyEntryValues, type LocalDate } from '@noexcuse/contracts';
+import { BODY_LIMITS, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { confirm } from '../../../shared/components/confirm';
 import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useSaveBodyEntry } from '../hooks/useHealthRecords';
+import { withWeight } from '../lib/body-values';
 
 const DEFAULT_WEIGHT_KG = 70;
 const WEIGHT_STEP_KG = BODY_LIMITS.step;
@@ -60,14 +61,7 @@ function WeightBody({ today, current, latestWeightKg, onSaved }: WeightBodyProps
     ) {
       return;
     }
-    const values: BodyEntryValues = {
-      weightKg: weight,
-      waistCm: current?.waistCm ?? null,
-      chestCm: current?.chestCm ?? null,
-      hipsCm: current?.hipsCm ?? null,
-      bicepsCm: current?.bicepsCm ?? null,
-    };
-    save.mutate({ date: today, values }, { onSuccess: onSaved });
+    save.mutate({ date: today, values: withWeight(current, weight) }, { onSuccess: onSaved });
   };
 
   return (

@@ -1,6 +1,5 @@
 import {
   BodyEntryValuesSchema,
-  type BodyEntryValues,
   type Goal,
   type Level,
   type LocalDate,
@@ -13,6 +12,7 @@ import {
   SURVEY_TRAINING_DAYS_RANGE,
 } from '@noexcuse/contracts';
 import { ageOn } from '@noexcuse/domain';
+import { parseDecimal } from '../../../shared/forms/number-input';
 
 export const STEPS = ['about', 'body', 'goal', 'level', 'schedule', 'build'] as const;
 export type SurveyStep = (typeof STEPS)[number];
@@ -56,14 +56,6 @@ export const EMPTY_DRAFT: SurveyDraft = {
   trainingTime: TRAINING_TIMES[2],
 };
 
-// A decimal typed with a comma (Russian keyboards) or a dot; null while empty or not a number.
-export const parseDecimal = (value: string): number | null => {
-  const normalized = value.trim().replace(',', '.');
-  if (normalized === '') return null;
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
 // The birth date from the three fields: a real calendar date, or null while incomplete or impossible.
 export const birthDateOf = (draft: SurveyDraft): LocalDate | null => {
   if (draft.day.length === 0 || draft.month.length === 0 || draft.year.length !== DATE_PART_LENGTH.year) return null;
@@ -85,20 +77,13 @@ export const ageStatus = (birthDate: LocalDate, today: LocalDate): AgeStatus => 
 
 export const heightOf = (draft: SurveyDraft): number | null => {
   const height = parseDecimal(draft.height);
-  if (height === null || !Number.isInteger(height)) return null;
-  return height >= SURVEY_HEIGHT_CM_RANGE.min && height <= SURVEY_HEIGHT_CM_RANGE.max ? height : null;
+  return Number.isInteger(height) && height >= SURVEY_HEIGHT_CM_RANGE.min && height <= SURVEY_HEIGHT_CM_RANGE.max ? height : null;
 };
 
+// The contract's step (0.1 kg) is checked here, on the body step: a value it refuses must not surface on the last one.
 export const weightOf = (draft: SurveyDraft): number | null => {
-  const weight = parseDecimal(draft.weight);
+  const weight = BodyEntryValuesSchema.shape.weightKg.safeParse(parseDecimal(draft.weight)).data ?? null;
   return weight !== null && weight >= WEIGHT_KG_RANGE.min && weight <= WEIGHT_KG_RANGE.max ? weight : null;
-};
-
-// Today's body entry carries the weight the survey was started with (the norm needs it).
-export const weightEntryOf = (draft: SurveyDraft): BodyEntryValues | null => {
-  const weightKg = weightOf(draft);
-  const parsed = BodyEntryValuesSchema.safeParse({ weightKg, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null });
-  return parsed.success ? parsed.data : null;
 };
 
 export const toggleTrainingDay = (days: readonly number[], day: number): number[] =>
@@ -138,6 +123,6 @@ export const isStepComplete = (step: SurveyStep, draft: SurveyDraft, today: Loca
     case 'schedule':
       return draft.trainingDays.length >= SURVEY_TRAINING_DAYS_RANGE.min && draft.trainingDays.length <= SURVEY_TRAINING_DAYS_RANGE.max;
     case 'build':
-      return toSurveyRequest(draft, today) !== null && weightEntryOf(draft) !== null;
+      return toSurveyRequest(draft, today) !== null && weightOf(draft) !== null;
   }
 };

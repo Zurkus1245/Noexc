@@ -15,6 +15,7 @@ export const toAutoTarget = (
   survey: PutSurveyRequest | null,
   weightKg: number | null,
   today: LocalDate,
+  minKcal: number | null,
 ): NutritionTargetContent | null => {
   if (survey === null || weightKg === null) return null;
   const norm = kcalNorm({
@@ -24,6 +25,7 @@ export const toAutoTarget = (
     weightKg,
     goal: survey.goal,
     trainingDaysPerWeek: survey.trainingDays.length,
+    minKcal,
   });
   return { ...norm, text: null };
 };

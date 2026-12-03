@@ -18,7 +18,7 @@ describe('ageOn', () => {
 });
 
 describe('kcalNorm', () => {
-  const man: KcalNormInput = { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, goal: 'keep', trainingDaysPerWeek: 3 };
+  const man: KcalNormInput = { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, goal: 'keep', trainingDaysPerWeek: 3, minKcal: null };
 
   it('keeps weight with the Mifflin–St Jeor norm and 3 training days', () => {
     // BMR 1780 × 1.375 = 2447.5, rounded to 2450; protein 1.8 g/kg, fat 0.9 g/kg, carbs take the rest.
@@ -50,8 +50,17 @@ describe('kcalNorm', () => {
     expect(kcalNorm({ ...man, trainingDaysPerWeek: 7 }).kcal).toBe(3380);
   });
 
+  it('never goes below the approved minimum, and puts the difference into carbs', () => {
+    const small: KcalNormInput = { ...man, sex: 'female', ageYears: 70, heightCm: 150, weightKg: 45, goal: 'cut', trainingDaysPerWeek: 2 };
+    const free = kcalNorm(small);
+    expect(free.kcal).toBeLessThan(1200);
+    const floored = kcalNorm({ ...small, minKcal: 1200 });
+    expect(floored.kcal).toBe(1200);
+    expect(floored.carbsG).toBeGreaterThan(free.carbsG);
+  });
+
   it('rounds kcal to 10 and never gives negative carbs', () => {
-    const lowCalorie = kcalNorm({ sex: 'female', ageYears: 80, heightCm: 100, weightKg: 150, goal: 'cut', trainingDaysPerWeek: 0 });
+    const lowCalorie = kcalNorm({ sex: 'female', ageYears: 80, heightCm: 100, weightKg: 150, goal: 'cut', trainingDaysPerWeek: 0, minKcal: null });
     expect(lowCalorie.kcal % 10).toBe(0);
     expect(lowCalorie.carbsG).toBeGreaterThanOrEqual(0);
   });

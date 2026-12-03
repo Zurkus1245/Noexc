@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type ApiClient } from '@noexcuse/api-client';
-import type { BodyEntryValues, ClientSurvey, LocalDate, PutSurveyRequest } from '@noexcuse/contracts';
+import type { ClientSurvey, LocalDate, PutSurveyRequest } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
 import { bodyQueryKey, nutritionQueryKey } from '../../client/api/client-api';
+import { withWeight } from '../../client/lib/body-values';
 
 export const surveyQueryKey = ['me', 'survey'] as const;
 
@@ -31,8 +32,10 @@ export const useSaveSurvey = () => {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ survey, date, weight }: { survey: PutSurveyRequest; date: LocalDate; weight: BodyEntryValues }) => {
-      await api.client.putBodyEntry(date, weight);
+    mutationFn: async ({ survey, date, weightKg }: { survey: PutSurveyRequest; date: LocalDate; weightKg: number }) => {
+      // Clients who used the app before the survey existed may have measurements for today; entries come newest first.
+      const { items } = await api.client.listBodyEntries();
+      await api.client.putBodyEntry(date, withWeight(items.find((entry) => entry.date === date) ?? null, weightKg));
       return api.me.survey.put(survey);
     },
     onSuccess: (survey) => {

@@ -100,7 +100,7 @@ export class NutritionService {
     const byLink = new Map(targets.map((row) => [row.linkId, row]));
     return {
       targets: open.map((link) => toTarget(link.id, client.id, byLink.get(link.id) ?? null, this.minKcalWarning)),
-      autoTarget: toAutoTarget(survey, weightKg, todayInTimeZone(client.timezone, this.clock.now())),
+      autoTarget: toAutoTarget(survey, weightKg, todayInTimeZone(client.timezone, this.clock.now()), this.minKcalWarning),
       days: days.map(toNutritionDay),
       entries,
       minKcalWarning: this.minKcalWarning,

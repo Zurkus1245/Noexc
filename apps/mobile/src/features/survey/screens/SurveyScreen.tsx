@@ -19,7 +19,7 @@ import {
   nextStep,
   previousStep,
   toSurveyRequest,
-  weightEntryOf,
+  weightOf,
   type SurveyDraft,
   type SurveyStep,
 } from '../lib/survey-draft';
@@ -58,9 +58,9 @@ function SurveyFlow({ today }: { readonly today: LocalDate }) {
 
   const submit = () => {
     const survey = toSurveyRequest(draft, today);
-    const weight = weightEntryOf(draft);
-    if (survey === null || weight === null) return;
-    save.mutate({ survey, weight, date: today }, { onSuccess: () => router.replace('/') });
+    const weightKg = weightOf(draft);
+    if (survey === null || weightKg === null) return;
+    save.mutate({ survey, weightKg, date: today }, { onSuccess: () => router.replace('/') });
   };
 
   const advance = () => {

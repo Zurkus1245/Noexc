@@ -1,4 +1,4 @@
-import { EMPTY_DRAFT, ageStatus, birthDateOf, isStepComplete, nextStep, parseDecimal, previousStep, toSurveyRequest, toggleTrainingDay, weightEntryOf, type SurveyDraft } from './survey-draft';
+import { EMPTY_DRAFT, ageStatus, birthDateOf, isStepComplete, nextStep, previousStep, toSurveyRequest, toggleTrainingDay, weightOf, type SurveyDraft } from './survey-draft';
 
 const TODAY = '2026-11-18';
 
@@ -38,17 +38,6 @@ describe('ageStatus', () => {
   });
 });
 
-describe('parseDecimal', () => {
-  it('accepts a comma as the decimal separator', () => {
-    expect(parseDecimal('80,5')).toBe(80.5);
-  });
-
-  it('is null for empty or non-numeric input', () => {
-    expect(parseDecimal('')).toBeNull();
-    expect(parseDecimal('abc')).toBeNull();
-  });
-});
-
 describe('training days and steps', () => {
   it('adds a weekday in order and removes it when toggled again', () => {
     expect(toggleTrainingDay([1, 5], 3)).toEqual([1, 3, 5]);
@@ -70,9 +59,10 @@ describe('training days and steps', () => {
 });
 
 describe('body values', () => {
-  it('turns the weight into a body entry and rejects weights outside 30–300 kg', () => {
-    expect(weightEntryOf(ANSWERED)).toEqual({ weightKg: 80.5, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null });
-    expect(weightEntryOf({ ...ANSWERED, weight: '29' })).toBeNull();
+  it('reads a decimal comma and rejects weights outside 30–300 kg or finer than 0.1 kg', () => {
+    expect(weightOf(ANSWERED)).toBe(80.5);
+    expect(weightOf({ ...ANSWERED, weight: '80,55' })).toBeNull();
+    expect(weightOf({ ...ANSWERED, weight: '29' })).toBeNull();
   });
 
   it('rejects heights outside 100–250 cm', () => {

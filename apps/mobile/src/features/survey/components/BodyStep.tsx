@@ -1,7 +1,8 @@
 import { Text, TextField, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
+import { isBlank } from '../../../shared/forms/number-input';
 import { t } from '../../../shared/i18n';
-import { heightOf, parseDecimal, weightOf, type SurveyDraft } from '../lib/survey-draft';
+import { heightOf, weightOf, type SurveyDraft } from '../lib/survey-draft';
 
 const HEIGHT_MAX_LENGTH = 3;
 const WEIGHT_MAX_LENGTH = 5;
@@ -14,7 +15,7 @@ interface BodyStepProps {
 // Height is stored on the survey; the weight becomes today's body entry (it drives the automatic norm).
 export function BodyStep({ draft, onChange }: BodyStepProps) {
   const heightError = draft.height !== '' && heightOf(draft) === null;
-  const weightError = parseDecimal(draft.weight) !== null && weightOf(draft) === null;
+  const weightError = !isBlank(draft.weight) && weightOf(draft) === null;
 
   return (
     <View style={styles.column}>
