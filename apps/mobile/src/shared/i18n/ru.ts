@@ -13,6 +13,7 @@ export const ru: Record<MessageKey, string> = {
   'form.invalid': 'Проверьте поле',
   'tabs.clients': 'Клиенты',
   'tabs.plan': 'Мой план',
+  'auth.devLoginOpen': 'Вход для разработчика',
   'auth.devLoginSubject': 'Dev-идентификатор',
   'auth.devLoginSubmit': 'Dev-вход',
   'auth.unavailable': 'Вход недоступен в этой сборке.',

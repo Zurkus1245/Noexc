@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ApiProvider } from '../../../shared/api/api-context';
 import { SignInScreen } from './SignInScreen';
 
@@ -17,6 +17,7 @@ const renderScreen = () =>
     </QueryClientProvider>,
   );
 
+const DEV_LINK_LABEL = 'Developer sign-in';
 const DEV_SUBJECT_LABEL = 'Dev subject';
 const UNAVAILABLE_TEXT = 'Sign-in is not available in this build.';
 
@@ -31,13 +32,16 @@ describe('SignInScreen dev login', () => {
   it('is hidden when the auth mode is not local', async () => {
     delete process.env.EXPO_PUBLIC_AUTH_MODE;
     await renderScreen();
-    expect(screen.queryByLabelText(DEV_SUBJECT_LABEL)).toBeNull();
+    expect(screen.queryByRole('button', { name: DEV_LINK_LABEL })).toBeNull();
     expect(screen.getByText(UNAVAILABLE_TEXT)).toBeTruthy();
   });
 
-  it('is shown only in local auth mode', async () => {
+  it('stays behind a link in local auth mode, never on the screen itself', async () => {
     process.env.EXPO_PUBLIC_AUTH_MODE = 'local';
     await renderScreen();
+    expect(screen.queryByLabelText(DEV_SUBJECT_LABEL)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: DEV_LINK_LABEL }));
     expect(screen.getByLabelText(DEV_SUBJECT_LABEL)).toBeTruthy();
     expect(screen.queryByText(UNAVAILABLE_TEXT)).toBeNull();
   });
@@ -52,7 +56,7 @@ describe('SignInScreen dev login', () => {
     } finally {
       globals.__DEV__ = devBuild;
     }
-    expect(screen.queryByLabelText(DEV_SUBJECT_LABEL)).toBeNull();
+    expect(screen.queryByRole('button', { name: DEV_LINK_LABEL })).toBeNull();
     expect(screen.getByText(UNAVAILABLE_TEXT)).toBeTruthy();
   });
 });

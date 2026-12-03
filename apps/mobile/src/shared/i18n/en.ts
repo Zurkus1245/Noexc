@@ -11,6 +11,7 @@ export const en = {
   'form.invalid': 'Check this field',
   'tabs.clients': 'Clients',
   'tabs.plan': 'My plan',
+  'auth.devLoginOpen': 'Developer sign-in',
   'auth.devLoginSubject': 'Dev subject',
   'auth.devLoginSubmit': 'Dev sign in',
   'auth.unavailable': 'Sign-in is not available in this build.',

@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ErrorBanner, Screen, Text, Wordmark, spacing } from '@noexcuse/ui';
+import { Button, ErrorBanner, Screen, Sheet, Text, Wordmark, spacing } from '@noexcuse/ui';
 import { isDevLoginEnabled } from '../../../config/env';
 import { t } from '../../../shared/i18n';
 import { clearStoredToken, useSession } from '../../../shared/session/session-store';
@@ -27,9 +28,22 @@ export function SignInScreen() {
             onRetry={() => void clearStoredToken()}
           />
         ) : null}
-        {isDevLoginEnabled() ? <DevLoginForm /> : <Text tone="muted">{t('auth.unavailable')}</Text>}
+        {isDevLoginEnabled() ? <DevLogin /> : <Text tone="muted">{t('auth.unavailable')}</Text>}
       </View>
     </Screen>
+  );
+}
+
+// Not part of the product's sign-in: a quiet link in development builds, with the form in a sheet behind it.
+function DevLogin() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button label={t('auth.devLoginOpen')} variant="ghost" onPress={() => setOpen(true)} />
+      <Sheet visible={open} title={t('auth.devLoginOpen')} onClose={() => setOpen(false)}>
+        <DevLoginForm />
+      </Sheet>
+    </>
   );
 }
 
