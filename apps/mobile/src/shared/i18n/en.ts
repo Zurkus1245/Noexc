@@ -275,8 +275,6 @@ export const en = {
   'food.mismatch': "Calories do not match the macros in the source data",
   'food.invalidKcal': "Enter 0 to 900 kcal per 100 g",
   'food.add': "Add",
-  'food.todayLog': "Eaten today",
-  'food.todayEmpty': "No foods logged today",
   'food.ownTitle': "My food (per 100 g)",
   'food.ownName': "Name",
   'food.ownSave': "Save my food",
@@ -400,6 +398,15 @@ export const en = {
   'coach.stepWeight': "kg",
   'coach.stepRest': "rest",
   'coach.stepRestUnit': "s",
+
+  // stage4:meals — keys for this area go below this line.
+  'meals.breakfast': "Breakfast",
+  'meals.lunch': "Lunch",
+  'meals.snack': "Snack",
+  'meals.dinner': "Dinner",
+  'meals.none': "No meal",
+  'meals.addTo': "Add to “{meal}”",
+  'meals.coachMeal': "{meal}: {line}",
 
 } as const;
 

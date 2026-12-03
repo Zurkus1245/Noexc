@@ -4,8 +4,17 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Button, Card, Meter, Text, TextField, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
-import { NUTRITION_LIMITS, NutritionTargetContentSchema, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
-import { addDays, sumTotals, hasMacroMismatch, isBelowMinKcal, macroKcal, macroMismatchPct } from '@noexcuse/domain';
+import { NUTRITION_LIMITS, NutritionTargetContentSchema, type FoodEntry, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
+import {
+  MEAL_KEYS,
+  addDays,
+  groupByMeal,
+  sumTotals,
+  hasMacroMismatch,
+  isBelowMinKcal,
+  macroKcal,
+  macroMismatchPct,
+} from '@noexcuse/domain';
 import { useApi } from '../../../shared/api/api-context';
 import { isVersionConflictError } from '../../../shared/api/api-error';
 import { useIdempotencyKey } from '../../../shared/api/idempotency';
@@ -15,6 +24,7 @@ import { confirmLowKcal } from '../../../shared/components/confirm';
 import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroFormValues } from '../../../shared/forms/macro-form';
 import { parseDecimal } from '../../../shared/forms/number-input';
 import { formatNumber } from '../../../shared/format/number';
+import { mealTitle } from '../../../shared/food/meal-title';
 import { t } from '../../../shared/i18n';
 import { coachNutritionQuery, coachNutritionQueryKey } from '../api/coach-api';
 
@@ -52,14 +62,32 @@ export function NutritionTargetCard({ clientId, today }: NutritionTargetCardProp
       <Text variant="label">{t('nutrition.intake')}</Text>
       {days.length === 0 && entries.length === 0 ? <Text tone="muted">{t('nutrition.noDays')}</Text> : null}
       {foodDays.map((date) => (
-        <Text key={`food-${date}`}>
-          {t('food.coachDay', { date, line: macroLine(sumTotals(entries.filter((entry) => entry.date === date).map((entry) => entry.totals))) })}
-        </Text>
+        <CoachFoodDay key={`food-${date}`} date={date} entries={entries.filter((entry) => entry.date === date)} />
       ))}
       {[...days].reverse().map((day) => (
         <Text key={day.date}>{`${day.date} · ${macroLine(day)}`}</Text>
       ))}
     </Card>
+  );
+}
+
+interface CoachFoodDayProps {
+  readonly date: LocalDate;
+  readonly entries: readonly FoodEntry[];
+}
+
+// The day's food total, then its meals with their own totals; entries without a known meal are listed last.
+function CoachFoodDay({ date, entries }: CoachFoodDayProps) {
+  const groups = groupByMeal(entries);
+  return (
+    <>
+      <Text>{t('food.coachDay', { date, line: macroLine(sumTotals(entries.map((entry) => entry.totals))) })}</Text>
+      {MEAL_KEYS.filter((meal) => groups[meal].length > 0).map((meal) => (
+        <Text key={`${date}-${meal}`} tone="muted">
+          {t('meals.coachMeal', { meal: mealTitle(meal), line: macroLine(sumTotals(groups[meal].map((entry) => entry.totals))) })}
+        </Text>
+      ))}
+    </>
   );
 }
 

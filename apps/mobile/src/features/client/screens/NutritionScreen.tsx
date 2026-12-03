@@ -14,7 +14,7 @@ import { macroFormSchema, macroFormValues, macroLine, toMacroValues, type MacroF
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
 import { FoodDaySummary } from '../components/FoodDaySummary';
-import { FoodLog } from '../components/FoodLog';
+import { MealCards } from '../components/MealCards';
 import { useDeleteNutritionDay, useMyNutrition, useSaveNutritionDay } from '../hooks/useHealthRecords';
 
 const HISTORY_DAYS = 7;
@@ -52,8 +52,7 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
     <Screen scroll>
       <ScreenHeader title={t('nutrition.title')} />
       <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target} />
-      <FoodLog entries={todayEntries} />
-      <Button label={t('food.addTitle')} onPress={() => router.push('/food-add')} />
+      <MealCards entries={todayEntries} onAdd={(meal) => router.push({ pathname: '/food-add', params: { meal } })} />
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}
       <DayForm key={todayRecord?.updatedAt ?? 'new'} date={today} record={todayRecord} threshold={nutrition.data.minKcalWarning} />
       <History days={nutrition.data.days} />

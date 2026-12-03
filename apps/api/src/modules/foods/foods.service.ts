@@ -108,6 +108,7 @@ export class FoodsService {
         brand: food.brand,
         per100: food.values,
         grams: body.grams,
+        meal: body.meal ?? null,
       });
       return toFoodEntry(row);
     } catch (error) {

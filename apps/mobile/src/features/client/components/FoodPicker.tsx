@@ -2,10 +2,11 @@ import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Icon, Sheet, Stepper, Text, TextField, borders, colors, spacing } from '@noexcuse/ui';
-import { CreateFoodEntryRequestSchema, FOOD_LIMITS, type FoodItem, type LocalDate } from '@noexcuse/contracts';
+import { CreateFoodEntryRequestSchema, FOOD_LIMITS, type FoodItem, type LocalDate, type MealInput } from '@noexcuse/contracts';
 import { entryTotals } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { formatNumber } from '../../../shared/format/number';
+import { mealTitle } from '../../../shared/food/meal-title';
 import { t } from '../../../shared/i18n';
 import { useAddFoodEntry, useFoodSearch } from '../hooks/useFoods';
 
@@ -15,10 +16,11 @@ const GRAMS_MIN = 10;
 
 interface FoodPickerProps {
   readonly date: LocalDate;
+  readonly meal?: MealInput;
 }
 
 // Search → pick a food → grams sheet → add. The portion preview uses the same domain math as the server.
-export function FoodPicker({ date }: FoodPickerProps) {
+export function FoodPicker({ date, meal }: FoodPickerProps) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const search = useFoodSearch(query);
@@ -59,7 +61,7 @@ export function FoodPicker({ date }: FoodPickerProps) {
           : null}
       </Card>
       <Sheet visible={picked !== null} title={picked?.name ?? ''} onClose={() => setPicked(null)}>
-        {picked === null ? null : <GramsBody date={date} food={picked} onDone={() => setPicked(null)} />}
+        {picked === null ? null : <GramsBody date={date} meal={meal} food={picked} onDone={() => setPicked(null)} />}
       </Sheet>
     </>
   );
@@ -67,16 +69,17 @@ export function FoodPicker({ date }: FoodPickerProps) {
 
 interface GramsBodyProps {
   readonly date: LocalDate;
+  readonly meal: MealInput | undefined;
   readonly food: FoodItem;
   readonly onDone: () => void;
 }
 
 // Mounted per opened food: the entry id is created once per open and reused on retry, so the server dedupes it.
-function GramsBody({ date, food, onDone }: GramsBodyProps) {
+function GramsBody({ date, meal, food, onDone }: GramsBodyProps) {
   const [grams, setGrams] = useState(DEFAULT_GRAMS);
   const [entryId] = useState(() => randomUUID());
   const add = useAddFoodEntry();
-  const parsed = CreateFoodEntryRequestSchema.safeParse({ id: entryId, date, source: food.source, foodId: food.id, grams });
+  const parsed = CreateFoodEntryRequestSchema.safeParse({ id: entryId, date, source: food.source, foodId: food.id, grams, meal });
   const portion = entryTotals(food.values, grams);
 
   return (
@@ -109,7 +112,7 @@ function GramsBody({ date, food, onDone }: GramsBodyProps) {
       </Text>
       {add.isError ? <ApiErrorBanner error={add.error} /> : null}
       <Button
-        label={t('food.add')}
+        label={meal === undefined ? t('food.add') : t('meals.addTo', { meal: mealTitle(meal) })}
         loading={add.isPending}
         disabled={!parsed.success}
         onPress={() => {

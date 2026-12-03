@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { FoodTotals } from '@noexcuse/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { type FoodSource, Prisma } from '../../generated/prisma/client';
+import { type FoodSource, type Meal, Prisma } from '../../generated/prisma/client';
 
 export type DateRange = { from: Date; to: Date };
 
@@ -27,6 +27,7 @@ export type SnapshotData = {
   brand: string | null;
   per100: FoodTotals;
   grams: number;
+  meal: Meal | null;
 };
 
 // Typo tolerance compares the query with the best-matching part of a name (word similarity), so a typo in one word of

@@ -133,4 +133,18 @@ describe('food database and food log', () => {
     expect(await prisma().foodEntry.count()).toBe(0);
     expect(await prisma().offProduct.count()).toBe(1);
   });
+
+  it('stores the meal of an entry, accepts entries without one, refuses an unknown meal, and exports the meal', async () => {
+    const me = await client();
+    const lunch = await logFood(me, { source: 'off', foodId: '4600000000017', grams: 100, meal: 'lunch' }).expect(201);
+    expect(lunch.body).toMatchObject({ meal: 'lunch' });
+    const untagged = await logFood(me, { source: 'off', foodId: '4600000000017', grams: 50 }).expect(201);
+    expect(untagged.body.meal).toBeNull();
+    await logFood(me, { source: 'off', foodId: '4600000000017', grams: 50, meal: 'brunch' }).expect(400);
+
+    const nutrition = await api().get('/v1/client/nutrition').query({ from: today(), to: today() }).set(auth(me)).expect(200);
+    expect(nutrition.body.entries.map((entry: { meal: string | null }) => entry.meal)).toEqual(['lunch', null]);
+    const exported = AccountExportSchema.parse((await api().get('/v1/me/export').set(auth(me)).expect(200)).body);
+    expect(exported.foodEntries.map((entry) => entry.meal)).toEqual(['lunch', null]);
+  });
 });

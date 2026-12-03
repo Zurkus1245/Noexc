@@ -9,6 +9,10 @@ jest.mock('expo-localization', () => ({
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => '44444444-4444-4444-8444-444444444444' }));
 
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ meal: 'lunch' }),
+}));
+
 const NOW = new Date('2026-11-18T12:00:00.000Z');
 const TODAY = '2026-11-18';
 const profile = { id: CLIENT_ID, role: 'client', displayName: 'Anna', timezone: 'Europe/Berlin', createdAt: '2026-11-02T10:00:00.000Z' };
@@ -37,11 +41,12 @@ describe('FoodAddScreen', () => {
       const body = request.body as { id: string; grams: number };
       return {
         status: 201,
-        body: { ...body, date: TODAY, source: 'generic', foodId: buckwheat.id, name: 'Buckwheat', brand: null, per100: buckwheat.values, totals: buckwheat.values, createdAt: NOW.toISOString() },
+        body: { ...body, date: TODAY, source: 'generic', foodId: buckwheat.id, name: 'Buckwheat', brand: null, per100: buckwheat.values, totals: buckwheat.values, meal: 'lunch', createdAt: NOW.toISOString() },
       };
     });
     await renderWithApi(<FoodAddScreen />);
 
+    expect(await screen.findByText('Lunch')).toBeTruthy();
     await fireEvent.changeText(await screen.findByLabelText('Find a food'), 'b');
     await fireEvent.changeText(screen.getByLabelText('Find a food'), 'buck');
     await fireEvent.press(await screen.findByText('Buckwheat'));
@@ -52,11 +57,11 @@ describe('FoodAddScreen', () => {
     }
     expect(screen.getByText('200')).toBeTruthy();
     expect(screen.getByText('686 kcal · P 26.6 · F 6.8 · C 143')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to “Lunch”' }));
 
     await waitFor(() => expect(requests.some((request) => request.method === 'POST')).toBe(true));
     const post = requests.find((request) => request.method === 'POST');
     expect(post?.path).toBe('/v1/client/food-entries');
-    expect(post?.body).toMatchObject({ date: TODAY, source: 'generic', foodId: buckwheat.id, grams: 200 });
+    expect(post?.body).toMatchObject({ date: TODAY, source: 'generic', foodId: buckwheat.id, grams: 200, meal: 'lunch' });
   });
 });
