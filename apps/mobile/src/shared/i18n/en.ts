@@ -162,6 +162,7 @@ export const en = {
   'error.DAY_OCCUPIED': 'That day already has a workout.',
   'error.ENTRY_NOT_TODAY': "Only today's workout can be started.",
   'error.WORKOUT_ALREADY_LOGGED': 'This workout is already started.',
+  'error.FACT_TOO_LATE': 'Too much time has passed: this workout can no longer be saved.',
   'error.LOG_EMPTY': 'Mark at least one set to finish.',
   'dayStatus.done': 'Done',
   'dayStatus.partial': 'Partly done',

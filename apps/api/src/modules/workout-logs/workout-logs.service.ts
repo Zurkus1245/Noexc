@@ -14,7 +14,7 @@ import {
   type WorkoutStreakResponse,
 } from '@noexcuse/contracts';
 import { utcMsToLocalDate } from '@noexcuse/contracts';
-import { addDays, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, judgeFactTime, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { toDbDate } from '../../common/prisma/db-date';
@@ -43,7 +43,7 @@ export class WorkoutLogsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  // Start is allowed only for an entry on the client's local today; a second start of one entry is a conflict that
+  // Start is allowed only on the entry's own day in the client's zone; a second start of one entry is a conflict that
   // names the existing log, so another device can open it.
   async start(client: User, body: StartWorkoutLogRequest): Promise<WorkoutLog> {
     assertRole(client, 'client');
@@ -54,7 +54,7 @@ export class WorkoutLogsService {
         if (owner === null || owner.clientId !== client.id) throw notFound();
         await this.access.assertOwnWritableLocked(tx, client.id, owner.linkId);
 
-        const source = await this.plans.findLogSource(tx, body.calendarEntryId);
+        const source = await this.plans.findLogSource(tx, body.calendarEntryId, body.planVersion);
         if (source === null || source.entry.clientId !== client.id) throw notFound();
 
         const replay = await this.repo.findLog(body.id, tx);
@@ -62,8 +62,9 @@ export class WorkoutLogsService {
         const existing = await this.repo.findIdByEntry(body.calendarEntryId, tx);
         if (existing !== null) throw alreadyLogged(existing.id);
 
-        const date = utcMsToLocalDate(source.entry.date.getTime());
-        if (date !== todayInTimeZone(client.timezone, this.clock.now())) throw entryNotToday();
+        const startedAt = this.factTime(client, source.entry.date, body.startedAt, entryNotToday);
+        // A named version may lack the workout, and so may the current one once the day is past: past entries pin nothing.
+        if (source.location === null && (body.planVersion ?? body.startedAt) !== undefined) throw workoutNotInVersion();
         // Today's entries pin their workout in the plan (stage 2), so an unresolved workout means a broken invariant.
         if (source.location === null) throw new Error(`calendar entry ${source.entry.id} has no workout in its plan`);
 
@@ -77,9 +78,9 @@ export class WorkoutLogsService {
           planVersion: source.planVersion,
           blockTitle: source.location.blockTitle,
           workout: source.location.workout,
-          startedAt: this.clock.now(),
+          startedAt,
         });
-        return toWorkoutLog(row, source.planVersion, []);
+        return this.withState(row, null, tx);
       });
     } catch (error) {
       // Two starts of one entry raced: the unique entry reference decides, the loser learns the winner's log.
@@ -93,11 +94,12 @@ export class WorkoutLogsService {
 
   async putSet(client: User, logId: string, setId: string, body: PutSetLogRequest): Promise<SetLog> {
     try {
-      return await this.writeOpenLog(client, logId, async (tx, log) => {
+      const fact = { reportedAt: body.loggedAt, replay: (log: WorkoutLogRow) => storedSet(log, setId, body) };
+      return await this.writeOpenLog(client, logId, fact, async (tx, log, at) => {
         if (!snapshotOf(log).exercises.some((exercise) => exercise.key === body.exerciseKey)) throw exerciseNotInLog();
         const owner = await this.repo.findSet(setId, tx);
         if (owner !== null && owner.logId !== log.id) throw notFound();
-        const row = await this.repo.upsertSet(tx, log.id, setId, body, this.clock.now());
+        const row = await this.repo.upsertSet(tx, log.id, setId, body, at);
         await this.recordActivation(tx, client.id, log.linkId, 'first_set_logged');
         return toSetLog(row);
       });
@@ -109,15 +111,19 @@ export class WorkoutLogsService {
   }
 
   async deleteSet(client: User, logId: string, setId: string): Promise<void> {
-    await this.writeOpenLog(client, logId, async (tx, log) => {
+    await this.writeOpenLog(client, logId, {}, async (tx, log) => {
       if ((await this.repo.deleteSet(tx, log.id, setId)) === 0) throw notFound();
     });
   }
 
   async complete(client: User, logId: string, report: CompleteWorkoutLogRequest): Promise<WorkoutLog> {
-    return this.writeOpenLog(client, logId, async (tx, log) => {
+    // A lost answer is repeated with the same report, possibly after the 24 h idempotency record is gone.
+    const replay = (log: WorkoutLogRow, tx: Db) => (isSameReport(log, report) ? this.withState(log, null, tx) : null);
+    return this.writeOpenLog(client, logId, { reportedAt: report.completedAt, replay }, async (tx, log, at) => {
       if (log.sets.length === 0) throw logEmpty();
-      if ((await this.repo.complete(tx, log.id, report, this.clock.now())) === 0) throw invalidTransition();
+      // Start and completion may be stamped by different clocks; a workout never ends before it began.
+      const completedAt = at < log.startedAt ? log.startedAt : at;
+      if ((await this.repo.complete(tx, log.id, report, completedAt)) === 0) throw invalidTransition();
       await this.recordActivation(tx, client.id, log.linkId, 'first_workout_completed');
       const row = await this.repo.findLog(log.id, tx);
       if (row === null) throw notFound();
@@ -178,9 +184,15 @@ export class WorkoutLogsService {
     };
   }
 
-  // Every client write: own log, writable owner (under the owner's lock), log not yet completed and dated on the
-  // client's local today: a past day is history (FR-CAL-108), so an unfinished log stays as it was left.
-  private async writeOpenLog<T>(client: User, logId: string, work: (tx: Db, log: WorkoutLogRow) => Promise<T>): Promise<T> {
+  // Every client write: own log, writable owner (under the owner's lock), log not yet completed, and a fact made on the
+  // log's day: a past day is history (FR-CAL-108), so an unfinished log stays as it was left. A repeat of a write that is
+  // already stored answers with it, whatever has happened since.
+  private async writeOpenLog<T>(
+    client: User,
+    logId: string,
+    fact: LogFact<T>,
+    work: (tx: Db, log: WorkoutLogRow, at: Date) => Promise<T>,
+  ): Promise<T> {
     assertRole(client, 'client');
     return this.repo.transaction(async (tx) => {
       const found = await this.repo.findLogOfClient(logId, client.id, tx);
@@ -189,10 +201,31 @@ export class WorkoutLogsService {
       // Re-read under the lock: a completion that committed meanwhile is seen here.
       const log = await this.repo.findLogOfClient(logId, client.id, tx);
       if (log === null) throw notFound();
+      const stored = (await fact.replay?.(log, tx)) ?? null;
+      if (stored !== null) return stored;
       if (log.status !== 'in_progress') throw invalidTransition();
-      if (utcMsToLocalDate(log.date.getTime()) !== todayInTimeZone(client.timezone, this.clock.now())) throw dayClosed();
-      return work(tx, log);
+      return work(tx, log, this.factTime(client, log.date, fact.reportedAt, dayClosed));
     });
+  }
+
+  // When a fact happened, or why it is refused (ADR 0016 §4).
+  private factTime(client: User, date: Date, reportedAt: string | undefined, otherDay: () => ApiError): Date {
+    const time = judgeFactTime({
+      reportedAt: reportedAt === undefined ? null : new Date(reportedAt),
+      now: this.clock.now(),
+      date: utcMsToLocalDate(date.getTime()),
+      timeZone: client.timezone,
+    });
+    switch (time.status) {
+      case 'accepted':
+        return time.at;
+      case 'other_day':
+        throw otherDay();
+      case 'too_late':
+        throw factTooLate();
+      case 'in_future':
+        throw factInFuture();
+    }
   }
 
   // The activation funnel describes the coach relationship (ADR 0010): an own workout records no event.
@@ -222,6 +255,25 @@ export class WorkoutLogsService {
   }
 }
 
+type LogFact<T> = {
+  reportedAt?: string;
+  replay?: (log: WorkoutLogRow, tx: Db) => T | null | Promise<T | null>;
+};
+
+function storedSet(log: WorkoutLogRow, setId: string, body: PutSetLogRequest): SetLog | null {
+  const row = log.sets.find((set) => set.id === setId);
+  if (row === undefined) return null;
+  const set = toSetLog(row);
+  const same = (['exerciseKey', 'setIndex', 'reps', 'weightKg'] as const).every((field) => set[field] === body[field]);
+  return same ? set : null;
+}
+
+function isSameReport(log: WorkoutLogRow, report: CompleteWorkoutLogRequest): boolean {
+  return (
+    log.status === 'completed' && log.rpe === report.rpe && log.wellbeing === report.wellbeing && log.comment === report.comment
+  );
+}
+
 // The owner's current plan version; the log's own version when the owner has no plan row (never in practice).
 function currentVersionOf(versions: ReadonlyMap<string, number>, row: WorkoutLogRow): number {
   return versions.get(ownerKey(ownerOf(row))) ?? row.planVersion;
@@ -240,6 +292,18 @@ function logIdConflict(): ApiError {
 
 function entryNotToday(): ApiError {
   return new ApiError(UNPROCESSABLE_STATUS, 'ENTRY_NOT_TODAY', 'Only today\'s workout can be started');
+}
+
+function workoutNotInVersion(): ApiError {
+  return new ApiError(UNPROCESSABLE_STATUS, 'WORKOUT_NOT_IN_PLAN', 'This plan version does not have the workout');
+}
+
+function factTooLate(): ApiError {
+  return new ApiError(UNPROCESSABLE_STATUS, 'FACT_TOO_LATE', 'This was recorded too long ago to be accepted');
+}
+
+function factInFuture(): ApiError {
+  return new ApiError(UNPROCESSABLE_STATUS, 'VALIDATION_FAILED', 'The time of the fact is in the future');
 }
 
 function exerciseNotInLog(): ApiError {

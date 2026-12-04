@@ -164,6 +164,7 @@ export const ru: Record<MessageKey, string> = {
   'error.DAY_OCCUPIED': 'На этот день уже есть тренировка.',
   'error.ENTRY_NOT_TODAY': 'Начать можно только сегодняшнюю тренировку.',
   'error.WORKOUT_ALREADY_LOGGED': 'Эта тренировка уже начата.',
+  'error.FACT_TOO_LATE': 'Прошло слишком много времени: эту тренировку уже нельзя сохранить.',
   'error.LOG_EMPTY': 'Отметьте хотя бы один подход, чтобы завершить.',
   'dayStatus.done': 'Выполнено',
   'dayStatus.partial': 'Частично',

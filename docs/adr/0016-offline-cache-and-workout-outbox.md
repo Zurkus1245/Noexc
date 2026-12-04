@@ -1,7 +1,8 @@
 # 0016 Offline read cache (T1) and workout outbox (T2)
 
 Status: accepted (founder approval, 2026-12-04), including `expo-sqlite` and D1 = 72 h. D2 (lawyer) is open and blocks release.
-T1 (sections 1, 2 and the cache column of 6) is implemented; T2 is not.
+Implemented: T1 (sections 1, 2 and the cache column of 6) and the server side of section 4, except the start without a
+calendar entry. Not yet: section 5 beyond what section 4 covers, and the outbox (3).
 Offline recording itself was approved in ADR 0015 (CLAUDE.md §6); this ADR says how.
 It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-local-db.md` where they differ.
 
@@ -62,14 +63,15 @@ It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-l
 
 ### 4. Server: late facts (additive in `/v1`)
 Requests without the new fields behave as today.
-- **Time.** Start, set and completion take an optional time of the event. It is accepted when it is not in the future, not
-  older than `LATE_FACT_MAX_HOURS` (D1), and on the log's date in the client's time zone. It replaces the "current day" check;
+- **Time.** Start, set and completion take an optional time of the event. It is accepted when it is not in the future
+  (5 minutes of clock error count as now), not older than `LATE_FACT_MAX_HOURS` (D1, else `FACT_TOO_LATE`), and on the log's date in the client's time zone. It replaces the "current day" check;
   the app applies the same rule while recording, so a refusal comes at once, not a day later. The app corrects its clock by the
   `Date` header of the last answer.
-- **Plan.** Start takes the owner, the workout key and the plan version the client trained on. The snapshot is taken from that
+- **Plan.** Start takes the plan version the client trained on and, for an entry that is gone (O6), the owner and the workout key. The snapshot is taken from that
   stored version; the client never sends a workout's content.
 - **Repeats** are recognised by ids in the tables, not by the 24 h idempotency record: start and set already are; a repeated
-  completion with the same report answers with the stored log instead of `INVALID_TRANSITION`.
+  completion with the same report answers with the stored log instead of `INVALID_TRANSITION`, and a repeated identical set
+  with the stored set even after completion.
 
 ### 5. What happened while the phone was offline
 Principle: a workout that took place is not lost, the coach's edits are not undone, and nobody gains access they do not have.

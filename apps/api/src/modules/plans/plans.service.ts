@@ -66,7 +66,7 @@ export type OwnLink = { id: string; coachId: string | null; clientId: string | n
 
 type CalendarEntryRowLike = Parameters<typeof toCalendarEntry>[0];
 
-// What the workout-logs module needs to start a log: the entry and the plan version current at that moment.
+// What the workout-logs module needs to start a log: the entry and the plan version to take the workout from.
 export type LogSource = {
   entry: CalendarEntryRowLike;
   planVersion: number;
@@ -333,13 +333,15 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
     return entry === null ? null : { linkId: entry.linkId, clientId: entry.clientId };
   }
 
-  // For workout-logs: the entry with the plan as it is now, read in the caller's transaction.
-  async findLogSource(tx: Db, entryId: string): Promise<LogSource | null> {
+  // For workout-logs: the entry with the given plan version, or the current one, read in the caller's transaction.
+  // A version that does not exist has no workout to take (location null).
+  async findLogSource(tx: Db, entryId: string, version?: number): Promise<LogSource | null> {
     const entry = await this.repo.findEntry(entryId, tx);
     if (entry === null) return null;
-    const current = await this.repo.currentVersion(ownerOf(entry), tx);
-    if (current === null) return { entry, planVersion: EMPTY_PLAN_VERSION, location: null };
-    return { entry, planVersion: current.version, location: findWorkout(contentOf(current), entry.workoutKey) };
+    const owner = ownerOf(entry);
+    const plan = await (version === undefined ? this.repo.currentVersion(owner, tx) : this.repo.findVersion(owner, version, tx));
+    if (plan === null) return { entry, planVersion: version ?? EMPTY_PLAN_VERSION, location: null };
+    return { entry, planVersion: plan.version, location: findWorkout(contentOf(plan), entry.workoutKey) };
   }
 
   // For workout-logs: current plan version per owner key (ownerKey), to tell whether the plan changed after a log began.

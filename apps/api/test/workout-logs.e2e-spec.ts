@@ -42,7 +42,7 @@ describe('workout logs', () => {
     api().put(planPath(client)).set('Authorization', coach.auth).send({ baseVersion, content }).expect(200);
   const schedule = (s: Pick<Setup, 'coach' | 'client' | 'workoutKey'>, date: string, id = randomUUID()) =>
     api().post(calendarPath(s.client)).set('Authorization', s.coach.auth).send({ id, date, workoutKey: s.workoutKey }).expect(201);
-  const start = (client: Actor, calendarEntryId: string, id = randomUUID()) =>
+  const start = (client: Actor, calendarEntryId: string, id: string = randomUUID()) =>
     api().post(LOGS_PATH).set('Authorization', client.auth).send({ id, calendarEntryId });
   const putSet = (client: Actor, logId: string, setId: string, body: object) =>
     api().put(`${LOGS_PATH}/${logId}/sets/${setId}`).set('Authorization', client.auth).send(body);
@@ -131,7 +131,7 @@ describe('workout logs', () => {
     for (const res of [
       await putSet(s.client, log.id, randomUUID(), set(exerciseKey, 2)),
       await api().delete(`${LOGS_PATH}/${log.id}/sets/${setId}`).set('Authorization', s.client.auth),
-      await complete(s.client, log.id),
+      await complete(s.client, log.id, { rpe: 8, wellbeing: 'good', comment: 'Колено ок' }),
     ]) {
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('INVALID_TRANSITION');
@@ -215,6 +215,92 @@ describe('workout logs', () => {
     await complete(s.client, log.id).expect(409);
     const calendar = await api().get('/v1/client/calendar').query({ from: today(), to: today() }).set('Authorization', s.client.auth).expect(200);
     expect(calendar.body.items[0]).toMatchObject({ dayStatus: 'partial', log: { id: log.id, status: 'in_progress' } });
+  });
+
+  describe('facts recorded without network and sent later (ADR 0016)', () => {
+    const HOUR_MS = 60 * 60 * 1000;
+    const at = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+    const lateStart = (s: Setup, body: object, id: string = randomUUID()) =>
+      api().post(LOGS_PATH).set('Authorization', s.client.auth).send({ id, calendarEntryId: s.entryId, ...body });
+
+    it('accepts a whole workout two days later, on its own day and with its own times', async () => {
+      const s = await setup();
+      const recordedAt = at();
+      clockOffsetMs = 2 * DAY_MS;
+
+      const log = WorkoutLogSchema.parse((await lateStart(s, { startedAt: recordedAt, planVersion: 1 }).expect(201)).body);
+      expect(log).toMatchObject({ date: today(), startedAt: recordedAt });
+      const exerciseKey = log.workout.exercises[0]?.key ?? '';
+      for (const index of [1, 2, 3]) {
+        const saved = await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, index), loggedAt: recordedAt }).expect(200);
+        expect(saved.body.loggedAt).toBe(recordedAt);
+      }
+      const done = await complete(s.client, log.id, { rpe: 7, wellbeing: 'good', comment: null, completedAt: recordedAt }).expect(200);
+      expect(done.body).toMatchObject({ status: 'completed', completedAt: recordedAt });
+
+      const calendar = await api().get(calendarPath(s.client)).query({ from: today(), to: today() }).set('Authorization', s.coach.auth).expect(200);
+      expect(calendar.body.items[0]).toMatchObject({ dayStatus: 'done' });
+    });
+
+    it('refuses facts older than the limit, from the future, and from another day', async () => {
+      const s = await setup();
+      const recordedAt = at();
+      await lateStart(s, { startedAt: at(HOUR_MS) }).expect(422).expect((res) => expect(res.body.code).toBe('VALIDATION_FAILED'));
+      await lateStart(s, { startedAt: at(-DAY_MS) }).expect(422).expect((res) => expect(res.body.code).toBe('ENTRY_NOT_TODAY'));
+
+      const { log, exerciseKey } = await startedLog(s);
+      await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: at(-DAY_MS) })
+        .expect(409)
+        .expect((res) => expect(res.body.code).toBe('INVALID_TRANSITION'));
+
+      clockOffsetMs = 73 * HOUR_MS;
+      await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: recordedAt })
+        .expect(422)
+        .expect((res) => expect(res.body.code).toBe('FACT_TOO_LATE'));
+      expect(await prisma().setLog.count()).toBe(0);
+    });
+
+    it('takes the workout from the plan version the client trained on, and only from the plan of the entry', async () => {
+      const s = await setup();
+      await putPlan(s.coach, s.client, 1, planWith(s.workoutKey, 'Pull'));
+      await lateStart(s, { planVersion: 9 }).expect(422).expect((res) => expect(res.body.code).toBe('WORKOUT_NOT_IN_PLAN'));
+
+      const log = await lateStart(s, { startedAt: at(), planVersion: 1 }).expect(201);
+      expect(log.body).toMatchObject({ planVersion: 1, workout: { title: 'Push' }, planChangedSince: true });
+    });
+
+    it('saves a workout the coach has since removed from the plan, if the client names the version', async () => {
+      const s = await setup();
+      const recordedAt = at();
+      clockOffsetMs = DAY_MS;
+      await putPlan(s.coach, s.client, 1, planWith(randomUUID(), 'Another'));
+
+      await lateStart(s, { startedAt: recordedAt }).expect(422).expect((res) => expect(res.body.code).toBe('WORKOUT_NOT_IN_PLAN'));
+      const log = await lateStart(s, { startedAt: recordedAt, planVersion: 1 }).expect(201);
+      expect(log.body).toMatchObject({ workout: { title: 'Push' }, planChangedSince: true });
+    });
+
+    it('answers a repeated write with what is stored, long after the idempotency record is gone', async () => {
+      const s = await setup();
+      const { log, exerciseKey } = await startedLog(s);
+      const setId = randomUUID();
+      const saved = await putSet(s.client, log.id, setId, set(exerciseKey, 1)).expect(200);
+      const done = await complete(s.client, log.id).expect(200);
+
+      clockOffsetMs = 5 * DAY_MS;
+      expect((await start(s.client, s.entryId, log.id).expect(201)).body.id).toBe(log.id);
+      expect((await putSet(s.client, log.id, setId, set(exerciseKey, 1)).expect(200)).body).toEqual(saved.body);
+      expect((await complete(s.client, log.id).expect(200)).body).toEqual(done.body);
+      await putSet(s.client, log.id, setId, set(exerciseKey, 1, 12)).expect(409);
+    });
+
+    it('never ends a workout before it began', async () => {
+      const s = await setup();
+      const { log, exerciseKey } = await startedLog(s);
+      await putSet(s.client, log.id, randomUUID(), set(exerciseKey, 1)).expect(200);
+      const done = await complete(s.client, log.id, { rpe: null, wellbeing: null, comment: null, completedAt: new Date(Date.parse(log.startedAt) - 1).toISOString() }).expect(200);
+      expect(done.body.completedAt).toBe(log.startedAt);
+    });
   });
 
   it('pins a logged entry: the coach can no longer move or delete it', async () => {

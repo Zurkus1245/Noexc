@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   'ENTRY_NOT_TODAY',
   'WORKOUT_ALREADY_LOGGED',
   'LOG_EMPTY',
+  'FACT_TOO_LATE',
   'AGE_OUT_OF_RANGE',
   'INTERNAL',
 ] as const;

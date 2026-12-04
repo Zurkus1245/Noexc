@@ -427,7 +427,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "AGE_OUT_OF_RANGE", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "FACT_TOO_LATE", "AGE_OUT_OF_RANGE", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -451,6 +451,7 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
     WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
     LOG_EMPTY: "LOG_EMPTY";
+    FACT_TOO_LATE: "FACT_TOO_LATE";
     AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
     INTERNAL: "INTERNAL";
 }>, z.ZodLiteral<"unknown">]>>;
@@ -487,6 +488,7 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         ENTRY_NOT_TODAY: "ENTRY_NOT_TODAY";
         WORKOUT_ALREADY_LOGGED: "WORKOUT_ALREADY_LOGGED";
         LOG_EMPTY: "LOG_EMPTY";
+        FACT_TOO_LATE: "FACT_TOO_LATE";
         AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
         INTERNAL: "INTERNAL";
     }>, z.ZodLiteral<"unknown">]>>;
@@ -656,12 +658,12 @@ export declare const AccountExportSchema: z.ZodObject<{
             completed: "completed";
         }>, z.ZodLiteral<"unknown">]>>;
         sets: z.ZodArray<z.ZodObject<{
+            id: z.ZodUUID;
+            loggedAt: z.ZodISODateTime;
             exerciseKey: z.ZodUUID;
             setIndex: z.ZodNumber;
             reps: z.ZodNumber;
             weightKg: z.ZodNullable<z.ZodNumber>;
-            id: z.ZodUUID;
-            loggedAt: z.ZodISODateTime;
         }, z.core.$strip>>;
         report: z.ZodNullable<z.ZodObject<{
             wellbeing: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -1710,6 +1712,7 @@ export declare const DayStatusSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
 }>, z.ZodLiteral<"unknown">]>>;
 export type DayStatus = z.infer<typeof DayStatusSchema>;
 export declare const PutSetLogRequestSchema: z.ZodObject<{
+    loggedAt: z.ZodOptional<z.ZodISODateTime>;
     exerciseKey: z.ZodUUID;
     setIndex: z.ZodNumber;
     reps: z.ZodNumber;
@@ -1717,12 +1720,12 @@ export declare const PutSetLogRequestSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
 export declare const SetLogSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    loggedAt: z.ZodISODateTime;
     exerciseKey: z.ZodUUID;
     setIndex: z.ZodNumber;
     reps: z.ZodNumber;
     weightKg: z.ZodNullable<z.ZodNumber>;
-    id: z.ZodUUID;
-    loggedAt: z.ZodISODateTime;
 }, z.core.$strip>;
 export type SetLog = z.infer<typeof SetLogSchema>;
 export declare const CompleteWorkoutLogRequestSchema: z.ZodObject<{
@@ -1733,6 +1736,7 @@ export declare const CompleteWorkoutLogRequestSchema: z.ZodObject<{
         tired: "tired";
         unwell: "unwell";
     }>>;
+    completedAt: z.ZodOptional<z.ZodISODateTime>;
     rpe: z.ZodNullable<z.ZodNumber>;
     comment: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
@@ -1752,6 +1756,8 @@ export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
 export declare const StartWorkoutLogRequestSchema: z.ZodObject<{
     id: z.ZodUUID;
     calendarEntryId: z.ZodUUID;
+    startedAt: z.ZodOptional<z.ZodISODateTime>;
+    planVersion: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
 export declare const WorkoutLogSummarySchema: z.ZodObject<{
@@ -1793,12 +1799,12 @@ export declare const WorkoutLogSchema: z.ZodObject<{
         completed: "completed";
     }>, z.ZodLiteral<"unknown">]>>;
     sets: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        loggedAt: z.ZodISODateTime;
         exerciseKey: z.ZodUUID;
         setIndex: z.ZodNumber;
         reps: z.ZodNumber;
         weightKg: z.ZodNullable<z.ZodNumber>;
-        id: z.ZodUUID;
-        loggedAt: z.ZodISODateTime;
     }, z.core.$strip>>;
     report: z.ZodNullable<z.ZodObject<{
         wellbeing: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{

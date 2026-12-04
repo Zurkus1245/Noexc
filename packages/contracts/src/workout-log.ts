@@ -31,7 +31,11 @@ export const DAY_STATUSES = ['done', 'partial', 'missed', 'paused', 'not_marked'
 export const DayStatusSchema = tolerantEnum(DAY_STATUSES);
 export type DayStatus = z.infer<typeof DayStatusSchema>;
 
-export const PutSetLogRequestSchema = z.object({
+// When a fact happened, for one sent later than it was made (recorded without network, ADR 0016). Without it the fact
+// is happening now.
+const factTime = IsoDateTimeSchema.optional();
+
+const setFields = {
   exerciseKey: UuidSchema,
   setIndex: z.number().int().min(LOG_LIMITS.setIndexMin).max(LOG_LIMITS.setIndexMax),
   reps: z.number().int().min(LOG_LIMITS.repsMin).max(LOG_LIMITS.repsMax),
@@ -41,13 +45,12 @@ export const PutSetLogRequestSchema = z.object({
     .max(LOG_LIMITS.weightKgMax)
     .multipleOf(LOG_LIMITS.weightKgStep)
     .nullable(),
-});
+};
+
+export const PutSetLogRequestSchema = z.object({ ...setFields, loggedAt: factTime });
 export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
 
-export const SetLogSchema = PutSetLogRequestSchema.extend({
-  id: UuidSchema,
-  loggedAt: IsoDateTimeSchema,
-});
+export const SetLogSchema = z.object({ ...setFields, id: UuidSchema, loggedAt: IsoDateTimeSchema });
 export type SetLog = z.infer<typeof SetLogSchema>;
 
 const reportFields = {
@@ -55,7 +58,11 @@ const reportFields = {
   comment: z.string().trim().max(LOG_LIMITS.commentMax).nullable(),
 };
 
-export const CompleteWorkoutLogRequestSchema = z.object({ ...reportFields, wellbeing: WellbeingInputSchema.nullable() });
+export const CompleteWorkoutLogRequestSchema = z.object({
+  ...reportFields,
+  wellbeing: WellbeingInputSchema.nullable(),
+  completedAt: factTime,
+});
 export type CompleteWorkoutLogRequest = z.infer<typeof CompleteWorkoutLogRequestSchema>;
 
 export const WorkoutReportSchema = z.object({ ...reportFields, wellbeing: WellbeingSchema.nullable() });
@@ -64,6 +71,9 @@ export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
 export const StartWorkoutLogRequestSchema = z.object({
   id: UuidSchema,
   calendarEntryId: UuidSchema,
+  startedAt: factTime,
+  // The plan version the client trained on; without it the log takes the current one.
+  planVersion: z.number().int().min(1).optional(),
 });
 export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
 
