@@ -1,0 +1,123 @@
+# 0016 Offline read cache (T1) and workout outbox (T2)
+
+Status: **proposed**, 2026-12-04. The founder approved offline recording of client workouts (ADR 0015, CLAUDE.md §6).
+This ADR says how; it needs approval for one new dependency (`expo-sqlite`) and decisions D1 and D2 of `docs/backlog.md`.
+It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-local-db.md` where they differ.
+
+## Context
+- Data lives in TanStack Query memory. A cold start without network shows an error: the account gate needs the profile, the
+  consents and the survey before any screen.
+- The server takes a start, a set and a completion only on the client's current day, stamps its own time, and snapshots the
+  *current* plan version. A workout sent the next day is refused; one sent after a plan edit gets the wrong snapshot.
+- Workout facts, body data and the survey are health data (152-FZ art. 10).
+
+## Decision
+
+### 1. Storage: one encrypted SQLite database
+- **`expo-sqlite`** (Expo SDK 58) with SQLCipher, for both the cache and the outbox. MMKV for T1 plus SQLite for T2 was
+  rejected: two stores, two keys and two purge paths. Realm, WatermelonDB and sync engines were rejected in ADR 0015.
+- The key is 256 random bits (`expo-crypto`) in SecureStore, readable only on this device. Deleting the key makes the file
+  unreadable, also in a cloud backup. A file that the key does not open is deleted and created anew; a new file always gets a
+  new key, because the iOS Keychain can survive an uninstall.
+- SQLCipher can be missing without an error (Expo Go, a build without the plugin option). The app checks
+  `PRAGMA cipher_version` first; without it nothing is stored and the app behaves as T0. Never an unencrypted file.
+- One connection, one writer queue. `withExclusiveTransactionAsync` is not used: it opens a new connection, on which the key
+  pragma was not run.
+- Browser preview: no storage, T0 (as with the token, ADR 0012).
+- Every row carries the user id. Schema version in `PRAGMA user_version`, forward migrations only.
+
+### 2. T1: what opens without network
+| Cached | Not cached |
+|---|---|
+| Profile, consents, "survey is filled" (a flag, not its answers), links | Survey answers, nutrition, body entries, coach's nutrition target |
+| Plans, calendar from last week to next week | History, records, strength, streak |
+| The workout log in progress | Everything a coach sees about clients |
+
+- Coaches get no cache: it would put many people's health data on one phone.
+- An allow-list of query keys is written after each successful read and put back into the query client at start, validated with
+  the contract schemas. A row that does not parse is dropped. No persistence plugin: the library's per-query persister is still
+  marked experimental, and five allow-listed queries do not need it.
+- Rows older than 7 days are deleted and not shown. `StaleDataBanner` adds the time of the data.
+- Reads always go to the network first when there is one; the cache never decides access.
+
+### 3. T2: the outbox
+- Three operations of the client: **start, set, complete** (with the report). Deleting an unsent set removes it from the outbox;
+  deleting a sent one needs network. Nothing else is ever queued.
+- The operation is committed to the database before the screen shows the set as "Not sent". "Saved" appears only after a 2xx.
+- The workout on screen is the server's log (or a local one made from the cached plan) with the outbox laid over it. Totals are
+  computed with `packages/domain`; records and the streak appear after the server answers.
+- Sending: one request at a time, in the order recorded. It starts when the app opens or returns to the foreground, after each new
+  operation, and every 15 s while something is unsent. Backoff on no answer and 5xx, `Retry-After` on 429.
+- No background sending in the first version: **the coach sees the workout after the client opens the app with network.**
+- At most 300 operations; a full outbox refuses new ones with a message. Nothing is dropped silently.
+
+| Answer | Outbox |
+|---|---|
+| 2xx | Remove the operation, show "Saved" |
+| No answer, 5xx, 429 | Keep, try again |
+| 401 | Keep, refresh the session (O2); if refused, ask to sign in. The same account continues sending |
+| 403 `PROFILE_REQUIRED` (account deleted) | Erase everything |
+| 404 | Re-read consents: without `health_data` erase, otherwise "Not saved" |
+| Other 4xx | "Not saved: reason", with Copy and Delete; the operations that depend on it stop too |
+
+### 4. Server: late facts (additive in `/v1`)
+Requests without the new fields behave as today.
+- **Time.** Start, set and completion take an optional time of the event. It is accepted when it is not in the future, not
+  older than `LATE_FACT_MAX_HOURS` (D1), and on the log's date in the client's time zone. It replaces the "current day" check;
+  the app applies the same rule while recording, so a refusal comes at once, not a day later. The app corrects its clock by the
+  `Date` header of the last answer.
+- **Plan.** Start takes the owner, the workout key and the plan version the client trained on. The snapshot is taken from that
+  stored version; the client never sends a workout's content.
+- **Repeats** are recognised by ids in the tables, not by the 24 h idempotency record: start and set already are; a repeated
+  completion with the same report answers with the stored log instead of `INVALID_TRANSITION`.
+
+### 5. What happened while the phone was offline
+Principle: a workout that took place is not lost, the coach's edits are not undone, and nobody gains access they do not have.
+
+| Meanwhile | Result |
+|---|---|
+| Coach changed the plan | The log keeps the version trained on; the client is told the plan changed |
+| Coach moved or deleted the entry | The log is saved on the day it happened, without a calendar entry; the coach's calendar stays as edited |
+| The same entry was started on another device | Sets go into that log. A free set number is filled; a taken one keeps the server's value and the local one is shown as "Not saved" |
+| That log is already completed | "Not saved", Copy and Delete |
+| The link was paused | Saved as usual: a pause does not stop the client's own writes today either |
+| The link ended, the workout not yet on the server | Saved as the client's own workout, which no coach sees |
+| The link ended, the log already on the server | Sets and completion made before that moment are accepted; later ones are refused |
+| `health_data` consent withdrawn on another device | Refused; cache and outbox erased |
+| The time limit passed | "Not saved: too late", Copy and Delete |
+
+Logs without a calendar entry already exist in the schema, but the coach finds logs through entries. The coach's client card must
+list them; this is part of O6.
+
+### 6. Erasing
+| Event | Cache | Outbox |
+|---|---|---|
+| Sign-out by the user | Erased with the key | The app offers to send first; then warns and erases |
+| Session ended by the server (401) | Hidden until sign-in | Kept for the same account |
+| Another account signs in | Erased | Warning that names the number of unsent sets, then erased |
+| Link ended | That link's plan and calendar | Kept, see section 5 |
+| `health_data` withdrawn, account deleted | Erased with the key | Erased |
+
+Until the phone contacts the server, an ended link's plan can stay readable on it for up to 7 days. This is the client's own phone
+and plan; the risk is a stolen unlocked phone. Accepting it is part of D2.
+
+## Decisions needed
+1. `expo-sqlite` as a dependency. The app then needs its own development build to test offline; Expo Go stays usable as T0.
+2. **D1: 72 h** instead of the 24 h proposed in ADR 0015. Without background sending the client must open the app in time, and a
+   day is easily missed. The 24 h was tied to idempotency records, which section 4 no longer relies on.
+3. **D2:** a lawyer confirms storing plans and workout facts encrypted on the phone (152-FZ, consent text, DPIA). Blocks release,
+   not development.
+
+## Order of work
+O2 session refresh → O4 cache → O5 late facts on the server → O6 conflict rules → O7 outbox → O8 real devices.
+The API is deployed before the app version that uses the new fields. O2 depends on the provider (D3, A1) and gets its own ADR.
+
+## Verification
+- API: e2e for each row of section 5, repeats after 24 h, time limits at both edges, `idor` rows for the new fields.
+- Mobile: the repositories on a real SQLite in Jest (`node:sqlite`); outbox state machine; "Saved" never without a 2xx; purge table.
+- Devices: airplane mode, kill while sending, file unreadable without the key. SQLCipher cannot be proven in Jest.
+
+## Consequences
+- BR-SYNC-004 and NFR-REL-007 change with the release of T2: an unsent set is kept on the device and labelled "Not sent".
+- The iOS export-compliance answer must cover SQLCipher; check before the first store build.
+- Coaches stay online-only.
