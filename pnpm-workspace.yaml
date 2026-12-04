@@ -11,6 +11,8 @@ onlyBuiltDependencies:
 overrides:
   # GHSA-7589-6fvf-x4pw (ReDoS), via prisma > @prisma/config.
   effect: ^3.22.1
+  # GHSA-w73w-hhm4-q25p and its backslash variant (Windows command injection), via prisma > @prisma/dev > foreground-child.
+  cross-spawn: ^7.1.0
 
 catalog:
   "@eslint/js": 10.0.1
