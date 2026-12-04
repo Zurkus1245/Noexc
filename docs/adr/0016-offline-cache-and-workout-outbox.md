@@ -1,8 +1,8 @@
 # 0016 Offline read cache (T1) and workout outbox (T2)
 
 Status: accepted (founder approval, 2026-12-04), including `expo-sqlite` and D1 = 72 h. D2 (lawyer) is open and blocks release.
-Implemented: T1 (sections 1, 2 and the cache column of 6) and the server side of section 4, except the start without a
-calendar entry. Not yet: section 5 beyond what section 4 covers, and the outbox (3).
+Implemented: T1 (sections 1, 2 and the cache column of 6) and the server side of sections 4 and 5. Not yet: the outbox (3) and
+what the phone does with the answers.
 Offline recording itself was approved in ADR 0015 (CLAUDE.md §6); this ADR says how.
 It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-local-db.md` where they differ.
 
@@ -67,8 +67,8 @@ Requests without the new fields behave as today.
   (5 minutes of clock error count as now), not older than `LATE_FACT_MAX_HOURS` (D1, else `FACT_TOO_LATE`), and on the log's date in the client's time zone. It replaces the "current day" check;
   the app applies the same rule while recording, so a refusal comes at once, not a day later. The app corrects its clock by the
   `Date` header of the last answer.
-- **Plan.** Start takes the plan version the client trained on and, for an entry that is gone (O6), the owner and the workout key. The snapshot is taken from that
-  stored version; the client never sends a workout's content.
+- **Plan.** A late start carries one object, `recorded`: the time, the plan's owner, its version and the workout key. The
+  snapshot is taken from that stored version, also when the entry is gone; the client never sends a workout's content.
 - **Repeats** are recognised by ids in the tables, not by the 24 h idempotency record: start and set already are; a repeated
   completion with the same report answers with the stored log instead of `INVALID_TRANSITION`, and a repeated identical set
   with the stored set even after completion.
@@ -88,8 +88,12 @@ Principle: a workout that took place is not lost, the coach's edits are not undo
 | `health_data` consent withdrawn on another device | Refused; cache and outbox erased |
 | The time limit passed | "Not saved: too late", Copy and Delete |
 
-Logs without a calendar entry already exist in the schema, but the coach finds logs through entries. The coach's client card must
-list them; this is part of O6.
+- The entry is attached only if it is still on the day of the start; otherwise the log has none. Two logs of one entry are possible
+  only this way, on two different days.
+- A workout that arrives after the link ended is the client's own from then on, so its later sets are accepted too. A log that was on
+  the server before the end stays with the link; what was made after the end is refused, as it is online.
+- The coach's calendar lists logs without an entry on their day (`unscheduled`), once they have a set. They do not count in
+  adherence, which compares with the calendar.
 
 ### 6. Erasing
 | Event | Cache | Outbox |
@@ -111,7 +115,7 @@ and plan; the risk is a stolen unlocked phone. Accepting it is part of D2.
    not development.
 
 ## Order of work
-O2 session refresh → O4 cache → O5 late facts on the server → O6 conflict rules → O7 outbox → O8 real devices.
+O2 session refresh → O4 cache → O5 late facts on the server (done) → O6 conflict rules (done) → O7 outbox → O8 real devices.
 The API is deployed before the app version that uses the new fields. O2 depends on the provider (D3, A1) and gets its own ADR.
 
 ## Verification

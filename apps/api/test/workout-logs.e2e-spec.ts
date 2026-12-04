@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { AccountExportSchema, CONSENT_VERSIONS, CalendarEntriesResponseSchema, WorkoutLogSchema, type PlanContent } from '@noexcuse/contracts';
+import {
+  AccountExportSchema,
+  CONSENT_VERSIONS,
+  CalendarEntriesResponseSchema,
+  CoachCalendarResponseSchema,
+  WorkoutLogSchema,
+  type PlanContent,
+} from '@noexcuse/contracts';
 import { addDays, todayInTimeZone } from '@noexcuse/domain';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -220,16 +227,31 @@ describe('workout logs', () => {
   describe('facts recorded without network and sent later (ADR 0016)', () => {
     const HOUR_MS = 60 * 60 * 1000;
     const at = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
-    const lateStart = (s: Setup, body: object, id: string = randomUUID()) =>
-      api().post(LOGS_PATH).set('Authorization', s.client.auth).send({ id, calendarEntryId: s.entryId, ...body });
+    const lateStart = (s: Setup, recorded: object, id: string = randomUUID()) =>
+      api()
+        .post(LOGS_PATH)
+        .set('Authorization', s.client.auth)
+        .send({
+          id,
+          calendarEntryId: s.entryId,
+          recorded: { startedAt: at(), linkId: s.linkId, planVersion: 1, workoutKey: s.workoutKey, ...recorded },
+        });
+    const expectCode = (code: string) => (res: request.Response) => expect(res.body.code).toBe(code);
+    const entryPath = (s: Setup) => `${calendarPath(s.client)}/${s.entryId}`;
+    const coachCalendar = async (s: Setup) => {
+      const range = { from: today(), to: addDays(today(), 1) };
+      const res = await api().get(calendarPath(s.client)).query(range).set('Authorization', s.coach.auth).expect(200);
+      return CoachCalendarResponseSchema.parse(res.body);
+    };
+    const endLink = (s: Setup) => api().post(`/v1/links/${s.linkId}/end`).set('Authorization', s.coach.auth).expect(200);
 
     it('accepts a whole workout two days later, on its own day and with its own times', async () => {
       const s = await setup();
       const recordedAt = at();
       clockOffsetMs = 2 * DAY_MS;
 
-      const log = WorkoutLogSchema.parse((await lateStart(s, { startedAt: recordedAt, planVersion: 1 }).expect(201)).body);
-      expect(log).toMatchObject({ date: today(), startedAt: recordedAt });
+      const log = WorkoutLogSchema.parse((await lateStart(s, { startedAt: recordedAt }).expect(201)).body);
+      expect(log).toMatchObject({ date: today(), startedAt: recordedAt, calendarEntryId: s.entryId, linkId: s.linkId });
       const exerciseKey = log.workout.exercises[0]?.key ?? '';
       for (const index of [1, 2, 3]) {
         const saved = await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, index), loggedAt: recordedAt }).expect(200);
@@ -246,7 +268,7 @@ describe('workout logs', () => {
       const s = await setup();
       const recordedAt = at();
       await lateStart(s, { startedAt: at(HOUR_MS) }).expect(422).expect((res) => expect(res.body.code).toBe('VALIDATION_FAILED'));
-      await lateStart(s, { startedAt: at(-DAY_MS) }).expect(422).expect((res) => expect(res.body.code).toBe('ENTRY_NOT_TODAY'));
+      await lateStart(s, { startedAt: at(-73 * HOUR_MS) }).expect(422).expect(expectCode('FACT_TOO_LATE'));
 
       const { log, exerciseKey } = await startedLog(s);
       await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: at(-DAY_MS) })
@@ -263,20 +285,22 @@ describe('workout logs', () => {
     it('takes the workout from the plan version the client trained on, and only from the plan of the entry', async () => {
       const s = await setup();
       await putPlan(s.coach, s.client, 1, planWith(s.workoutKey, 'Pull'));
-      await lateStart(s, { planVersion: 9 }).expect(422).expect((res) => expect(res.body.code).toBe('WORKOUT_NOT_IN_PLAN'));
+      await lateStart(s, { planVersion: 9 }).expect(422).expect(expectCode('WORKOUT_NOT_IN_PLAN'));
+      await lateStart(s, { workoutKey: randomUUID() }).expect(404);
+      await lateStart(s, { linkId: null }).expect(404);
 
-      const log = await lateStart(s, { startedAt: at(), planVersion: 1 }).expect(201);
+      const log = await lateStart(s, {}).expect(201);
       expect(log.body).toMatchObject({ planVersion: 1, workout: { title: 'Push' }, planChangedSince: true });
     });
 
-    it('saves a workout the coach has since removed from the plan, if the client names the version', async () => {
+    it('saves a workout the coach has since removed from the plan', async () => {
       const s = await setup();
       const recordedAt = at();
       clockOffsetMs = DAY_MS;
       await putPlan(s.coach, s.client, 1, planWith(randomUUID(), 'Another'));
 
-      await lateStart(s, { startedAt: recordedAt }).expect(422).expect((res) => expect(res.body.code).toBe('WORKOUT_NOT_IN_PLAN'));
-      const log = await lateStart(s, { startedAt: recordedAt, planVersion: 1 }).expect(201);
+      await lateStart(s, { startedAt: recordedAt, planVersion: 2 }).expect(422).expect(expectCode('WORKOUT_NOT_IN_PLAN'));
+      const log = await lateStart(s, { startedAt: recordedAt }).expect(201);
       expect(log.body).toMatchObject({ workout: { title: 'Push' }, planChangedSince: true });
     });
 
@@ -292,6 +316,85 @@ describe('workout logs', () => {
       expect((await putSet(s.client, log.id, setId, set(exerciseKey, 1)).expect(200)).body).toEqual(saved.body);
       expect((await complete(s.client, log.id).expect(200)).body).toEqual(done.body);
       await putSet(s.client, log.id, setId, set(exerciseKey, 1, 12)).expect(409);
+    });
+
+    it.each(['moved', 'deleted'] as const)('keeps a workout whose entry the coach has %s, and the calendar as the coach left it', async (change) => {
+      const s = await setup();
+      const tomorrow = addDays(today(), 1);
+      await (change === 'moved'
+        ? api().patch(entryPath(s)).set('Authorization', s.coach.auth).send({ date: tomorrow }).expect(200)
+        : api().delete(entryPath(s)).set('Authorization', s.coach.auth).expect(204));
+
+      const id = randomUUID();
+      const log = WorkoutLogSchema.parse((await lateStart(s, {}, id).expect(201)).body);
+      expect(log).toMatchObject({ id, date: today(), calendarEntryId: null, linkId: s.linkId, workout: { title: 'Push' } });
+      expect((await lateStart(s, {}, id).expect(201)).body.id).toBe(id);
+      expect((await coachCalendar(s)).unscheduled).toEqual([]);
+
+      for (const index of [1, 2, 3]) {
+        await putSet(s.client, id, randomUUID(), { ...set(log.workout.exercises[0]?.key ?? '', index), loggedAt: at() }).expect(200);
+      }
+      await complete(s.client, id).expect(200);
+
+      const calendar = await coachCalendar(s);
+      expect(calendar.items.map(({ date, log: logged }) => ({ date, logged }))).toEqual(change === 'moved' ? [{ date: tomorrow, logged: null }] : []);
+      expect(calendar.unscheduled).toEqual([
+        { date: today(), blockTitle: log.blockTitle, title: 'Push', dayStatus: 'done', log: { id, status: 'completed' } },
+      ]);
+      await coachLog(s, id).expect(200);
+    });
+
+    it('names the log another device has already started on the same entry', async () => {
+      const s = await setup();
+      const { log } = await startedLog(s);
+      const res = await lateStart(s, {}).expect(409).expect(expectCode('WORKOUT_ALREADY_LOGGED'));
+      expect(res.body.errors).toEqual([{ path: 'logId', message: log.id }]);
+    });
+
+    it('keeps a workout that arrives after the link ended as the client\'s own, also from its later sets', async () => {
+      const s = await setup();
+      const recordedAt = at();
+      await endLink(s);
+
+      const id = randomUUID();
+      const log = WorkoutLogSchema.parse((await lateStart(s, { startedAt: recordedAt }, id).expect(201)).body);
+      expect(log.linkId).toBeNull();
+      await putSet(s.client, id, randomUUID(), { ...set(log.workout.exercises[0]?.key ?? '', 1), loggedAt: at() }).expect(200);
+      await complete(s.client, id).expect(200);
+      await coachLog(s, id).expect(404);
+
+      // The same two people link again: the new link does not open the client's own workout.
+      await linkBetween(app, s.coach, s.client);
+      await coachLog(s, id).expect(404);
+      expect((await coachCalendar(s)).unscheduled).toEqual([]);
+    });
+
+    it('takes into a log of an ended link only what was made before the end', async () => {
+      const s = await setup();
+      const { log, exerciseKey } = await startedLog(s);
+      const madeAt = at();
+      await endLink(s);
+
+      await putSet(s.client, log.id, randomUUID(), set(exerciseKey, 1)).expect(404);
+      await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: at() }).expect(404);
+      await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: madeAt }).expect(200);
+      await complete(s.client, log.id, { rpe: null, wellbeing: null, comment: null, completedAt: madeAt }).expect(200);
+      await coachLog(s, log.id).expect(404);
+    });
+
+    it('refuses late facts without health consent, on an open and on an ended link', async () => {
+      const s = await setup();
+      const { log, exerciseKey } = await startedLog(s);
+      const madeAt = at();
+      const withdrawn = { type: 'health_data', version: CONSENT_VERSIONS.health_data, granted: false };
+      await api().post('/v1/me/consents').set('Authorization', s.client.auth).send(withdrawn).expect(201);
+      const expectRefused = async () => {
+        await lateStart(s, { startedAt: madeAt }).expect(404);
+        await putSet(s.client, log.id, randomUUID(), { ...set(exerciseKey, 1), loggedAt: madeAt }).expect(404);
+      };
+      await expectRefused();
+      await endLink(s);
+      await expectRefused();
     });
 
     it('never ends a workout before it began', async () => {

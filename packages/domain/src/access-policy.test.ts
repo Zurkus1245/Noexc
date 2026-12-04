@@ -8,6 +8,7 @@ const COACH_ID = 'coach-1';
 const OTHER_COACH_ID = 'coach-2';
 const OTHER_CLIENT_ID = 'client-2';
 const OUTDATED_VERSION = '2000-01-01';
+const ENDED_AT = new Date('2026-11-20T18:30:00Z');
 
 const consent = (
   type: ConsentType,
@@ -114,7 +115,7 @@ describe('decideClientAccess: coach accessing a client', () => {
 
 describe('decideClientOwnWrite', () => {
   it.each(['active', 'paused'] as const)('allows writes on an own %s link with health consent', (status) => {
-    expect(decideClientOwnWrite(CLIENT_ID, linkedLink(status), FULL_CONSENTS)).toBe('allow');
+    expect(decideClientOwnWrite({ clientId: CLIENT_ID, link: { ...linkedLink(status), endedAt: null }, consents: FULL_CONSENTS, reportedAt: null })).toBe('allow');
   });
 
   it.each([
@@ -124,6 +125,17 @@ describe('decideClientOwnWrite', () => {
     ['health consent withdrawn', linkedLink(), [consent('coach_access'), consent('health_data', false, CONSENT_VERSIONS.health_data, '2026-11-02T00:00:00Z'), consent('health_data')]],
     ['outdated health consent', linkedLink(), [consent('coach_access'), consent('health_data', true, OUTDATED_VERSION)]],
   ] as const)('denies %s', (_label, link, consents) => {
-    expect(decideClientOwnWrite(CLIENT_ID, link, consents)).toBe('deny');
+    const ownLink = link === null ? null : { ...link, endedAt: link.status === 'ended' ? ENDED_AT : null };
+    expect(decideClientOwnWrite({ clientId: CLIENT_ID, link: ownLink, consents, reportedAt: null })).toBe('deny');
+  });
+
+  it.each([
+    ['at the moment of the end', ENDED_AT, 'allow'],
+    ['after the end', new Date(ENDED_AT.getTime() + 1), 'deny'],
+  ] as const)('judges a late fact on an ended link by when it was made: %s', (_label, reportedAt, decision) => {
+    const link = { ...linkedLink('ended'), endedAt: ENDED_AT };
+    expect(decideClientOwnWrite({ clientId: CLIENT_ID, link, consents: FULL_CONSENTS, reportedAt })).toBe(decision);
+    expect(decideClientOwnWrite({ clientId: OTHER_CLIENT_ID, link, consents: FULL_CONSENTS, reportedAt })).toBe('deny');
+    expect(decideClientOwnWrite({ clientId: CLIENT_ID, link, consents: [], reportedAt })).toBe('deny');
   });
 });

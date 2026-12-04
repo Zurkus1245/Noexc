@@ -68,12 +68,22 @@ export type CompleteWorkoutLogRequest = z.infer<typeof CompleteWorkoutLogRequest
 export const WorkoutReportSchema = z.object({ ...reportFields, wellbeing: WellbeingSchema.nullable() });
 export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
 
+// What the phone knew when a workout began without network. The calendar may have changed since, so this names the plan
+// the workout comes from even when the entry is gone.
+export const RecordedStartSchema = z.object({
+  startedAt: IsoDateTimeSchema,
+  // The owner of the plan; null: the client's own plan.
+  linkId: UuidSchema.nullable(),
+  planVersion: z.number().int().min(1),
+  workoutKey: UuidSchema,
+});
+export type RecordedStart = z.infer<typeof RecordedStartSchema>;
+
 export const StartWorkoutLogRequestSchema = z.object({
   id: UuidSchema,
   calendarEntryId: UuidSchema,
-  startedAt: factTime,
-  // The plan version the client trained on; without it the log takes the current one.
-  planVersion: z.number().int().min(1).optional(),
+  // Absent: the workout starts now, on the current plan.
+  recorded: RecordedStartSchema.optional(),
 });
 export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
 

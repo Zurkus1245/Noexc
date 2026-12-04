@@ -138,6 +138,7 @@ export const en = {
   'coachCalendar.remove': 'Remove',
   'coachCalendar.removeTitle': 'Remove this workout from the calendar?',
   'coachCalendar.removeBody': 'The client will no longer see it on this day.',
+  'coachCalendar.unscheduled': 'The client trained, but the calendar has no entry on this day.',
   'coachCalendar.unknownWorkout': 'Workout unavailable',
   'clientCalendar.prevWeek': 'Previous week',
   'clientCalendar.nextWeek': 'Next week',

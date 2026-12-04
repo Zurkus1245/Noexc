@@ -500,10 +500,11 @@ describe('plans and calendar', () => {
   });
 
   it('gets coach calendar entries for a date range', async () => {
-    const { client, fetch } = setup(json(200, { items: [ENTRY] }));
+    const { client, fetch } = setup(json(200, { items: [ENTRY], unscheduled: [] }));
 
     expect(await client.coach.getCalendar(CLIENT_ID, { from: '2026-11-21', to: '2026-11-27' })).toEqual({
       items: [ENTRY],
+      unscheduled: [],
     });
     expect(fetch.mock.calls[0]?.[0]).toBe(`${CALENDAR_PATH}?from=2026-11-21&to=2026-11-27`);
   });

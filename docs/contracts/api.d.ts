@@ -97,6 +97,85 @@ export declare const CalendarEntriesResponseSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type CalendarEntriesResponse = z.infer<typeof CalendarEntriesResponseSchema>;
+export declare const UnscheduledWorkoutSchema: z.ZodObject<{
+    date: z.ZodString;
+    blockTitle: z.ZodNullable<z.ZodString>;
+    title: z.ZodString;
+    dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        done: "done";
+        partial: "partial";
+        missed: "missed";
+        paused: "paused";
+        not_marked: "not_marked";
+    }>, z.ZodLiteral<"unknown">]>>;
+    log: z.ZodObject<{
+        id: z.ZodUUID;
+        status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            in_progress: "in_progress";
+            completed: "completed";
+        }>, z.ZodLiteral<"unknown">]>>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+export type UnscheduledWorkout = z.infer<typeof UnscheduledWorkoutSchema>;
+export declare const CoachCalendarResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        linkId: z.ZodNullable<z.ZodUUID>;
+        clientId: z.ZodUUID;
+        coachId: z.ZodNullable<z.ZodUUID>;
+        date: z.ZodString;
+        workoutKey: z.ZodUUID;
+        blockTitle: z.ZodNullable<z.ZodString>;
+        workout: z.ZodNullable<z.ZodObject<{
+            key: z.ZodUUID;
+            title: z.ZodString;
+            exercises: z.ZodArray<z.ZodObject<{
+                key: z.ZodUUID;
+                name: z.ZodString;
+                sets: z.ZodNumber;
+                repsMin: z.ZodNumber;
+                repsMax: z.ZodNumber;
+                weightKg: z.ZodNullable<z.ZodNumber>;
+                restSec: z.ZodNullable<z.ZodNumber>;
+                note: z.ZodNullable<z.ZodString>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+        dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            done: "done";
+            partial: "partial";
+            missed: "missed";
+            paused: "paused";
+            not_marked: "not_marked";
+        }>, z.ZodLiteral<"unknown">]>>;
+        log: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                in_progress: "in_progress";
+                completed: "completed";
+            }>, z.ZodLiteral<"unknown">]>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    unscheduled: z.ZodArray<z.ZodObject<{
+        date: z.ZodString;
+        blockTitle: z.ZodNullable<z.ZodString>;
+        title: z.ZodString;
+        dayStatus: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            done: "done";
+            partial: "partial";
+            missed: "missed";
+            paused: "paused";
+            not_marked: "not_marked";
+        }>, z.ZodLiteral<"unknown">]>>;
+        log: z.ZodObject<{
+            id: z.ZodUUID;
+            status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                in_progress: "in_progress";
+                completed: "completed";
+            }>, z.ZodLiteral<"unknown">]>>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type CoachCalendarResponse = z.infer<typeof CoachCalendarResponseSchema>;
 export declare const CreateCalendarEntryRequestSchema: z.ZodObject<{
     id: z.ZodUUID;
     date: z.ZodString;
@@ -1753,11 +1832,22 @@ export declare const WorkoutReportSchema: z.ZodObject<{
     comment: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 export type WorkoutReport = z.infer<typeof WorkoutReportSchema>;
+export declare const RecordedStartSchema: z.ZodObject<{
+    startedAt: z.ZodISODateTime;
+    linkId: z.ZodNullable<z.ZodUUID>;
+    planVersion: z.ZodNumber;
+    workoutKey: z.ZodUUID;
+}, z.core.$strip>;
+export type RecordedStart = z.infer<typeof RecordedStartSchema>;
 export declare const StartWorkoutLogRequestSchema: z.ZodObject<{
     id: z.ZodUUID;
     calendarEntryId: z.ZodUUID;
-    startedAt: z.ZodOptional<z.ZodISODateTime>;
-    planVersion: z.ZodOptional<z.ZodNumber>;
+    recorded: z.ZodOptional<z.ZodObject<{
+        startedAt: z.ZodISODateTime;
+        linkId: z.ZodNullable<z.ZodUUID>;
+        planVersion: z.ZodNumber;
+        workoutKey: z.ZodUUID;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 export type StartWorkoutLogRequest = z.infer<typeof StartWorkoutLogRequestSchema>;
 export declare const WorkoutLogSummarySchema: z.ZodObject<{

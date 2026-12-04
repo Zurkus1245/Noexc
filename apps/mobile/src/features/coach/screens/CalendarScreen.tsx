@@ -78,6 +78,7 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
           clientId={clientId}
           date={date}
           entries={entriesOn(date)}
+          unscheduled={calendar.data?.unscheduled.filter((workout) => workout.date === date) ?? []}
           busy={busy}
           assigning={assigningDate === date}
           onAssign={setAssigningDate}

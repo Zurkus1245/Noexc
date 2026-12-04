@@ -732,6 +732,7 @@ function verifyLogX(res: request.Response, { w }: Ctx): void {
 function stage3Rows(): Row[] {
   const setBody = (w: World, exerciseKey = w.exerciseX) => ({ exerciseKey, setIndex: 2, reps: 5, weightKg: 62.5 });
   const report = { rpe: 8, wellbeing: 'good', comment: null };
+  const recorded = (linkId: string) => ({ startedAt: new Date().toISOString(), linkId, planVersion: 1, workoutKey: randomUUID() });
   return [
     ...rowsOf('read own log', (w) => ({ method: 'get', path: logPath(w.logX) }), clientLogWant((s) => (s === 'none' ? NOT_FOUND : OK)), verifyLogX),
     ...rowsOf('read log of client Z', (w) => ({ method: 'get', path: logPath(w.logZ) }), clientLogWant(NOT_FOUND)),
@@ -763,6 +764,17 @@ function stage3Rows(): Row[] {
     ...rowsOf(
       'start the workout of client Z',
       (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.entryTodayZ } }),
+      clientLogWant(NOT_FOUND),
+    ),
+    // A recorded start names its plan, so each reference is tried against someone else's entry and link.
+    ...rowsOf(
+      'start the workout of client Z as recorded',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: w.entryTodayZ, recorded: recorded(w.linkX) } }),
+      clientLogWant(NOT_FOUND),
+    ),
+    ...rowsOf(
+      'start a recorded workout from the plan of client Z',
+      (w) => ({ method: 'post', path: LOGS_PATH, body: { id: randomUUID(), calendarEntryId: randomUUID(), recorded: recorded(w.linkZ) } }),
       clientLogWant(NOT_FOUND),
     ),
     ...rowsOf('coach reads the log of X', (w) => ({ method: 'get', path: coachLogPath(w.clientX, w.logX) }), coachWant(OK), verifyLogX),

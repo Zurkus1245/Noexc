@@ -34,9 +34,19 @@ export function decideClientAccess({ actor, clientId, link, consents, scope }: C
   return 'allow';
 }
 
+export type OwnWriteRequest = {
+  clientId: string;
+  link: (CoachClientLink & { endedAt: Date | null }) | null;
+  consents: readonly ConsentRecord[];
+  // When a fact sent late was made; null: it is being made now.
+  reportedAt: Date | null;
+};
+
 // The client records health data on their own link only while it is open and health_data consent is valid; an ended
-// link stays readable as history but takes no new facts (FR-WORK-110).
-export function decideClientOwnWrite(clientId: string, link: CoachClientLink | null, consents: readonly ConsentRecord[]): AccessDecision {
-  if (link === null || link.clientId !== clientId || !isLinkOpen(link.status)) return 'deny';
+// link stays readable as history and takes only facts made before it ended (FR-WORK-110, ADR 0016 §5).
+export function decideClientOwnWrite({ clientId, link, consents, reportedAt }: OwnWriteRequest): AccessDecision {
+  if (link === null || link.clientId !== clientId) return 'deny';
+  const madeBeforeEnd = reportedAt !== null && link.endedAt !== null && reportedAt <= link.endedAt;
+  if (!isLinkOpen(link.status) && !madeBeforeEnd) return 'deny';
   return hasValidConsent(consents, 'health_data') ? 'allow' : 'deny';
 }

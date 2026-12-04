@@ -9,6 +9,7 @@ import {
   decideClientAccess,
   decideClientOwnWrite,
   hasValidConsent,
+  isLinkOpen,
 } from '@noexcuse/domain';
 import { ConsentService } from '../consent/consent.service';
 import { SessionService } from '../auth/session/session.service';
@@ -57,26 +58,36 @@ export class AccessPolicy {
   }
 
   // Client writers of health data on their own link: locked like coach writers, so a link ending meanwhile answers 404.
-  async assertOwnLinkWritableLocked(tx: Db, clientId: string, linkId: string) {
+  // reportedAt: when a fact sent late was made, for a link that has ended since.
+  private async assertOwnLinkWritableLocked(tx: Db, clientId: string, linkId: string, reportedAt: Date | null): Promise<void> {
     await this.repo.lockLinks(tx, [linkId]);
     const [link, consents] = await Promise.all([
       this.repo.findLinkById(linkId, tx),
       this.consents.findConsents(clientId, OWN_WRITE_CONSENT_TYPES),
     ]);
-    if (link === null || decideClientOwnWrite(clientId, link, consents) === 'deny') {
+    if (decideClientOwnWrite({ clientId, link, consents, reportedAt }) === 'deny') {
       throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
     }
-    return link;
   }
 
   // Writers of the client's own plan, calendar and logs (linkId null) lock the client id; the link path is unchanged.
-  async assertOwnWritableLocked(tx: Db, clientId: string, linkId: string | null): Promise<void> {
+  async assertOwnWritableLocked(tx: Db, clientId: string, linkId: string | null, reportedAt: Date | null = null): Promise<void> {
     if (linkId !== null) {
-      await this.assertOwnLinkWritableLocked(tx, clientId, linkId);
+      await this.assertOwnLinkWritableLocked(tx, clientId, linkId, reportedAt);
       return;
     }
     await this.repo.lockLinks(tx, [clientId]);
     await this.assertOwnHealthConsent(clientId);
+  }
+
+  // Who owns a workout recorded without network: its link, or the client when that link has ended meanwhile, so that the
+  // workout is kept but no coach sees it (ADR 0016 §5). Locks the owner named by the phone, as above.
+  async ownerOfRecordedLocked(tx: Db, clientId: string, linkId: string | null): Promise<string | null> {
+    await this.repo.lockLinks(tx, [linkId ?? clientId]);
+    const link = linkId === null ? null : await this.repo.findLinkById(linkId, tx);
+    if (linkId !== null && link?.clientId !== clientId) throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
+    await this.assertOwnHealthConsent(clientId);
+    return link !== null && isLinkOpen(link.status) ? link.id : null;
   }
 
   // Client-owned health records (nutrition, body) need no link, only the client's own valid health_data consent.

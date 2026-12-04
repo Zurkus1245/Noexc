@@ -1,5 +1,5 @@
 import { Button, Card, Text, borders, colors, spacing } from '@noexcuse/ui';
-import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import type { CalendarEntry, DayStatus, LocalDate, UnscheduledWorkout } from '@noexcuse/contracts';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { DayStatusText } from '../../../shared/components/DayStatusText';
@@ -11,6 +11,7 @@ interface CalendarDayProps {
   readonly clientId: string;
   readonly date: LocalDate;
   readonly entries: readonly CalendarEntry[];
+  readonly unscheduled: readonly UnscheduledWorkout[];
   readonly busy: boolean;
   readonly assigning: boolean;
   readonly onAssign: (date: LocalDate) => void;
@@ -26,6 +27,7 @@ export function CalendarDay({
   clientId,
   date,
   entries,
+  unscheduled,
   busy,
   assigning,
   onAssign,
@@ -36,16 +38,14 @@ export function CalendarDay({
   return (
     <Card>
       <Text variant="heading">{dayLabel(date)}</Text>
-      {entries.length === 0 ? <Text tone="muted">{t('coachCalendar.empty')}</Text> : null}
+      {entries.length + unscheduled.length === 0 ? <Text tone="muted">{t('coachCalendar.empty')}</Text> : null}
       {entries.map((entry) => (
         <View key={entry.id} style={[styles.entry, styles.divided]}>
-          {entry.blockTitle === null ? null : (
-            <Text variant="caption" tone="muted">
-              {entry.blockTitle}
-            </Text>
-          )}
-          <Text variant="label">{entry.workout?.title ?? t('coachCalendar.unknownWorkout')}</Text>
-          <DayStatusText status={entry.dayStatus} />
+          <WorkoutHeading
+            blockTitle={entry.blockTitle}
+            title={entry.workout?.title ?? t('coachCalendar.unknownWorkout')}
+            status={entry.dayStatus}
+          />
           {entry.log === null ? (
             <View style={styles.actions}>
               <Button
@@ -73,6 +73,15 @@ export function CalendarDay({
           )}
         </View>
       ))}
+      {unscheduled.map((workout) => (
+        <View key={workout.log.id} style={[styles.entry, styles.divided]}>
+          <WorkoutHeading blockTitle={workout.blockTitle} title={workout.title} status={workout.dayStatus} />
+          <Text variant="caption" tone="muted">
+            {t('coachCalendar.unscheduled')}
+          </Text>
+          <FactButton clientId={clientId} logId={workout.log.id} />
+        </View>
+      ))}
       {assigning ? (
         <WorkoutPicker clientId={clientId} date={date} onDone={onCloseAssign} />
       ) : (
@@ -84,6 +93,26 @@ export function CalendarDay({
         />
       )}
     </Card>
+  );
+}
+
+interface WorkoutHeadingProps {
+  readonly blockTitle: string | null;
+  readonly title: string;
+  readonly status: DayStatus;
+}
+
+function WorkoutHeading({ blockTitle, title, status }: WorkoutHeadingProps) {
+  return (
+    <>
+      {blockTitle === null ? null : (
+        <Text variant="caption" tone="muted">
+          {blockTitle}
+        </Text>
+      )}
+      <Text variant="label">{title}</Text>
+      <DayStatusText status={status} />
+    </>
   );
 }
 

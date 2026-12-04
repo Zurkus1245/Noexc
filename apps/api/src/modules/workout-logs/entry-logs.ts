@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { isLogDone } from '@noexcuse/domain';
 import type { EntryLogReader, EntryLogState } from '../plans/entry-log-reader';
+import type { DateRange } from '../plans/plans.repository';
 import { snapshotOf } from './workout-logs.mapper';
-import { type Db, WorkoutLogsRepository } from './workout-logs.repository';
+import { type Db, type LogStateRow, WorkoutLogsRepository } from './workout-logs.repository';
 
 // Plans' ENTRY_LOG_READER port. Kept apart from WorkoutLogsService, which depends on plans: the port depends only on
 // this module's repository, so the two modules do not form a construction cycle.
@@ -15,18 +16,25 @@ export class EntryLogs implements EntryLogReader {
     const rows = await this.repo.findByEntries(entryIds, db);
     return new Map(
       rows.flatMap((row) => {
-        if (row.calendarEntryId === null) return [];
-        const workout = snapshotOf(row);
-        const state = {
-          id: row.id,
-          status: row.status,
-          done: isLogDone(workout, row.sets),
-          setCount: row.sets.length,
-          workout,
-          blockTitle: row.blockTitle,
-        };
-        return [[row.calendarEntryId, state] as const];
+        return row.calendarEntryId === null ? [] : [[row.calendarEntryId, toState(row)] as const];
       }),
     );
   }
+
+  async findUnscheduled(linkId: string, range: DateRange): Promise<(EntryLogState & { date: Date })[]> {
+    const rows = await this.repo.listUnscheduled(linkId, range);
+    return rows.map((row) => ({ ...toState(row), date: row.date }));
+  }
+}
+
+function toState(row: LogStateRow): EntryLogState {
+  const workout = snapshotOf(row);
+  return {
+    id: row.id,
+    status: row.status,
+    done: isLogDone(workout, row.sets),
+    setCount: row.sets.length,
+    workout,
+    blockTitle: row.blockTitle,
+  };
 }

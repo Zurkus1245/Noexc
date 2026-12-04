@@ -4,6 +4,7 @@ import {
   type AccountExport,
   type CompleteWorkoutLogRequest,
   type PutSetLogRequest,
+  type RecordedStart,
   type SetLog,
   type StartWorkoutLogRequest,
   type StrengthSeriesResponse,
@@ -25,7 +26,7 @@ import { AccessPolicy } from '../coaching';
 import { ownerKey, ownerOf } from '../plans/plan-owner';
 import { type OwnLink, PlansService } from '../plans/plans.service';
 import { toHistoryItem, toHistorySession, toWorkoutLog, snapshotOf, toSetLog } from './workout-logs.mapper';
-import { type Db, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
+import { type Db, type NewWorkoutLog, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
 
 const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
@@ -43,49 +44,19 @@ export class WorkoutLogsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  // Start is allowed only on the entry's own day in the client's zone; a second start of one entry is a conflict that
-  // names the existing log, so another device can open it.
-  async start(client: User, body: StartWorkoutLogRequest): Promise<WorkoutLog> {
+  // A second start of one entry is a conflict that names the existing log, so another device can open it.
+  async start(client: User, { id, calendarEntryId, recorded }: StartWorkoutLogRequest): Promise<WorkoutLog> {
     assertRole(client, 'client');
     try {
-      return await this.repo.transaction(async (tx) => {
-        // The entry's owner picks the lock; the entry itself is read again under it.
-        const owner = await this.plans.findEntryOwner(tx, body.calendarEntryId);
-        if (owner === null || owner.clientId !== client.id) throw notFound();
-        await this.access.assertOwnWritableLocked(tx, client.id, owner.linkId);
-
-        const source = await this.plans.findLogSource(tx, body.calendarEntryId, body.planVersion);
-        if (source === null || source.entry.clientId !== client.id) throw notFound();
-
-        const replay = await this.repo.findLog(body.id, tx);
-        if (replay !== null) return this.replayStart(replay, client, body, tx);
-        const existing = await this.repo.findIdByEntry(body.calendarEntryId, tx);
-        if (existing !== null) throw alreadyLogged(existing.id);
-
-        const startedAt = this.factTime(client, source.entry.date, body.startedAt, entryNotToday);
-        // A named version may lack the workout, and so may the current one once the day is past: past entries pin nothing.
-        if (source.location === null && (body.planVersion ?? body.startedAt) !== undefined) throw workoutNotInVersion();
-        // Today's entries pin their workout in the plan (stage 2), so an unresolved workout means a broken invariant.
-        if (source.location === null) throw new Error(`calendar entry ${source.entry.id} has no workout in its plan`);
-
-        const row = await this.repo.createLog(tx, {
-          id: body.id,
-          linkId: source.entry.linkId,
-          clientId: client.id,
-          calendarEntryId: source.entry.id,
-          date: source.entry.date,
-          workoutKey: source.entry.workoutKey,
-          planVersion: source.planVersion,
-          blockTitle: source.location.blockTitle,
-          workout: source.location.workout,
-          startedAt,
-        });
-        return this.withState(row, null, tx);
-      });
+      return await this.repo.transaction((tx) =>
+        recorded === undefined
+          ? this.startNow(tx, client, id, calendarEntryId)
+          : this.startRecorded(tx, client, id, calendarEntryId, recorded),
+      );
     } catch (error) {
       // Two starts of one entry raced: the unique entry reference decides, the loser learns the winner's log.
       if (isUniqueViolation(error)) {
-        const winner = await this.repo.findIdByEntry(body.calendarEntryId);
+        const winner = await this.repo.findIdByEntry(calendarEntryId);
         throw winner === null ? logIdConflict() : alreadyLogged(winner.id);
       }
       throw error;
@@ -184,6 +155,78 @@ export class WorkoutLogsService {
     };
   }
 
+  // A start that happens now is allowed only on the entry's own day in the client's zone.
+  private async startNow(tx: Db, client: User, id: string, entryId: string): Promise<WorkoutLog> {
+    // The entry's owner picks the lock; the entry itself is read again under it.
+    const owner = await this.plans.findEntryOwner(tx, entryId);
+    if (owner === null || owner.clientId !== client.id) throw notFound();
+    await this.access.assertOwnWritableLocked(tx, client.id, owner.linkId);
+
+    const source = await this.plans.findLogSource(tx, entryId);
+    if (source === null || source.entry.clientId !== client.id) throw notFound();
+    const { entry, planVersion, location } = source;
+
+    const replay = await this.repo.findLog(id, tx);
+    if (replay !== null) return this.replayStart(replay, client, replay.calendarEntryId === entryId, tx);
+    await this.assertNotLogged(tx, entryId);
+
+    const startedAt = this.factTime(client, entry.date, undefined, entryNotToday);
+    // Today's entries pin their workout in the plan (stage 2), so an unresolved workout means a broken invariant.
+    if (location === null) throw new Error(`calendar entry ${entry.id} has no workout in its plan`);
+    return this.createLog(tx, {
+      id,
+      linkId: entry.linkId,
+      clientId: client.id,
+      calendarEntryId: entry.id,
+      date: entry.date,
+      workoutKey: entry.workoutKey,
+      planVersion,
+      ...location,
+      startedAt,
+    });
+  }
+
+  // A workout that began without network (ADR 0016 §5) belongs to the day it happened on. It takes its calendar entry only
+  // if the entry is still on that day; a moved or deleted entry stays as the coach left it.
+  private async startRecorded(tx: Db, client: User, id: string, entryId: string, recorded: RecordedStart): Promise<WorkoutLog> {
+    const { workoutKey, planVersion } = recorded;
+    const linkId = await this.access.ownerOfRecordedLocked(tx, client.id, recorded.linkId);
+
+    const replay = await this.repo.findLog(id, tx);
+    if (replay !== null) return this.replayStart(replay, client, replay.workoutKey === workoutKey, tx);
+
+    const planOwner = recorded.linkId === null ? { clientId: client.id } : { linkId: recorded.linkId };
+    const { entry, location } = await this.plans.findRecordedSource(tx, entryId, planOwner, planVersion, workoutKey);
+    const sameEntry = entry?.clientId === client.id && entry.linkId === recorded.linkId && entry.workoutKey === workoutKey;
+    if (entry !== null && !sameEntry) throw notFound();
+
+    const date = toDbDate(todayInTimeZone(client.timezone, new Date(recorded.startedAt)));
+    const startedAt = this.factTime(client, date, recorded.startedAt, entryNotToday);
+    const calendarEntryId = entry?.date.getTime() === date.getTime() ? entryId : null;
+    if (calendarEntryId !== null) await this.assertNotLogged(tx, calendarEntryId);
+    if (location === null) throw workoutNotInVersion();
+    return this.createLog(tx, {
+      id,
+      linkId,
+      clientId: client.id,
+      calendarEntryId,
+      date,
+      workoutKey,
+      planVersion,
+      ...location,
+      startedAt,
+    });
+  }
+
+  private async assertNotLogged(tx: Db, entryId: string): Promise<void> {
+    const existing = await this.repo.findIdByEntry(entryId, tx);
+    if (existing !== null) throw alreadyLogged(existing.id);
+  }
+
+  private async createLog(tx: Db, data: NewWorkoutLog): Promise<WorkoutLog> {
+    return this.withState(await this.repo.createLog(tx, data), null, tx);
+  }
+
   // Every client write: own log, writable owner (under the owner's lock), log not yet completed, and a fact made on the
   // log's day: a past day is history (FR-CAL-108), so an unfinished log stays as it was left. A repeat of a write that is
   // already stored answers with it, whatever has happened since.
@@ -197,7 +240,8 @@ export class WorkoutLogsService {
     return this.repo.transaction(async (tx) => {
       const found = await this.repo.findLogOfClient(logId, client.id, tx);
       if (found === null) throw notFound();
-      await this.access.assertOwnWritableLocked(tx, client.id, found.linkId);
+      const reportedAt = fact.reportedAt === undefined ? null : new Date(fact.reportedAt);
+      await this.access.assertOwnWritableLocked(tx, client.id, found.linkId, reportedAt);
       // Re-read under the lock: a completion that committed meanwhile is seen here.
       const log = await this.repo.findLogOfClient(logId, client.id, tx);
       if (log === null) throw notFound();
@@ -234,10 +278,10 @@ export class WorkoutLogsService {
     return this.events.record(tx, { type, userId, linkId });
   }
 
-  // A repeated start with the same log id answers with that log, if it is the caller's log of the same entry.
-  private async replayStart(row: WorkoutLogRow, client: User, body: StartWorkoutLogRequest, db: Db): Promise<WorkoutLog> {
+  // A repeated start with the same log id answers with that log, if it is the caller's log of the same workout.
+  private async replayStart(row: WorkoutLogRow, client: User, sameWorkout: boolean, db: Db): Promise<WorkoutLog> {
     if (row.clientId !== client.id) throw logIdConflict();
-    if (row.calendarEntryId !== body.calendarEntryId) throw alreadyLogged(row.id);
+    if (!sameWorkout) throw alreadyLogged(row.id);
     return this.withState(row, null, db);
   }
 

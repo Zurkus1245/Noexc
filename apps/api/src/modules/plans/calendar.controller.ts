@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post
 import {
   type CalendarEntriesResponse,
   type CalendarEntry,
+  type CoachCalendarResponse,
   CalendarRangeQuerySchema,
   type CalendarRangeQuery,
   CreateCalendarEntryRequestSchema,
@@ -32,7 +33,7 @@ export class CalendarController {
     @CurrentUser() user: User,
     @Param('clientId', UUID_PIPE) clientId: string,
     @Query(RANGE_PIPE) range: CalendarRangeQuery,
-  ): Promise<CalendarEntriesResponse> {
+  ): Promise<CoachCalendarResponse> {
     return this.plans.listEntries(user, clientId, range);
   }
 

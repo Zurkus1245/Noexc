@@ -22,11 +22,25 @@ const COMPLETED_SELECT = {
 
 export type HistoryRow = Prisma.WorkoutLogGetPayload<{ select: typeof COMPLETED_SELECT }>;
 
+// What a day status needs from a log.
+const STATE_SELECT = {
+  id: true,
+  calendarEntryId: true,
+  date: true,
+  status: true,
+  workout: true,
+  blockTitle: true,
+  sets: { select: { exerciseKey: true, setIndex: true } },
+} as const satisfies Prisma.WorkoutLogSelect;
+
+export type LogStateRow = Prisma.WorkoutLogGetPayload<{ select: typeof STATE_SELECT }>;
+
 export type NewWorkoutLog = {
   id: string;
   linkId: string | null;
   clientId: string;
-  calendarEntryId: string;
+  // null: the entry was moved or deleted before the workout arrived.
+  calendarEntryId: string | null;
   date: Date;
   workoutKey: string;
   planVersion: number;
@@ -60,18 +74,20 @@ export class WorkoutLogsRepository {
     return db.workoutLog.findUnique({ where: { calendarEntryId }, select: { id: true } });
   }
 
-  // The day-status read for a calendar page: only what the status needs, one query for every entry.
+  // The day-status read for a calendar page: one query for every entry.
   findByEntries(entryIds: readonly string[], db: Db = this.prisma) {
     return db.workoutLog.findMany({
       where: { calendarEntryId: { in: [...entryIds] } },
-      select: {
-        id: true,
-        calendarEntryId: true,
-        status: true,
-        workout: true,
-        blockTitle: true,
-        sets: { select: { exerciseKey: true, setIndex: true } },
-      },
+      select: STATE_SELECT,
+    });
+  }
+
+  // Started logs that no calendar entry shows: their entry was moved or deleted before they arrived (ADR 0016 §5).
+  listUnscheduled(linkId: string, range: { from: Date; to: Date }, db: Db = this.prisma): Promise<LogStateRow[]> {
+    return db.workoutLog.findMany({
+      where: { linkId, calendarEntryId: null, date: { gte: range.from, lte: range.to }, sets: { some: {} } },
+      select: STATE_SELECT,
+      orderBy: [{ date: 'asc' }, { startedAt: 'asc' }],
     });
   }
 

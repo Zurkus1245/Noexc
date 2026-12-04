@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type AccountExport,
   type CalendarEntriesResponse,
+  type CoachCalendarResponse,
   type CalendarEntry,
   type CalendarRangeQuery,
   CALENDAR_DATE_WINDOW_DAYS,
@@ -142,11 +143,24 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
     return toPlan(link.id, link.client.id, row);
   }
 
-  async listEntries(coach: User, clientId: string, range: CalendarRangeQuery): Promise<CalendarEntriesResponse> {
+  async listEntries(coach: User, clientId: string, range: CalendarRangeQuery): Promise<CoachCalendarResponse> {
     const link = await this.coachLink(coach, clientId);
-    const rows = await this.repo.listEntriesOfOwner({ linkId: link.id }, toRange(range));
-    const parties = partyMap([{ owner: { linkId: link.id }, party: linkPartyOf(link, link.client.id) }]);
-    return { items: await this.toEntries(rows, parties, link.client.timezone) };
+    const [rows, logs] = await Promise.all([
+      this.repo.listEntriesOfOwner({ linkId: link.id }, toRange(range)),
+      this.logs.findUnscheduled(link.id, toRange(range)),
+    ]);
+    const party = linkPartyOf(link, link.client.id);
+    const today = this.todayOf(link.client.timezone);
+    return {
+      items: await this.toEntries(rows, partyMap([{ owner: { linkId: link.id }, party }]), link.client.timezone),
+      unscheduled: logs.map((log) => ({
+        date: utcMsToLocalDate(log.date.getTime()),
+        dayStatus: finishedDay(log, today, party.paused, log).status,
+        blockTitle: log.blockTitle,
+        title: log.workout.title,
+        log: { id: log.id, status: log.status },
+      })),
+    };
   }
 
   // A repeated id with the same link, date and workout is the same entry: the create is idempotent.
@@ -333,15 +347,20 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
     return entry === null ? null : { linkId: entry.linkId, clientId: entry.clientId };
   }
 
-  // For workout-logs: the entry with the given plan version, or the current one, read in the caller's transaction.
-  // A version that does not exist has no workout to take (location null).
-  async findLogSource(tx: Db, entryId: string, version?: number): Promise<LogSource | null> {
+  // For workout-logs: the entry with the current plan version, read in the caller's transaction.
+  async findLogSource(tx: Db, entryId: string): Promise<LogSource | null> {
     const entry = await this.repo.findEntry(entryId, tx);
     if (entry === null) return null;
-    const owner = ownerOf(entry);
-    const plan = await (version === undefined ? this.repo.currentVersion(owner, tx) : this.repo.findVersion(owner, version, tx));
-    if (plan === null) return { entry, planVersion: version ?? EMPTY_PLAN_VERSION, location: null };
+    const plan = await this.repo.currentVersion(ownerOf(entry), tx);
+    if (plan === null) return { entry, planVersion: EMPTY_PLAN_VERSION, location: null };
     return { entry, planVersion: plan.version, location: findWorkout(contentOf(plan), entry.workoutKey) };
+  }
+
+  // For workout-logs: what a workout recorded without network refers to, as it is now: the entry, if it still exists,
+  // and the workout in the plan version the client trained on.
+  async findRecordedSource(tx: Db, entryId: string, owner: PlanOwner, version: number, workoutKey: string) {
+    const [entry, plan] = await Promise.all([this.repo.findEntry(entryId, tx), this.repo.findVersion(owner, version, tx)]);
+    return { entry, location: plan === null ? null : findWorkout(contentOf(plan), workoutKey) };
   }
 
   // For workout-logs: current plan version per owner key (ownerKey), to tell whether the plan changed after a log began.

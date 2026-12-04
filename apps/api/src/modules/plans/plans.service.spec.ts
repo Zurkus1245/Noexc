@@ -84,7 +84,10 @@ function buildService(
     assertOwnWritableLocked: vi.fn(async () => undefined),
   };
   const clock = { now: () => overrides.now ?? NOW };
-  const logs = { findByEntries: vi.fn(async () => new Map<string, EntryLogState>(overrides.logs ?? [])) };
+  const logs = {
+    findByEntries: vi.fn(async () => new Map<string, EntryLogState>(overrides.logs ?? [])),
+    findUnscheduled: vi.fn(async () => []),
+  };
   const service = new PlansService(
     repo as unknown as PlansRepository,
     access as unknown as AccessPolicy,
@@ -442,6 +445,7 @@ describe('PlansService.onLinksClosed', () => {
             ['entry-logged', { id: 'log', status: 'in_progress' as const, done: false, setCount: 1, workout: workout(WORKOUT_KEY), blockTitle: null }],
           ]),
       ),
+      findUnscheduled: vi.fn(async () => []),
     };
     const service = new PlansService(repo, {} as AccessPolicy, { now: () => new Date('2026-11-21T23:00:00.000Z') }, logs);
     const tx = {} as Db;

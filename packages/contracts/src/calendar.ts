@@ -32,6 +32,22 @@ export const CalendarEntriesResponseSchema = z.object({
 });
 export type CalendarEntriesResponse = z.infer<typeof CalendarEntriesResponseSchema>;
 
+// A workout done on a day that has no entry for it: recorded without network while the coach moved or deleted the entry
+// (ADR 0016).
+export const UnscheduledWorkoutSchema = z.object({
+  date: LocalDateSchema,
+  blockTitle: z.string().nullable(),
+  title: z.string(),
+  dayStatus: DayStatusSchema,
+  log: WorkoutLogRefSchema,
+});
+export type UnscheduledWorkout = z.infer<typeof UnscheduledWorkoutSchema>;
+
+export const CoachCalendarResponseSchema = CalendarEntriesResponseSchema.extend({
+  unscheduled: z.array(UnscheduledWorkoutSchema),
+});
+export type CoachCalendarResponse = z.infer<typeof CoachCalendarResponseSchema>;
+
 export const CreateCalendarEntryRequestSchema = z.object({
   id: UuidSchema,
   date: LocalDateSchema,

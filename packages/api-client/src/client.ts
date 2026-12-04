@@ -28,6 +28,7 @@ import {
   FoodSearchQuerySchema,
   FoodSearchResponseSchema,
   ClientLinksPageSchema,
+  CoachCalendarResponseSchema,
   CoachClientDetailSchema,
   CoachClientPageSchema,
   CoachClientSchema,
@@ -345,7 +346,7 @@ export const createApiClient = (options: ApiClientOptions) => {
         ),
       getCalendar: async (clientId: string, range: z.input<typeof CalendarRangeQuerySchema>) =>
         parseResponse(
-          CalendarEntriesResponseSchema,
+          CoachCalendarResponseSchema,
           await send({
             method: 'GET',
             path: coachCalendarPath(idOf(clientId)),

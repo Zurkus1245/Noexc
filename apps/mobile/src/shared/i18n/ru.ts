@@ -140,6 +140,7 @@ export const ru: Record<MessageKey, string> = {
   'coachCalendar.remove': 'Удалить',
   'coachCalendar.removeTitle': 'Убрать эту тренировку из календаря?',
   'coachCalendar.removeBody': 'Клиент больше не увидит её в этот день.',
+  'coachCalendar.unscheduled': 'Клиент тренировался, но в календаре на этот день записи нет.',
   'coachCalendar.unknownWorkout': 'Тренировка недоступна',
   'clientCalendar.prevWeek': 'Предыдущая неделя',
   'clientCalendar.nextWeek': 'Следующая неделя',

@@ -127,7 +127,7 @@ Rules above stay binding; this section says what exists.
 - API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
   set-by-set writes, completion with report RPE/wellbeing/comment; facts up to 72 h late with their own time and plan
-  version, ADR 0016; coach reads via `AccessPolicy`), activation events
+  version, also after the coach moved or deleted the entry or the link ended, ADR 0016 §5; coach reads via `AccessPolicy`), activation events
   (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (manual, versioned), client nutrition days and
   body entries (client-owned; coach reads from link start), client status + coach "Today" queue;
   food database (ADR 0011: USDA generic foods, Open Food Facts RU products, client-owned foods; trigram search; food log
