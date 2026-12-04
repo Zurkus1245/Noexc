@@ -168,6 +168,36 @@ describe('workout logs', () => {
     expect(loser?.body).toMatchObject({ code: 'WORKOUT_ALREADY_LOGGED', errors: [{ path: 'logId', message: winner?.body.id }] });
   });
 
+  it('lets either the coach move the entry or the client start it, never both', async () => {
+    const s = await setup();
+    const tomorrow = addDays(today(), 1);
+    const [move, begin] = await Promise.all([
+      api().patch(`${calendarPath(s.client)}/${s.entryId}`).set('Authorization', s.coach.auth).send({ date: tomorrow }),
+      start(s.client, s.entryId),
+    ]);
+    const outcome = [move.status, begin.status];
+    expect([[200, 422], [409, 201]]).toContainEqual(outcome);
+    expect(move.status === 200 ? begin.body.code : move.body.code).toBe(move.status === 200 ? 'ENTRY_NOT_TODAY' : 'ENTRY_LOGGED');
+    expect(await prisma().workoutLog.count()).toBe(begin.status === 201 ? 1 : 0);
+  });
+
+  it('starts on one whole plan version when the coach saves the plan at the same moment', async () => {
+    const s = await setup();
+    const [, begin] = await Promise.all([putPlan(s.coach, s.client, 1, planWith(s.workoutKey, 'Pull')), start(s.client, s.entryId).expect(201)]);
+    const log = WorkoutLogSchema.parse(begin.body);
+    expect(log.workout.title).toBe(log.planVersion === 1 ? 'Push' : 'Pull');
+  });
+
+  it('never adds a set to a workout that another device completes at the same moment', async () => {
+    const s = await setup();
+    const { log, exerciseKey } = await startedLog(s);
+    await putSet(s.client, log.id, randomUUID(), set(exerciseKey, 1)).expect(200);
+    const [late, done] = await Promise.all([putSet(s.client, log.id, randomUUID(), set(exerciseKey, 2)), complete(s.client, log.id).expect(200)]);
+    expect([200, 409]).toContain(late.status);
+    expect(done.body.sets).toHaveLength(late.status === 200 ? 2 : 1);
+    expect(await prisma().setLog.count()).toBe(done.body.sets.length);
+  });
+
   it('starts only today\'s workout', async () => {
     const s = await setup();
     const tomorrow = await schedule(s, addDays(today(), 1));

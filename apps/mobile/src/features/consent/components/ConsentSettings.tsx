@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 import { CONSENT_VERSIONS, type ConsentType, type Role } from '@noexcuse/contracts';
 import { hasValidConsent } from '@noexcuse/domain';
 import { Checkbox, Text } from '@noexcuse/ui';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { useConsents, useGrantConsents } from '../hooks/useConsentActions';
@@ -31,7 +32,7 @@ export function ConsentSettings({ role }: ConsentSettingsProps) {
     ]);
   };
 
-  if (consents.isError) return <ApiErrorBanner error={consents.error} onRetry={() => void consents.refetch()} />;
+  if (blockingError(consents) !== null) return <ApiErrorBanner error={consents.error} onRetry={() => void consents.refetch()} />;
   const records = consents.data;
   if (records === undefined) return <Text tone="muted">{t('common.loading')}</Text>;
 

@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { LocalDate, NutritionDay } from '@noexcuse/contracts';
 import { addDays, dayIntakeKcal, isBelowMinKcal, sumTotals } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { MacroFields } from '../../../shared/components/MacroFields';
@@ -35,7 +36,7 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
     }, [nutrition.refetch]),
   );
 
-  if (nutrition.isError) {
+  if (blockingError(nutrition) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />

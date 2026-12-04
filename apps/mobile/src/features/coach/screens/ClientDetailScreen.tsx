@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Button, Card, Icon, ListRow, Screen, Segmented, Text, TOUCH_TARGET_MIN_HEIGHT, colors, spacing } from '@noexcuse/ui';
 import { todayInTimeZone } from '@noexcuse/domain';
-import { isNotFoundError } from '../../../shared/api/api-error';
+import { blockingError, isNotFoundError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { formatNumber } from '../../../shared/format/number';
@@ -29,8 +29,7 @@ export function ClientDetailScreen() {
   const [flagOpen, setFlagOpen] = useState(false);
   const goBack = () => router.back();
 
-  if (detail.isPending) return <LoadingView />;
-  if (detail.isError) {
+  if (blockingError(detail) !== null) {
     return (
       <Screen>
         {isNotFoundError(detail.error) ? (
@@ -42,6 +41,7 @@ export function ClientDetailScreen() {
       </Screen>
     );
   }
+  if (detail.data === undefined) return <LoadingView />;
 
   const { client, link } = detail.data;
   // Entries come newest first; the header shows the latest weigh-in, if any.

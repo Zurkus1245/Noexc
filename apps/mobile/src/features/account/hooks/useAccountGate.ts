@@ -3,6 +3,7 @@ import type { Role, User } from '@noexcuse/contracts';
 import { useConsents } from '../../consent/hooks/useConsentActions';
 import { hasPendingRequiredConsent } from '../../consent/lib/required-consents';
 import { useSurvey } from '../../survey/hooks/useSurvey';
+import { blockingError } from '../../../shared/api/api-error';
 import { useSession } from '../../../shared/session/session-store';
 import { useMe } from './useMe';
 
@@ -28,17 +29,17 @@ export const useAccountGate = (): AccountGate => {
   const survey = useSurvey(signedIn && role === 'client' && consentsCurrent);
 
   if (!signedIn) return { status: 'signed-out' };
-  if (me.isError) {
+  if (blockingError(me) !== null) {
     if (me.error instanceof ApiError && me.error.code === 'PROFILE_REQUIRED') return { status: 'onboarding' };
     return { status: 'error', error: me.error, retry: () => void me.refetch() };
   }
   if (user === undefined) return { status: 'loading' };
   if (user.role === 'unknown') return { status: 'ready', user };
-  if (consents.isError) return { status: 'error', error: consents.error, retry: () => void consents.refetch() };
+  if (blockingError(consents) !== null) return { status: 'error', error: consents.error, retry: () => void consents.refetch() };
   if (consents.data === undefined) return { status: 'loading' };
   if (hasPendingRequiredConsent(consents.data, user.role)) return { status: 'consent', role: user.role };
   if (user.role === 'client') {
-    if (survey.isError) return { status: 'error', error: survey.error, retry: () => void survey.refetch() };
+    if (blockingError(survey) !== null) return { status: 'error', error: survey.error, retry: () => void survey.refetch() };
     if (survey.data === undefined) return { status: 'loading' };
     if (survey.data === null) return { status: 'survey' };
   }

@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { Screen, ScreenHeader } from '@noexcuse/ui';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -10,14 +11,14 @@ export function PlanScreen() {
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const plan = useCoachPlan(clientId);
 
-  if (plan.isPending) return <LoadingView />;
-  if (plan.isError) {
+  if (blockingError(plan) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={plan.error} onRetry={() => void plan.refetch()} />
       </Screen>
     );
   }
+  if (plan.data === undefined) return <LoadingView />;
 
   return (
     <Screen scroll>

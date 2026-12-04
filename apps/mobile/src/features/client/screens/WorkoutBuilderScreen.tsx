@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button, Card, Screen, ScreenHeader, Sheet, Text, TextField } from '@noexcuse/ui';
 import { LocalDateSchema, PLAN_LIMITS, ScheduleWorkoutsRequestSchema, type CalendarEntry, type LocalDate, type Workout } from '@noexcuse/contracts';
 import { isoWeekday, startOfWeek } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -79,8 +80,8 @@ function BuilderLoader({ date, today }: { readonly date: LocalDate; readonly tod
   const day = useMyCalendar({ from: date, to: date });
   const week = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
   const survey = useSurvey(true);
-  const failed = day.error ?? week.error ?? survey.error;
-  if (failed) {
+  const failed = blockingError(day) ?? blockingError(week) ?? blockingError(survey);
+  if (failed !== null) {
     const retry = () => {
       void day.refetch();
       void week.refetch();

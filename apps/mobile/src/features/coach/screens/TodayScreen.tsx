@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { Avatar, Card, Kpi, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import { todayInTimeZone } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -24,7 +25,8 @@ export function TodayScreen() {
   );
 
   if (queue.isPending) return <LoadingView />;
-  const items = queue.isError ? [] : queue.data.items;
+  const failed = blockingError(queue) !== null;
+  const items = failed ? [] : (queue.data?.items ?? []);
 
   return (
     <Screen>
@@ -41,15 +43,15 @@ export function TodayScreen() {
             />
             <View style={styles.kpis}>
               <ClientsKpi />
-              <Kpi label={t('coachToday.waiting')} value={queue.isError ? '—' : String(items.length)} />
+              <Kpi label={t('coachToday.waiting')} value={failed ? '—' : String(items.length)} />
             </View>
-            {queue.isError ? <ApiErrorBanner error={queue.error} onRetry={() => void queue.refetch()} /> : null}
+            {failed ? <ApiErrorBanner error={queue.error} onRetry={() => void queue.refetch()} /> : null}
           </View>
         }
         renderItem={({ item }) => <QueueCard item={item} />}
         refreshControl={<RefreshControl refreshing={queue.isRefetching} onRefresh={() => void queue.refetch()} />}
         ListEmptyComponent={
-          queue.isSuccess ? (
+          !failed ? (
             <Card variant="outline">
               <Text tone="muted">{t('today.empty')}</Text>
             </Card>

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Avatar, Button, Card, ListRow, Toggle } from '@noexcuse/ui';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { useMe } from '../../account/hooks/useMe';
@@ -21,8 +22,8 @@ export function ClientProfileScreen() {
   return (
     <ProfileScreen role="client" badge={t(coachLink === undefined ? 'profile.roleSolo' : 'profile.roleCoached')}>
       <Card>
-        {links.isError ? <ApiErrorBanner error={links.error} onRetry={() => void links.refetch()} /> : null}
-        {links.isPending || links.isError ? null : coachLink === undefined ? (
+        {blockingError(links) !== null ? <ApiErrorBanner error={links.error} onRetry={() => void links.refetch()} /> : null}
+        {links.isPending || blockingError(links) !== null ? null : coachLink === undefined ? (
           <ListRow title={t('profile.enterCode')} onPress={() => router.navigate('/redeem')} />
         ) : (
           <>

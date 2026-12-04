@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Card, Kpi, Text, spacing } from '@noexcuse/ui';
 import type { LocalDate } from '@noexcuse/contracts';
 import { addDays, bodyDeltas } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
 import { WeightChart } from '../../../shared/components/WeightChart';
@@ -22,8 +23,8 @@ export function BodyEntriesCard({ clientId, today }: BodyEntriesCardProps) {
   const body = useCoachBody(clientId);
   const week = useCoachCalendar(clientId, { from: addDays(today, 1 - ADHERENCE_WINDOW_DAYS), to: today });
 
-  if (body.isError) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
-  if (week.isError) return <ApiErrorBanner error={week.error} onRetry={() => void week.refetch()} />;
+  if (blockingError(body) !== null) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
+  if (blockingError(week) !== null) return <ApiErrorBanner error={week.error} onRetry={() => void week.refetch()} />;
   if (body.data === undefined) return null;
 
   const adherence = week.data === undefined ? null : adherencePercent(week.data.items);

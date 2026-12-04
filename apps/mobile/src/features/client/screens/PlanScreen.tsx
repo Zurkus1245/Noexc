@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { ClientLinkSummary, Plan } from '@noexcuse/contracts';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -30,7 +31,7 @@ export function PlanScreen() {
   return (
     <Screen>
       <ScreenHeader title={t('tabs.plan')} />
-      {plans.isError ? <ApiErrorBanner error={plans.error} onRetry={() => void plans.refetch()} /> : null}
+      {blockingError(plans) !== null ? <ApiErrorBanner error={plans.error} onRetry={() => void plans.refetch()} /> : null}
       <FlatList
         data={items}
         keyExtractor={(plan) => plan.linkId}
@@ -38,7 +39,7 @@ export function PlanScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={plans.isRefetching} onRefresh={() => void plans.refetch()} />}
         ListEmptyComponent={
-          plans.isSuccess ? (
+          plans.data !== undefined ? (
             <Card variant="outline">
               <Text tone="muted">{t('clientPlan.empty')}</Text>
             </Card>

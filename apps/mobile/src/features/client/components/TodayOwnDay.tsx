@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { fillableWeekStart, suggestTemplate } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { weekEnd } from '../../../shared/week';
@@ -46,7 +47,7 @@ export function TodayOwnDay({
   // Late in the week no training day may be left: then the next week is the one to fill.
   const fillStart = fillableWeekStart(trainingDays, today);
   const fillWeek = useMyCalendar({ from: fillStart, to: weekEnd(fillStart) });
-  if (survey.isError) return <ApiErrorBanner error={survey.error} onRetry={() => void survey.refetch()} />;
+  if (blockingError(survey) !== null) return <ApiErrorBanner error={survey.error} onRetry={() => void survey.refetch()} />;
   if (survey.isPending) return <LoadingView />;
 
   const suggested = suggestTemplate(trainingDays.length);

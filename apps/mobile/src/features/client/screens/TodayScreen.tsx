@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Avatar, Card, Screen, ScreenHeader, Text, WeekStrip, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
@@ -29,7 +30,7 @@ const NO_TRAINING_DAYS: readonly number[] = [];
 // absent, the coach's plan otherwise), food eaten against the target, the latest weight. Every block fails on its own.
 export function TodayScreen() {
   const me = useMe(true);
-  if (me.isError) {
+  if (blockingError(me) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
@@ -78,7 +79,7 @@ function Today({ timeZone, name, showStreak }: TodayProps) {
         eyebrow={formatDayHeading(today)}
         trailing={<Avatar name={name} />}
       />
-      {calendar.isSuccess ? (
+      {calendar.data !== undefined ? (
         <TodayProgressLine
           done={progress.done}
           total={hasCoach === false ? ownWeekDates(days, trainingDays, entries).length : progress.total}
@@ -86,9 +87,9 @@ function Today({ timeZone, name, showStreak }: TodayProps) {
         />
       ) : null}
       <WeekStrip days={toWeekDays(days, entriesByDate, today)} selectedKey={selected} onSelect={setSelected} />
-      {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+      {blockingError(calendar) !== null ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {calendar.isPending ? <LoadingView /> : null}
-      {calendar.isSuccess ? (
+      {calendar.data !== undefined ? (
         hasCoach === undefined ? (
           <LinksPending />
         ) : hasCoach ? (

@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { Exercise, SetLog, WorkoutLog } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -16,14 +17,14 @@ export function WorkoutFactScreen() {
   const api = useApi();
   const log = useQuery(coachWorkoutLogQuery(api, clientId, logId));
 
-  if (log.isPending) return <LoadingView />;
-  if (log.isError) {
+  if (blockingError(log) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={log.error} onRetry={() => void log.refetch()} />
       </Screen>
     );
   }
+  if (log.data === undefined) return <LoadingView />;
   return <Fact log={log.data} />;
 }
 

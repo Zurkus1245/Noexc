@@ -5,6 +5,8 @@ import { Button, CheckButton, Stepper, Text, spacing } from '@noexcuse/ui';
 import type { Exercise, SetLog } from '@noexcuse/contracts';
 import { EXERCISE_STEPS, formatStepValue } from '../../../shared/forms/exercise-steps';
 import { t } from '../../../shared/i18n';
+import { isVersionConflictError, presentError } from '../../../shared/api/api-error';
+import { isSetRefused } from '../lib/set-errors';
 import { usePutSet } from '../hooks/useWorkoutLog';
 import { REPS_STEP, WEIGHT_STEP_KG, initialSetValues, stepReps, stepWeight, toSetBody, type SetValues } from '../lib/set-form';
 
@@ -44,7 +46,9 @@ export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, edita
   const setId = useRef(logged?.id ?? randomUUID()).current;
   const save = usePutSet(logId);
   const [changed, setChanged] = useState<SetValues | null>(null);
-  const values = changed ?? initialSetValues(exercise, logged, startWeightKg);
+  const refused = save.isError && isSetRefused(save.error);
+  // After a refusal the server's set is the truth, not what was typed here.
+  const values = (refused && logged !== undefined ? null : changed) ?? initialSetValues(exercise, logged, startWeightKg);
   const checked = logged !== undefined || save.isSuccess;
   const locked = !editable || checked || save.isPending;
 
@@ -57,7 +61,7 @@ export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, edita
     );
   };
 
-  const status = save.isPending ? t('workout.saving') : save.isError ? t('workout.notSent') : null;
+  const status = save.isPending ? t('workout.saving') : save.isError ? errorText(save.error) : null;
 
   return (
     <View style={styles.wrap}>
@@ -96,10 +100,15 @@ export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, edita
           {status}
         </Text>
       )}
-      {save.isError && editable ? <Button label={t('common.retry')} variant="danger" onPress={submit} /> : null}
+      {save.isError && !refused && editable ? <Button label={t('common.retry')} variant="danger" onPress={submit} /> : null}
     </View>
   );
 }
+
+const errorText = (error: unknown): string => {
+  if (isVersionConflictError(error)) return t('workout.loggedElsewhere');
+  return t(isSetRefused(error) ? presentError(error).messageKey : 'workout.notSent');
+};
 
 const INDEX_WIDTH = 28;
 const CHECK_WIDTH = 48;

@@ -46,6 +46,22 @@ export const presentError = (error: unknown): ErrorPresentation => {
   return { messageKey: MESSAGE_KEY_BY_CODE[error.code], retryable: RETRYABLE_CODES.has(error.code) };
 };
 
+// No usable answer from the server: no network, a timeout, a failing server, or a proxy page instead of the API.
+const TRANSIENT_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>(['NETWORK_ERROR', 'INTERNAL', 'INVALID_RESPONSE']);
+
+interface QueryOutcome {
+  readonly data: unknown;
+  readonly error: unknown;
+}
+
+// Loaded data survives a background refetch that got no answer: the screen, and the input on it, stays and
+// StaleDataBanner says the data may be old.
+export const isStaleOutcome = ({ data, error }: QueryOutcome): boolean =>
+  data !== undefined && error instanceof ApiError && TRANSIENT_CODES.has(error.code);
+
+// The error that replaces a query's content, or null. A refusal (404 after an unlink, for one) always replaces it.
+export const blockingError = (outcome: QueryOutcome): unknown => (isStaleOutcome(outcome) ? null : outcome.error);
+
 export const isNetworkError = (error: unknown): boolean =>
   error instanceof ApiError && error.code === 'NETWORK_ERROR';
 

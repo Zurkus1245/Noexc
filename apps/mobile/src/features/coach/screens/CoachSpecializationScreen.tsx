@@ -12,6 +12,7 @@ import {
   CoachProfileSchema,
 } from '@noexcuse/contracts';
 import { useForm } from 'react-hook-form';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
@@ -30,7 +31,7 @@ export function CoachSpecializationScreen() {
   const onDone = () => (onboarding === 'true' ? router.replace('/') : router.back());
 
   if (me.data === undefined) {
-    return me.isError ? (
+    return blockingError(me) !== null ? (
       <Screen>
         <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
       </Screen>

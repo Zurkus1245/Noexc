@@ -60,9 +60,10 @@ export const renderWithApi = async (ui: ReactElement) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } },
   });
-  return render(
+  const view = await render(
     <QueryClientProvider client={queryClient}>
       <ApiProvider>{ui}</ApiProvider>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 };

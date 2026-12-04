@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiProvider } from '../src/shared/api/api-context';
+import { StaleDataBanner } from '../src/shared/components/StaleDataBanner';
 import { queryClient } from '../src/shared/query/query-client';
 import { hydrateSession } from '../src/shared/session/session-store';
 import { navigationTheme } from '../src/shared/theme/navigation-theme';
@@ -40,7 +41,11 @@ export default function RootLayout() {
         <ApiProvider>
           <ThemeProvider value={navigationTheme}>
             <StatusBar style={STATUS_BAR_STYLE} />
-            <Stack screenOptions={{ headerShown: false }} />
+            <StaleDataBanner />
+            {/* Measures its own insets: under the banner the screens no longer touch the status bar. */}
+            <SafeAreaProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </SafeAreaProvider>
           </ThemeProvider>
         </ApiProvider>
       </QueryClientProvider>

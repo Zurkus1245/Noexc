@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Button, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import { addDays, weeklyAdherence } from '@noexcuse/domain';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
@@ -18,14 +19,14 @@ export function CalendarScreen() {
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const detail = useCoachClient(clientId);
 
-  if (detail.isPending) return <LoadingView />;
-  if (detail.isError) {
+  if (blockingError(detail) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={detail.error} onRetry={() => void detail.refetch()} />
       </Screen>
     );
   }
+  if (detail.data === undefined) return <LoadingView />;
 
   return <WeekCalendar clientId={clientId} timezone={detail.data.client.timezone} />;
 }
@@ -68,7 +69,7 @@ function WeekCalendar({ clientId, timezone }: WeekCalendarProps) {
         <Button label={t('coachCalendar.nextWeek')} variant="secondary" onPress={week.next} style={styles.navButton} />
       </View>
       {calendar.data === undefined ? null : <AdherenceText entries={calendar.data.items} />}
-      {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+      {blockingError(calendar) !== null ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {mutationError ? <ApiErrorBanner error={mutationError} /> : null}
       {calendar.isPending ? <ActivityIndicator accessibilityLabel={t('common.loading')} /> : null}
       {week.days.map((date) => (

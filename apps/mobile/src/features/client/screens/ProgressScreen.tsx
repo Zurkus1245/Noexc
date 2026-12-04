@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text } from '@noexcuse/ui';
 import { BODY_MEASUREMENTS, localDateToUtcMs, type BodyEntry, type LocalDate } from '@noexcuse/contracts';
 import { bodyDeltas } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { BodyEntryRow } from '../../../shared/components/BodyEntryRow';
 import { LoadingView } from '../../../shared/components/LoadingView';
@@ -63,9 +64,9 @@ function Progress({ today }: { readonly today: LocalDate }) {
       {state.data === undefined ? null : (
         <Text tone="muted">{t(state.data.coachSeesHealthData ? 'progress.coachSees' : 'progress.coachHidden')}</Text>
       )}
-      {state.isError ? <ApiErrorBanner error={state.error} onRetry={() => void state.refetch()} /> : null}
+      {blockingError(state) !== null ? <ApiErrorBanner error={state.error} onRetry={() => void state.refetch()} /> : null}
       <Card>
-        {strength.isError ? <ApiErrorBanner error={strength.error} onRetry={() => void strength.refetch()} /> : null}
+        {blockingError(strength) !== null ? <ApiErrorBanner error={strength.error} onRetry={() => void strength.refetch()} /> : null}
         {strength.isPending ? <LoadingView /> : null}
         {strength.data === undefined ? null : (
           <StrengthPanel
@@ -86,13 +87,13 @@ function Progress({ today }: { readonly today: LocalDate }) {
         latestWeightKg={latestWeightKg}
         onClose={() => setSheetOpen(false)}
       />
-      {history.isError ? <ApiErrorBanner error={history.error} onRetry={() => void history.refetch()} /> : null}
+      {blockingError(history) !== null ? <ApiErrorBanner error={history.error} onRetry={() => void history.refetch()} /> : null}
       <RecordsCard exercises={strength.data?.exercises ?? []} onSelect={setSelectedExercise} />
       <WorkoutHistoryCard items={history.data?.items ?? []} />
       <Card variant="outline">
-        {entries.isError ? <ApiErrorBanner error={entries.error} onRetry={() => void entries.refetch()} /> : null}
+        {blockingError(entries) !== null ? <ApiErrorBanner error={entries.error} onRetry={() => void entries.refetch()} /> : null}
         {entries.isPending ? <LoadingView /> : null}
-        {entries.isSuccess && loaded.length === 0 ? <Text tone="muted">{t('progress.empty')}</Text> : null}
+        {entries.data !== undefined && loaded.length === 0 ? <Text tone="muted">{t('progress.empty')}</Text> : null}
         {remove.isError ? <ApiErrorBanner error={remove.error} /> : null}
         {loaded.map((entry, index) => (
           <View key={entry.date}>

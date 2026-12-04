@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   CLIENT_ID,
   USER_ID,
@@ -146,7 +146,7 @@ describe('WorkoutScreen', () => {
 
     await fireEvent.press(checkbox());
 
-    expect(await screen.findByText('Your coach link is unavailable. Nothing was saved.')).toBeTruthy();
+    expect(await screen.findByText('Your coach link is unavailable. The last entry was not saved; sets sent earlier are kept.')).toBeTruthy();
     expect(checkbox().props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
@@ -204,6 +204,79 @@ describe('WorkoutScreen', () => {
     await fireEvent.press(checkbox());
 
     expect(await screen.findByRole('button', { name: 'Finish workout · 1/1' })).toBeTruthy();
+  });
+
+  it('keeps the screen, and an unsent set with its retry, when the log cannot be refetched', async () => {
+    let online = true;
+    stubFetch((request) => {
+      if (!online) throw new TypeError('Network request failed');
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { body: savedSet(request) };
+      return { body: log({ workout: { key: WORKOUT_KEY, title: 'Leg day', exercises: [exercise({ sets: 2 })] } }) };
+    });
+    const { queryClient } = await renderWithApi(<WorkoutScreen />);
+    await screen.findByText('Leg day');
+
+    online = false;
+    const [firstSet] = screen.getAllByRole('checkbox', { name: 'Set done' });
+    if (firstSet === undefined) throw new Error('no set row');
+    await fireEvent.press(firstSet);
+    expect(await screen.findByText('Not sent')).toBeTruthy();
+    await act(() => queryClient.refetchQueries());
+
+    expect(screen.getByText('Leg day')).toBeTruthy();
+    expect(screen.getByText('Not sent')).toBeTruthy();
+    expect(screen.getByText('Sets not sent: 1. Send them again, or they will not be in the workout.')).toBeTruthy();
+
+    online = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Not sent')).toBeNull());
+    expect(screen.queryByText(/Sets not sent/)).toBeNull();
+  });
+
+  it('names unsent sets on the finish button', async () => {
+    const logged = { id: '00000000-0000-4000-8000-000000000099', exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 100, loggedAt: '2026-11-18T11:05:00.000Z' };
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') return { status: 500, body: problem(500, 'INTERNAL') };
+      return { body: log({ sets: [logged], workout: { key: WORKOUT_KEY, title: 'Leg day', exercises: [exercise({ sets: 2 })] } }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+    await screen.findByRole('button', { name: 'Finish workout · 1/2' });
+
+    const second = screen.getAllByRole('checkbox', { name: 'Set done' })[1];
+    if (second === undefined) throw new Error('no second set row');
+    await fireEvent.press(second);
+
+    expect(await screen.findByRole('button', { name: 'Finish without unsent sets' })).toBeTruthy();
+  });
+
+  it('shows the set another device logged instead of a retry that cannot succeed', async () => {
+    const other = { id: '00000000-0000-4000-8000-000000000099', exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 6, weightKg: 90, loggedAt: '2026-11-18T11:05:00.000Z' };
+    let taken = false;
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.method === 'PUT') {
+        taken = true;
+        return { status: 409, body: problem(409, 'VERSION_CONFLICT') };
+      }
+      return { body: log({ sets: taken ? [other] : [] }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+    await screen.findByText('Leg day');
+
+    await fireEvent.press(checkbox());
+
+    expect(await screen.findByText('This set is already logged from another device')).toBeTruthy();
+    expect(await screen.findByText('90')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText(/Sets not sent/)).toBeNull();
+  });
+
+  it('tells the client that the coach changed the plan during the workout', async () => {
+    stubFetch((request) => (request.path === '/v1/me' ? { body: profile } : { body: log({ planChangedSince: true }) }));
+    await renderWithApi(<WorkoutScreen />);
+    expect(await screen.findByText('Your coach updated the plan. This workout follows version 3.')).toBeTruthy();
   });
 
   it('completes with the report and shows the closed summary from the server', async () => {

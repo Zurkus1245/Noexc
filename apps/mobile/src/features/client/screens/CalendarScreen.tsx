@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, ScreenHeader, Text, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
@@ -26,7 +27,7 @@ import { buildableDay, isTrainingDay, loggedDates } from '../lib/own-week';
 export function CalendarScreen() {
   const me = useMe(true);
 
-  if (me.isError) {
+  if (blockingError(me) !== null) {
     return (
       <Screen>
         <ApiErrorBanner error={me.error} onRetry={() => void me.refetch()} />
@@ -71,18 +72,18 @@ function WeekCalendar({ timeZone }: WeekCalendarProps) {
             entries={entriesByDate.get(date) ?? []}
             isToday={date === today}
             isSkipped={hasCoach === false && date < today}
-            isRestDay={hasCoach === false && survey.isSuccess && !isTrainingDay(date, trainingDays)}
+            isRestDay={hasCoach === false && survey.data !== undefined && !isTrainingDay(date, trainingDays)}
           />
         ))}
       </Card>
-      {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+      {blockingError(calendar) !== null ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {calendar.isPending ? <ActivityIndicator accessibilityLabel={t('common.loading')} /> : null}
       {hasCoach === true ? (
         <Button label={t('program.openPlan')} variant="secondary" onPress={() => router.navigate('/plan')} />
       ) : null}
       {hasCoach === false ? (
         <ProgramOwnSection
-          buildDate={calendar.isSuccess ? buildableDay(days, today, loggedDates(calendar.data.items)) : null}
+          buildDate={calendar.data !== undefined ? buildableDay(days, today, loggedDates(calendar.data.items)) : null}
           trainingDayCount={trainingDays.length}
           onSelectTemplate={(templateId) => setSheet({ kind: 'template', templateId, date: null })}
         />

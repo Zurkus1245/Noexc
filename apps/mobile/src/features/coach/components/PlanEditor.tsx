@@ -2,21 +2,24 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { Button, ErrorBanner, Text, spacing } from '@noexcuse/ui';
 import { PLAN_LIMITS, type Plan } from '@noexcuse/contracts';
-import { useEffect, useState } from 'react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
+import { EditConflict } from '../../../shared/components/EditConflict';
 import { isVersionConflictError } from '../../../shared/api/api-error';
 import { t } from '../../../shared/i18n';
 import { usePutPlan } from '../hooks/useCoachPlan';
 import {
   PlanFormSchema,
   fromPlan,
+  isSameContent,
   newBlock,
   type BlockPath,
   type PlanFormOutput,
   type PlanFormValues,
 } from '../lib/plan-form';
+import { planChanges } from '../lib/plan-changes';
 import { BlockEditor } from './BlockEditor';
 
 interface PlanEditorProps {
@@ -25,7 +28,8 @@ interface PlanEditorProps {
   readonly onReload: () => void;
 }
 
-// The loaded plan is the form baseline: a save or a reload replaces the prop and the form restarts from it.
+// The loaded plan is the form baseline. A newer version replaces an untouched form; over unsaved edits it is a conflict
+// the coach resolves (EditConflict).
 export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
   const router = useRouter();
   const save = usePutPlan(clientId);
@@ -38,33 +42,65 @@ export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
   const { isDirty } = form.formState;
   const blocks = useFieldArray({ control: form.control, name: 'content.blocks' });
   const blockLimitReached = blocks.fields.length >= PLAN_LIMITS.blocksMax;
+  const baseVersion = useWatch({ control: form.control, name: 'baseVersion' });
+  // The content the edits started from, to tell what a newer version changed.
+  const base = useRef(plan);
+  const outdated = isDirty && !save.isPending && plan.version !== baseVersion;
   const isSaved = save.isSuccess && !isDirty;
   const hasWorkouts = plan.content.blocks.some((block) => block.workouts.length > 0);
 
-  // Keyed by version: a refetch with the same version must not wipe the user's unsaved edits.
+  const startFrom = (next: Plan) => {
+    base.current = next;
+    reset(fromPlan(next));
+  };
+
+  // Keyed by version: a refetch of the same version changes nothing, and a newer one never wipes unsaved edits.
+  // A save whose answer was lost comes back as a newer version equal to the draft: that is no conflict.
   useEffect(() => {
-    reset(fromPlan(plan));
-  }, [plan.version, reset]);
+    if (!isDirty || isSameContent(form.getValues(), plan)) startFrom(plan);
+  }, [plan.version, isDirty, reset]);
 
   const submit = form.handleSubmit(
     (body) => {
       setShowCheckFields(false);
-      save.mutate(body);
+      save.mutate(body, {
+        onSuccess: startFrom,
+        // Loads the version that won, so the choice between the two can be shown.
+        onError: (error) => {
+          if (isVersionConflictError(error)) onReload();
+        },
+      });
     },
     () => setShowCheckFields(true),
   );
 
-  const reload = () => {
-    save.reset();
-    onReload();
+  const keepMine = () => {
+    form.setValue('baseVersion', plan.version);
+    void submit();
   };
+
+  const takeCurrent = () => {
+    save.reset();
+    startFrom(plan);
+  };
+
+  const conflicted = save.isError && isVersionConflictError(save.error);
 
   return (
     <>
       {showCheckFields ? <ErrorBanner message={t('plan.checkFields')} /> : null}
-      {save.isError ? <ApiErrorBanner error={save.error} /> : null}
-      {save.isError && isVersionConflictError(save.error) ? (
-        <Button label={t('plan.reload')} variant="secondary" onPress={reload} />
+      {save.isError && !outdated ? <ApiErrorBanner error={save.error} /> : null}
+      {/* The winning version is not loaded yet, for example because the network dropped after the conflict. */}
+      {conflicted && !outdated ? <Button label={t('plan.reload')} variant="secondary" onPress={onReload} /> : null}
+      {outdated ? (
+        <EditConflict
+          baseVersion={baseVersion}
+          currentVersion={plan.version}
+          changes={planChanges(base.current.content, plan.content)}
+          saving={save.isPending}
+          onKeepMine={keepMine}
+          onTakeCurrent={takeCurrent}
+        />
       ) : null}
       {blocks.fields.length === 0 ? <Text tone="muted">{t('plan.empty')}</Text> : null}
       {blocks.fields.map((block, index) => (
@@ -85,7 +121,7 @@ export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
         <Button
           label={t('plan.save')}
           loading={save.isPending}
-          disabled={!isDirty}
+          disabled={!isDirty || outdated}
           onPress={() => void submit()}
         />
         {isSaved ? (

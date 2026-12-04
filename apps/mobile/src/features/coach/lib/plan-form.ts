@@ -113,6 +113,12 @@ export const fromPlan = (plan: Plan): PlanFormValues => ({
   content: fromPlanContent(plan.content),
 });
 
+// Both sides are parsed by the contract schema, so equal content has equal key order.
+export const isSameContent = (values: PlanFormValues, plan: Plan): boolean => {
+  const draft = PlanFormSchema.safeParse(values);
+  return draft.success && JSON.stringify(draft.data.content) === JSON.stringify(plan.content);
+};
+
 export const newBlock = (): BlockFormValues => ({ key: randomUUID(), title: '', workouts: [] });
 
 export const newWorkout = (): WorkoutFormValues => ({ key: randomUUID(), title: '', exercises: [] });

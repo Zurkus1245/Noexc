@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Meter, Text, spacing } from '@noexcuse/ui';
 import type { LocalDate } from '@noexcuse/contracts';
 import { dayIntakeKcal } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { formatNumber } from '../../../shared/format/number';
@@ -16,7 +17,7 @@ export function FoodCard({ today }: { readonly today: LocalDate }) {
   const router = useRouter();
   const nutrition = useMyNutrition({ from: today, to: today });
 
-  if (nutrition.isError) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
+  if (blockingError(nutrition) !== null) return <ApiErrorBanner error={nutrition.error} onRetry={() => void nutrition.refetch()} />;
   if (nutrition.data === undefined) return null;
   const { entries, days } = nutrition.data;
   const eaten = dayIntakeKcal(entries, days.find((day) => day.date === today)?.kcal ?? null);
@@ -43,7 +44,7 @@ export function WeightCard({ today }: { readonly today: LocalDate }) {
   const body = useBodyEntries();
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  if (body.isError) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
+  if (blockingError(body) !== null) return <ApiErrorBanner error={body.error} onRetry={() => void body.refetch()} />;
   if (body.data === undefined) return null;
   // Entries come newest first; the latest one with a weight is the current weight.
   const entries = body.data.pages.flatMap((page) => page.items);

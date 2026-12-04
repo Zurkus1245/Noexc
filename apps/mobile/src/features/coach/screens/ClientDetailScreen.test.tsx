@@ -98,6 +98,48 @@ describe('ClientDetailScreen', () => {
     expect(screen.queryByText(PAUSE_LABEL)).toBeNull();
   });
 
+  it('keeps the edited nutrition target on a conflict until the coach chooses', async () => {
+    const target = (version: number, kcal: number) => ({
+      linkId: USER_ID,
+      clientId: CLIENT_ID,
+      version,
+      updatedAt: CREATED_AT,
+      content: { kcal, proteinG: 150, fatG: 70, carbsG: 200, text: null },
+      minKcalWarning: null,
+    });
+    let stored = target(1, 2000);
+    const requests = stubFetch((request) => {
+      if (request.path === BODY_PATH) return { body: bodyPage(null) };
+      if (request.method === 'PUT') {
+        const { baseVersion, content } = request.body as { baseVersion: number; content: { kcal: number } };
+        if (baseVersion === 1) {
+          stored = target(2, 2200);
+          return { status: 409, body: problem(409, 'VERSION_CONFLICT') };
+        }
+        stored = target(3, content.kcal);
+        return { body: stored };
+      }
+      if (request.path.endsWith('/nutrition')) return { body: { target: stored, days: [], entries: [] } };
+      return { body: detail('active') };
+    });
+    await renderWithApi(<ClientDetailScreen />);
+    fireEvent.press(await screen.findByText('Nutrition'));
+
+    fireEvent.changeText(await screen.findByDisplayValue('2000'), '2500');
+    await screen.findByDisplayValue('2500');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('There is a newer version')).toBeTruthy();
+    expect(screen.getByDisplayValue('2500')).toBeTruthy();
+    expect(screen.getByText(/2200/)).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Save my version' }));
+
+    await waitFor(() => expect(screen.queryByText('There is a newer version')).toBeNull());
+    expect(screen.getByDisplayValue('2500')).toBeTruthy();
+    expect(requests.filter((request) => request.method === 'PUT').map((request) => (request.body as { baseVersion: number }).baseVersion)).toEqual([1, 2]);
+  });
+
   it('ends the link only after the coach confirms the unlink dialog', async () => {
     const requests = stubClient({ status: 'active' });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

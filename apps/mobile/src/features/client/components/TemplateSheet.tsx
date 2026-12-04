@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Icon, Sheet, Text, colors, spacing } from '@noexcuse/ui';
 import type { LocalDate } from '@noexcuse/contracts';
 import { fillableWeekStart, layOutTemplate, startOfWeek, templateMinutes, type ProgramTemplate } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t, tPlural } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
@@ -46,11 +47,11 @@ export function TemplateSheet({ template, date, trainingDays, today, onBack, onC
   const locked = loggedDates(entries);
   const unlogged = ownUnloggedDates(entries);
   const layout =
-    calendar.isSuccess && trainingDays.length > 0
+    calendar.data !== undefined && trainingDays.length > 0
       ? layOutTemplate({ template, trainingDays, weekStart, today, lockedDates: locked })
       : [];
   const replaced = layout.filter((assignment) => unlogged.has(assignment.date)).length;
-  const busy = schedule.isPending || !calendar.isSuccess;
+  const busy = schedule.isPending || calendar.data === undefined;
   const dayWorkout = template.workouts[dayIndex];
   const nextWeek = weekStart > startOfWeek(today);
 
@@ -60,7 +61,7 @@ export function TemplateSheet({ template, date, trainingDays, today, onBack, onC
     schedule.mutate(scheduleRequest(template, [{ date, workoutKey: dayWorkout.key }], entryIds), { onSuccess: onClose });
   };
 
-  const layoutText = layoutSummary(template, layout, trainingDays, calendar.isSuccess);
+  const layoutText = layoutSummary(template, layout, trainingDays, calendar.data !== undefined);
   const selectable = date !== null && template.workouts.length > 1;
   const dayLabel =
     date === null || dayWorkout === undefined
@@ -112,7 +113,7 @@ export function TemplateSheet({ template, date, trainingDays, today, onBack, onC
           </Text>
         ) : null}
       </Card>
-      {calendar.isError ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
+      {blockingError(calendar) !== null ? <ApiErrorBanner error={calendar.error} onRetry={() => void calendar.refetch()} /> : null}
       {schedule.isError ? <ApiErrorBanner error={schedule.error} /> : null}
       <Button label={t('ownWeek.applyWeek')} disabled={busy || layout.length === 0} loading={schedule.isPending} onPress={applyWeek} />
       {date === null || dayWorkout === undefined ? null : (

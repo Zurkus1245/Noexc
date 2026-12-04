@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { CLIENT_ID, CREATED_AT, problem, renderWithApi, signInTestSession, stubFetch } from '../../../shared/test/api-harness';
 import { PlanScreen } from './PlanScreen';
 
@@ -119,25 +119,109 @@ describe('PlanScreen', () => {
     expect(requests.some((request) => request.method === 'PUT')).toBe(false);
   });
 
-  it('shows the conflict message and reloads the plan on VERSION_CONFLICT', async () => {
-    const requests = stubFetch((request) =>
-      request.method === 'PUT' ? { status: 409, body: problem(409, 'VERSION_CONFLICT') } : { body: plan(PLAN_VERSION) },
-    );
-    await renderWithApi(<PlanScreen />);
+  // The other device saved version 4 while this screen still edits version 3.
+  const conflictOnFirstSave = () => {
+    let conflicted = false;
+    return stubFetch((request) => {
+      if (request.method !== 'PUT') return { body: conflicted ? plan(PLAN_VERSION + 1, 'Theirs') : plan(PLAN_VERSION) };
+      if (conflicted) return { body: plan(PLAN_VERSION + 2, 'Mine') };
+      conflicted = true;
+      return { status: 409, body: problem(409, 'VERSION_CONFLICT') };
+    });
+  };
 
+  const saveIntoConflict = async () => {
+    await renderWithApi(<PlanScreen />);
     await screen.findByText('Version 3');
-    await editBlockTitle('Base 2');
+    await editBlockTitle('Mine');
+    fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
+    expect(await screen.findByText('There is a newer version')).toBeTruthy();
+  };
+
+  it('keeps the draft on a conflict, shows what changed and saves over it only when asked', async () => {
+    const requests = conflictOnFirstSave();
+    await saveIntoConflict();
+
+    expect(screen.getByLabelText(BLOCK_TITLE_LABEL).props.value).toBe('Mine');
+    expect(screen.getByText('Changed: Theirs')).toBeTruthy();
+    expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeDisabled();
+    expect(requests.filter((request) => request.method === 'PUT')).toHaveLength(1);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Save my version' }));
+
+    expect(await screen.findByText('Saved · version 5')).toBeTruthy();
+    const puts = requests.filter((request) => request.method === 'PUT');
+    expect(puts[1]?.body).toMatchObject({ baseVersion: PLAN_VERSION + 1, content: { blocks: [{ title: 'Mine' }] } });
+    expect(screen.queryByText('There is a newer version')).toBeNull();
+  });
+
+  it('takes the newer version when the coach drops the draft', async () => {
+    const requests = conflictOnFirstSave();
+    await saveIntoConflict();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Take version 4' }));
+
+    await waitFor(() => expect(screen.getByLabelText(BLOCK_TITLE_LABEL).props.value).toBe('Theirs'));
+    expect(screen.queryByText('There is a newer version')).toBeNull();
+    expect(requests.filter((request) => request.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('offers to reload when the newer version could not be loaded after the conflict', async () => {
+    let conflicted = false;
+    stubFetch((request) => {
+      if (request.method === 'PUT') {
+        conflicted = true;
+        return { status: 409, body: problem(409, 'VERSION_CONFLICT') };
+      }
+      if (conflicted) throw new TypeError('Network request failed');
+      return { body: plan(PLAN_VERSION) };
+    });
+    await renderWithApi(<PlanScreen />);
+    await screen.findByText('Version 3');
+    await editBlockTitle('Mine');
     fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
 
     expect(await screen.findByText(VERSION_CONFLICT_MESSAGE)).toBeTruthy();
-    const getsBefore = requests.filter((request) => request.method === 'GET' && request.path === PLAN_PATH).length;
-    fireEvent.press(screen.getByRole('button', { name: 'Reload plan' }));
+    expect(screen.getByRole('button', { name: 'Reload plan' })).toBeTruthy();
+    expect(screen.getByLabelText(BLOCK_TITLE_LABEL).props.value).toBe('Mine');
+  });
 
-    await waitFor(() =>
-      expect(requests.filter((request) => request.method === 'GET' && request.path === PLAN_PATH).length).toBe(
-        getsBefore + 1,
-      ),
-    );
+  it('keeps unsaved edits when a background refetch fails or brings a newer version', async () => {
+    let answer: 'base' | 'offline' | 'newer' | 'same-as-draft' = 'base';
+    stubFetch(() => {
+      if (answer === 'offline') throw new TypeError('Network request failed');
+      if (answer === 'newer') return { body: plan(PLAN_VERSION + 1, 'Theirs') };
+      return { body: answer === 'base' ? plan(PLAN_VERSION) : plan(PLAN_VERSION + 2, 'Mine') };
+    });
+    const { queryClient } = await renderWithApi(<PlanScreen />);
+    await screen.findByText('Version 3');
+    await editBlockTitle('Mine');
+
+    answer = 'offline';
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByLabelText(BLOCK_TITLE_LABEL).props.value).toBe('Mine');
+
+    answer = 'newer';
+    await act(() => queryClient.refetchQueries());
+    expect(await screen.findByText('There is a newer version')).toBeTruthy();
+    expect(screen.getByLabelText(BLOCK_TITLE_LABEL).props.value).toBe('Mine');
+
+    // Our own save whose answer was lost: the same content under a newer number is not a conflict.
+    answer = 'same-as-draft';
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(screen.queryByText('There is a newer version')).toBeNull());
+    expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeDisabled();
+  });
+
+  it('closes the plan when the server refuses it, even with a plan already loaded', async () => {
+    let unlinked = false;
+    stubFetch(() => (unlinked ? { status: 404, body: problem(404, 'NOT_FOUND') } : { body: plan(PLAN_VERSION) }));
+    const { queryClient } = await renderWithApi(<PlanScreen />);
+    await screen.findByText('Version 3');
+
+    unlinked = true;
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(screen.queryByText('Version 3')).toBeNull());
   });
 
   it('steps sets, reps and weight with the steppers and saves the stepped values', async () => {

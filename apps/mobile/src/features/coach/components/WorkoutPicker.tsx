@@ -3,6 +3,7 @@ import type { LocalDate } from '@noexcuse/contracts';
 import { randomUUID } from 'expo-crypto';
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
 import { useCreateCalendarEntry } from '../hooks/useCoachCalendar';
@@ -42,7 +43,7 @@ export function WorkoutPicker({ clientId, date, onDone }: WorkoutPickerProps) {
   return (
     <View style={styles.panel}>
       <Text variant="label">{t('coachCalendar.pickWorkout')}</Text>
-      {plan.isError ? <ApiErrorBanner error={plan.error} onRetry={() => void plan.refetch()} /> : null}
+      {blockingError(plan) !== null ? <ApiErrorBanner error={plan.error} onRetry={() => void plan.refetch()} /> : null}
       {create.isError ? <ApiErrorBanner error={create.error} /> : null}
       {workouts?.length === 0 ? <Text tone="muted">{t('coachCalendar.noWorkouts')}</Text> : null}
       {workouts?.map((workout) => (

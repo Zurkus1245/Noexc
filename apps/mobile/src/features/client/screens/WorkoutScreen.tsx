@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, ErrorBanner, Meter, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
 import type { Exercise, LocalDate, WorkoutLog } from '@noexcuse/contracts';
 import { todayInTimeZone } from '@noexcuse/domain';
+import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { formatNumber } from '../../../shared/format/number';
@@ -17,7 +18,7 @@ import { WorkoutSummary } from '../components/WorkoutSummary';
 import { recordOf, recordsRange } from '../lib/strength';
 import { suggestedWeight } from '../lib/set-form';
 import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
-import { useCompleteWorkout, useWorkoutLog } from '../hooks/useWorkoutLog';
+import { useCompleteWorkout, useUnsentSets, useWorkoutLog } from '../hooks/useWorkoutLog';
 import { useStrengthSeries } from '../hooks/useWorkoutHistory';
 
 interface RestState {
@@ -31,7 +32,7 @@ export function WorkoutScreen() {
   const me = useMe(true);
   const log = useWorkoutLog(logId);
 
-  const failed = me.error ?? log.error;
+  const failed = blockingError(me) ?? blockingError(log);
   if (failed !== null) {
     return (
       <Screen>
@@ -58,6 +59,7 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   const [reporting, setReporting] = useState(false);
   const [linkLost, setLinkLost] = useState(false);
   const complete = useCompleteWorkout(log.id);
+  const unsent = useUnsentSets(log);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // The summary appears at the top while the client is at the report, below the last exercise.
   const showSummary = () => scroll.current?.scrollTo({ y: 0 });
@@ -100,6 +102,9 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
           </Text>
           <Meter value={done / planned} accessibilityLabel={progressText} />
         </View>
+        {log.planChangedSince && log.linkId !== null && log.status === 'in_progress' ? (
+          <Text tone="muted">{t('workout.planUpdated', { version: String(log.planVersion) })}</Text>
+        ) : null}
         {linkLost ? <ErrorBanner message={t(log.linkId === null ? 'workout.ownUnavailable' : 'workout.linkUnavailable')} /> : null}
         {editable && rest !== null ? <RestTimer key={rest.run} seconds={rest.seconds} onDone={endRest} /> : null}
         {log.status === 'completed' ? <WorkoutSummary log={log} /> : null}
@@ -139,17 +144,18 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
           );
         })}
         {complete.isError ? <ApiErrorBanner error={complete.error} /> : null}
+        {editable && unsent.failed > 0 ? <ErrorBanner message={t('workout.unsent', { count: String(unsent.failed) })} /> : null}
         {editable && !reporting ? (
           <Button
-            label={done === 0 ? t('workout.finishEmpty') : t('workout.finishAction', { done: String(done), planned: String(planned) })}
-            disabled={done === 0}
+            label={finishLabel(done, planned, unsent.failed)}
+            disabled={done === 0 || unsent.sending}
             onPress={() => setReporting(true)}
           />
         ) : null}
         {editable && reporting ? (
           <ReportForm
             forCoach={log.linkId !== null}
-            submitting={complete.isPending}
+            submitting={complete.isPending || unsent.sending}
             onSubmit={(report) => complete.mutate(report, { onSuccess: showSummary, onError: onWriteError })}
           />
         ) : null}
@@ -157,6 +163,12 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
     </Screen>
   );
 }
+
+const finishLabel = (done: number, planned: number, failed: number): string => {
+  if (done === 0) return t('workout.finishEmpty');
+  if (failed > 0) return t('workout.finishWithoutUnsent');
+  return t('workout.finishAction', { done: String(done), planned: String(planned) });
+};
 
 const styles = StyleSheet.create({
   content: { gap: spacing.lg, paddingBottom: spacing.xl },

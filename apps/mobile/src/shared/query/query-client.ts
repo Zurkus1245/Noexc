@@ -4,7 +4,12 @@ import { AppState, type AppStateStatus } from 'react-native';
 const QUERY_RETRY_COUNT = 1;
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: QUERY_RETRY_COUNT } },
+  defaultOptions: {
+    // 'always': without network a request fails with an explicit error. The default pauses it in the browser, and a
+    // paused write looks like one still being saved (CLAUDE.md §6).
+    queries: { retry: QUERY_RETRY_COUNT, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
 });
 
 // Refetch stale server data when the app returns to the foreground (no realtime in MVP).
