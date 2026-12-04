@@ -1,6 +1,7 @@
 # 0006 Offline tiers: MVP is online-only (T0)
 
-Status: accepted (founder approval, 2026-11-23). Confirms CLAUDE.md §6; changes no rule and adds no dependency.
+Status: accepted (founder approval, 2026-11-23). Amended 2026-12-04: the founder approved T2 for the client's workout facts
+without waiting for beta data (ADR 0015); the T1 and T2 ADRs are still to be written. Original decision: confirms CLAUDE.md §6; changes no rule and adds no dependency.
 
 ## Context
 CLAUDE.md §6 forbids offline writes in the MVP: offline is an explicit error, never a fake "saved". The founder asked how
