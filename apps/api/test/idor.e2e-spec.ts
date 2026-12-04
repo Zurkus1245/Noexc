@@ -7,7 +7,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ALL_REQUIRED_CONSENTS, type Actor, createInvite, linkBetween, redeem, signIn } from './coaching-helpers';
 import { planWith } from './plan-helpers';
-import { createTestApp, localPublicJwk, resetDatabase, tokenFor } from './support';
+import { createTestApp, localPublicJwk, resetDatabase, resetRateLimits, tokenFor } from './support';
 
 // Authorization matrix: every route the controllers register, every relevant actor and resource id.
 // Foreign and nonexistent resources must answer identically (404 NOT_FOUND, same body modulo requestId).
@@ -188,6 +188,11 @@ function call(app: INestApplication, caller: Caller, req: Req): request.Test {
   const test = request(app.getHttpServer())[req.method](req.path);
   if (caller.auth !== undefined) test.set('Authorization', caller.auth);
   return req.body === undefined ? test : test.send(req.body);
+}
+
+// Only a successful write changes the world; a refused one that did would fail the rows after it.
+function leavesWorldIntact(req: Req, res: request.Response): boolean {
+  return req.method === 'get' || res.status >= 400;
 }
 
 function expectOutcome(res: request.Response, outcome: Outcome): void {
@@ -1168,6 +1173,8 @@ function ownPlanRows(): OwnRow[] {
 
 describe('IDOR and authorization matrix', () => {
   let app: INestApplication;
+  // Building a world takes about thirty requests, so a matrix row hands it on to the next row when it changed nothing.
+  let worldIntact = false;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -1178,20 +1185,27 @@ describe('IDOR and authorization matrix', () => {
   });
 
   beforeEach(async () => {
-    await resetDatabase(app);
+    await (worldIntact ? resetRateLimits(app) : resetDatabase(app));
   });
 
   describe('endpoints independent of link state', () => {
     let w: World;
 
     beforeEach(async () => {
-      w = await buildWorld(app, 'active');
+      if (!worldIntact) w = await buildWorld(app, 'active');
+      worldIntact = false;
     }, 30_000);
 
+    afterAll(() => {
+      worldIntact = false;
+    });
+
     it.each([...surveyRows(), ...identityRows, ...inviteRows, ...clientLinkRows, ...authRows])('$caller: $label', async (row) => {
-      const res = await call(app, callerOf(w, row.caller), row.req(w));
+      const req = row.req(w);
+      const res = await call(app, callerOf(w, row.caller), req);
       expectOutcome(res, resolve(row.want, 'active'));
       if (res.status < 300) row.verify?.(res, { w, state: 'active', caller: row.caller });
+      worldIntact = leavesWorldIntact(req, res);
     });
   });
 
@@ -1199,8 +1213,13 @@ describe('IDOR and authorization matrix', () => {
     let w: World;
 
     beforeEach(async () => {
-      w = await buildWorld(app, state);
+      if (!worldIntact) w = await buildWorld(app, state);
+      worldIntact = false;
     }, 30_000);
+
+    afterAll(() => {
+      worldIntact = false;
+    });
 
     const rows: Row[] = [
       ...coachListRows,
@@ -1283,9 +1302,11 @@ describe('IDOR and authorization matrix', () => {
     ];
 
     it.each(rows)('$caller: $label', async (row) => {
-      const res = await call(app, callerOf(w, row.caller), row.req(w));
+      const req = row.req(w);
+      const res = await call(app, callerOf(w, row.caller), req);
       expectOutcome(res, resolve(row.want, state));
       if (res.status < 300) row.verify?.(res, { w, state, caller: row.caller });
+      worldIntact = leavesWorldIntact(req, res);
     });
 
     it('answers a foreign or unknown id with the same body as the other 404', async () => {
@@ -1529,13 +1550,20 @@ describe('IDOR and authorization matrix', () => {
     let w: OwnWorld;
 
     beforeEach(async () => {
-      w = await buildOwnWorld(app);
+      if (!worldIntact) w = await buildOwnWorld(app);
+      worldIntact = false;
     }, 30_000);
 
+    afterAll(() => {
+      worldIntact = false;
+    });
+
     it.each(ownPlanRows())('$caller: $label', async (row) => {
-      const res = await call(app, callerOf(w, row.caller), row.req(w));
+      const req = row.req(w);
+      const res = await call(app, callerOf(w, row.caller), req);
       expectOutcome(res, resolve(row.want, 'active'));
       if (res.status < 300) row.verify?.(res, { w, caller: row.caller });
+      worldIntact = leavesWorldIntact(req, res);
     });
   });
 

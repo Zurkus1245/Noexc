@@ -53,14 +53,24 @@ export async function tokenFor(app: INestApplication, subject: string): Promise<
   return response.body.accessToken as string;
 }
 
-// Only the test schema is ever truncated: the guard refuses to run against any other schema.
 export async function resetDatabase(app: INestApplication): Promise<void> {
+  const prisma = await testPrisma(app);
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User" RESTART IDENTITY CASCADE`,
+  );
+}
+
+// For tests that share seeded data: each still starts with unused rate limits.
+export async function resetRateLimits(app: INestApplication): Promise<void> {
+  await (await testPrisma(app)).rateLimitHit.deleteMany();
+}
+
+// Only the test schema is ever cleared: the guard refuses to run against any other schema.
+async function testPrisma(app: INestApplication): Promise<PrismaService> {
   const prisma = app.get(PrismaService);
   const [current] = await prisma.$queryRaw<{ schema: string }[]>`SELECT current_schema() AS schema`;
   if (current?.schema !== TEST_DATABASE_SCHEMA) {
     throw new Error(`Refusing to reset schema "${current?.schema ?? 'unknown'}" outside the test schema`);
   }
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User" RESTART IDENTITY CASCADE`,
-  );
+  return prisma;
 }
