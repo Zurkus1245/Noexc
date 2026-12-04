@@ -15,7 +15,7 @@ import { useWorkoutStart } from '../hooks/useWorkoutStart';
 import { groupByDate } from '../lib/week-strip';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { useHasCoach } from '../hooks/useHasCoach';
-import { useSurvey } from '../../survey/hooks/useSurvey';
+import { useSurveySchedule } from '../../survey/hooks/useSurvey';
 import { OwnWeekSheet, type OwnSheet } from '../components/OwnWeekSheet';
 import { ProgramOwnSection } from '../components/ProgramOwnSection';
 import { WeekDayRow } from '../components/WeekDayRow';
@@ -48,7 +48,7 @@ function WeekCalendar({ timeZone }: WeekCalendarProps) {
   const { weekStart, days, today, prev, next } = useWeekNavigation(timeZone);
   const calendar = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
   const hasCoach = useHasCoach();
-  const survey = useSurvey(true);
+  const survey = useSurveySchedule(true);
   const [sheet, setSheet] = useState<OwnSheet | null>(null);
   const trainingDays = survey.data?.trainingDays ?? [];
 

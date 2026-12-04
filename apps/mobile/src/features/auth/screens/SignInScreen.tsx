@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, ErrorBanner, Screen, Sheet, Text, Wordmark, spacing } from '@noexcuse/ui';
 import { isDevLoginEnabled } from '../../../config/env';
 import { t } from '../../../shared/i18n';
-import { clearStoredToken, useSession } from '../../../shared/session/session-store';
+import { clearStoredSession, useSession } from '../../../shared/session/session-store';
 import { DevLoginForm } from '../components/DevLoginForm';
 
 export function SignInScreen() {
@@ -25,7 +25,7 @@ export function SignInScreen() {
           <ErrorBanner
             message={t('session.signOutFailed')}
             retryLabel={t('common.retry')}
-            onRetry={() => void clearStoredToken()}
+            onRetry={() => void clearStoredSession()}
           />
         ) : null}
         {isDevLoginEnabled() ? <DevLogin /> : <Text tone="muted">{t('auth.unavailable')}</Text>}

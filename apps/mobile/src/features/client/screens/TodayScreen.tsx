@@ -10,7 +10,7 @@ import { useWeekNavigation } from '../../../shared/hooks/useWeekNavigation';
 import { t } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
-import { useSurvey } from '../../survey/hooks/useSurvey';
+import { useSurveySchedule } from '../../survey/hooks/useSurvey';
 import { DayWorkoutCard } from '../components/DayWorkoutCard';
 import { LinksPending } from '../components/LinksPending';
 import { FoodCard, WeightCard } from '../components/TodaySummaryCards';
@@ -54,7 +54,7 @@ function Today({ timeZone, name, showStreak }: TodayProps) {
   const calendar = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
   const hasCoach = useHasCoach();
   const streak = useStreak(showStreak);
-  const survey = useSurvey(true);
+  const survey = useSurveySchedule(true);
   // The coach may schedule or move a workout while the app is elsewhere: each focus refetches.
   useFocusEffect(
     useCallback(() => {

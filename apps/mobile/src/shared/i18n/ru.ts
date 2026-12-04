@@ -57,7 +57,7 @@ export const ru: Record<MessageKey, string> = {
   'account.exportHint': 'Экспорт содержит ваши личные данные и записи о здоровье.',
   'account.deleteAccount': 'Удалить аккаунт',
   'account.unsupportedRole': 'Эта версия приложения не поддерживает ваш аккаунт. Обновите приложение.',
-  'connection.stale': 'Сервер не отвечает. На экране данные последней загрузки.',
+  'connection.stale': 'Сервер не отвечает. На экране данные на {time}.',
   'conflict.title': 'Есть версия новее',
   'conflict.body': 'Сейчас сохранена версия {current}, вы правили версию {base}. Ваши правки остались на экране. Что изменилось в версии {current}:',
   'conflict.added': 'Добавлено: {name}',

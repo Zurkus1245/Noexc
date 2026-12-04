@@ -55,7 +55,7 @@ export const en = {
   'account.exportHint': 'The export contains your personal and health-related records.',
   'account.deleteAccount': 'Delete account',
   'account.unsupportedRole': 'This app version does not support your account. Update the app.',
-  'connection.stale': 'The server is not responding. You see the data from the last load.',
+  'connection.stale': 'The server is not responding. You see the data as of {time}.',
   'conflict.title': 'There is a newer version',
   'conflict.body': 'Version {current} is saved now; you were editing version {base}. Your edits are still on screen. Changed in version {current}:',
   'conflict.added': 'Added: {name}',

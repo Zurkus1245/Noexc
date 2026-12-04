@@ -67,5 +67,11 @@ export const isNetworkError = (error: unknown): boolean =>
 
 export const isNotFoundError = (error: unknown): boolean => error instanceof ApiError && error.code === 'NOT_FOUND';
 
+const ACCESS_REFUSED_STATUSES: ReadonlySet<number | null> = new Set([403, 404]);
+
+// The server answered that the caller may not, or no longer, see this data.
+export const isAccessRefused = (error: unknown): boolean =>
+  error instanceof ApiError && ACCESS_REFUSED_STATUSES.has(error.status);
+
 export const isVersionConflictError = (error: unknown): boolean =>
   error instanceof ApiError && error.code === 'VERSION_CONFLICT';

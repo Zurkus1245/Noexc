@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { eraseReadCache, restoreReadCache } from '../offline/read-cache';
 import { queryClient } from '../query/query-client';
 import { tokenStorage } from './token-storage';
 
@@ -7,7 +8,7 @@ export type HydrationStatus = 'loading' | 'ready' | 'failed';
 interface SessionState {
   readonly token: string | null;
   readonly hydration: HydrationStatus;
-  // True when the stored token could not be removed after sign-out; the sign-in screen offers a retry.
+  // True when the stored token or the offline data could not be removed after sign-out; the sign-in screen offers a retry.
   readonly storedTokenNotRemoved: boolean;
 }
 
@@ -23,31 +24,31 @@ export const hydrateSession = async (): Promise<void> => {
   useSession.setState({ hydration: 'loading' });
   try {
     const token = await tokenStorage.read();
+    // Before 'ready': the first queries take their data from the restored cache.
+    if (token !== null) await restoreReadCache();
     useSession.setState({ token, hydration: 'ready' });
   } catch {
     useSession.setState({ hydration: 'failed' });
   }
 };
 
+// Data of an earlier session, left if its sign-out was cut short, must not reach the next account.
 export const startSession = async (token: string): Promise<void> => {
+  await eraseReadCache();
   await tokenStorage.write(token);
   useSession.setState({ token });
 };
 
-// Removes the persisted token. A failure is kept in state (not thrown) because the session has already ended
+// Removes the persisted token and the offline data, each even if the other fails. A failure is kept in state (not thrown) because the session has already ended
 // in memory and the screen that started the sign-out is gone by the time the delete settles.
-export const clearStoredToken = async (): Promise<void> => {
-  try {
-    await tokenStorage.remove();
-    useSession.setState({ storedTokenNotRemoved: false });
-  } catch {
-    useSession.setState({ storedTokenNotRemoved: true });
-  }
+export const clearStoredSession = async (): Promise<void> => {
+  const results = await Promise.allSettled([tokenStorage.remove(), eraseReadCache()]);
+  useSession.setState({ storedTokenNotRemoved: results.some(({ status }) => status === 'rejected') });
 };
 
 // Memory is cleared first so no request in flight can pick up the old token; cached server data goes too.
 export const endSession = async (): Promise<void> => {
   useSession.setState({ token: null });
   queryClient.clear();
-  await clearStoredToken();
+  await clearStoredSession();
 };

@@ -7,22 +7,27 @@ const RECHECK_INTERVAL_MS = 15_000;
 
 const isStaleOnScreen = (query: Query): boolean => query.isActive() && isStaleOutcome(query.state);
 
-// True while a query on screen shows loaded data that its last refetch could not confirm. It follows real requests, so
+// Load time of the oldest data on screen that its last refetch could not confirm; null when all is confirmed. It follows real requests, so
 // it also covers a server that is down or a Wi-Fi login page, which a device network flag reports as "online".
 export const useStaleData = () => {
   const queryClient = useQueryClient();
   const cache = queryClient.getQueryCache();
-  const stale = useSyncExternalStore(
+  const staleSince = useSyncExternalStore(
     useCallback((onChange: () => void) => cache.subscribe(onChange), [cache]),
-    () => cache.getAll().some(isStaleOnScreen),
+    () =>
+      cache
+        .getAll()
+        .filter(isStaleOnScreen)
+        .reduce<number | null>((oldest, { state }) => Math.min(oldest ?? state.dataUpdatedAt, state.dataUpdatedAt), null),
   );
   const recheck = useCallback(() => void queryClient.refetchQueries({ predicate: isStaleOnScreen }), [queryClient]);
 
+  const stale = staleSince !== null;
   useEffect(() => {
     if (!stale) return;
     const timer = setInterval(recheck, RECHECK_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [stale, recheck]);
 
-  return { stale, recheck };
+  return { staleSince, recheck };
 };

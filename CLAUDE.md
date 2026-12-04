@@ -75,7 +75,7 @@ Dependency direction: apps → packages; packages never import apps; `domain` im
 - Mutations: client-generated UUIDs; `Idempotency-Key` on non-safe POSTs (24h).
 - Time: timestamps UTC ISO-8601; workout date `YYYY-MM-DD` in user TZ; TZ stored on user.
 - No realtime in MVP: refetch on focus/pull + push. Offline writes: only the client's own workout facts (start, sets,
-  completion) through the outbox of ADR 0006 T2 (approved 2026-12-04, not built; its ADR comes first). Everything else
+  completion) through the outbox of ADR 0016 (T2, approved 2026-12-04, not built). Everything else
   offline = explicit error. Never fake "saved": saved means a server 2xx.
 - Mobile never talks to DB/storage directly except via presigned URLs issued by API.
 
@@ -145,13 +145,15 @@ Rules above stay binding; this section says what exists.
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,
   WeekStrip, Sheet, LineChart; liquid glass); developer sign-in behind a link in development builds only; browser preview for development (ADR 0012); token in SecureStore (memory on web); dark theme only (ADR 0007);
-  loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015).
+  loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015);
+  a client opens Today, the program and the calendar without network from an encrypted SQLite cache (ADR 0016 T1:
+  `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
-  workout (FR-WORK-005), offline read cache and workout outbox (ADR 0006 T1/T2; order of work: `docs/backlog.md`),
+  workout (FR-WORK-005), workout outbox (ADR 0016 T2; order of work: `docs/backlog.md`),
   Apple / Google / email sign-in, barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
   web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).

@@ -2,7 +2,7 @@ import { ApiError } from '@noexcuse/api-client';
 import type { Role, User } from '@noexcuse/contracts';
 import { useConsents } from '../../consent/hooks/useConsentActions';
 import { hasPendingRequiredConsent } from '../../consent/lib/required-consents';
-import { useSurvey } from '../../survey/hooks/useSurvey';
+import { useSurveySchedule } from '../../survey/hooks/useSurvey';
 import { blockingError } from '../../../shared/api/api-error';
 import { useSession } from '../../../shared/session/session-store';
 import { useMe } from './useMe';
@@ -26,7 +26,7 @@ export const useAccountGate = (): AccountGate => {
   const role = user?.role === 'coach' || user?.role === 'client' ? user.role : null;
   const consents = useConsents(signedIn && role !== null);
   const consentsCurrent = consents.data !== undefined && role !== null && !hasPendingRequiredConsent(consents.data, role);
-  const survey = useSurvey(signedIn && role === 'client' && consentsCurrent);
+  const survey = useSurveySchedule(signedIn && role === 'client' && consentsCurrent);
 
   if (!signedIn) return { status: 'signed-out' };
   if (blockingError(me) !== null) {

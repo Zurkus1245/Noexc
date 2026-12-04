@@ -1,7 +1,8 @@
 # 0016 Offline read cache (T1) and workout outbox (T2)
 
-Status: **proposed**, 2026-12-04. The founder approved offline recording of client workouts (ADR 0015, CLAUDE.md §6).
-This ADR says how; it needs approval for one new dependency (`expo-sqlite`) and decisions D1 and D2 of `docs/backlog.md`.
+Status: accepted (founder approval, 2026-12-04), including `expo-sqlite` and D1 = 72 h. D2 (lawyer) is open and blocks release.
+T1 (sections 1, 2 and the cache column of 6) is implemented; T2 is not.
+Offline recording itself was approved in ADR 0015 (CLAUDE.md §6); this ADR says how.
 It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-local-db.md` where they differ.
 
 ## Context
@@ -17,26 +18,25 @@ It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-l
 - **`expo-sqlite`** (Expo SDK 58) with SQLCipher, for both the cache and the outbox. MMKV for T1 plus SQLite for T2 was
   rejected: two stores, two keys and two purge paths. Realm, WatermelonDB and sync engines were rejected in ADR 0015.
 - The key is 256 random bits (`expo-crypto`) in SecureStore, readable only on this device. Deleting the key makes the file
-  unreadable, also in a cloud backup. A file that the key does not open is deleted and created anew; a new file always gets a
-  new key, because the iOS Keychain can survive an uninstall.
+  unreadable, also in a cloud backup. A file that the key does not open is deleted and created anew.
 - SQLCipher can be missing without an error (Expo Go, a build without the plugin option). The app checks
   `PRAGMA cipher_version` first; without it nothing is stored and the app behaves as T0. Never an unencrypted file.
 - One connection, one writer queue. `withExclusiveTransactionAsync` is not used: it opens a new connection, on which the key
   pragma was not run.
 - Browser preview: no storage, T0 (as with the token, ADR 0012).
-- Every row carries the user id. Schema version in `PRAGMA user_version`, forward migrations only.
+- Outbox rows carry the user id; the cache needs none, it is erased at every end of a session and before a new one. Schema version in `PRAGMA user_version`, forward migrations only.
 
 ### 2. T1: what opens without network
 | Cached | Not cached |
 |---|---|
-| Profile, consents, "survey is filled" (a flag, not its answers), links | Survey answers, nutrition, body entries, coach's nutrition target |
-| Plans, calendar from last week to next week | History, records, strength, streak |
+| Profile, consents, links, training days from the survey | The other survey answers, nutrition, body entries, coach's nutrition target |
+| Plans, the calendar weeks opened in the last 7 days and always the next week | History, records, strength, streak |
 | The workout log in progress | Everything a coach sees about clients |
 
 - Coaches get no cache: it would put many people's health data on one phone.
-- An allow-list of query keys is written after each successful read and put back into the query client at start, validated with
-  the contract schemas. A row that does not parse is dropped. No persistence plugin: the library's per-query persister is still
-  marked experimental, and five allow-listed queries do not need it.
+- Queries that use `offlineRead` are the allow-list. They are written after each successful read and take their first data from
+  the store at start, validated with the contract schemas. A 403 or 404 deletes the stored copy. A row that does not parse is dropped. No persistence plugin: the library's per-query persister is still
+  marked experimental, and a few allow-listed queries do not need it.
 - Rows older than 7 days are deleted and not shown. `StaleDataBanner` adds the time of the data.
 - Reads always go to the network first when there is one; the cache never decides access.
 
@@ -93,9 +93,9 @@ list them; this is part of O6.
 | Event | Cache | Outbox |
 |---|---|---|
 | Sign-out by the user | Erased with the key | The app offers to send first; then warns and erases |
-| Session ended by the server (401) | Hidden until sign-in | Kept for the same account |
+| Session ended by the server (401) | Erased: signing in needs network anyway | Kept for the same account |
 | Another account signs in | Erased | Warning that names the number of unsent sets, then erased |
-| Link ended | That link's plan and calendar | Kept, see section 5 |
+| Link ended | Plans and calendar, then loaded again | Kept, see section 5 |
 | `health_data` withdrawn, account deleted | Erased with the key | Erased |
 
 Until the phone contacts the server, an ended link's plan can stay readable on it for up to 7 days. This is the client's own phone

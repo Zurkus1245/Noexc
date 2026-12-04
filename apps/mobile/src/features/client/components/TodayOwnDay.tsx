@@ -6,7 +6,7 @@ import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { weekEnd } from '../../../shared/week';
-import { useSurvey } from '../../survey/hooks/useSurvey';
+import { useSurveySchedule } from '../../survey/hooks/useSurvey';
 import { useMyCalendar } from '../hooks/useClientActions';
 import { ownWeekDates } from '../lib/own-week';
 import { groupByDate } from '../lib/week-strip';
@@ -42,7 +42,7 @@ export function TodayOwnDay({
   onMenu,
   onFill,
 }: TodayOwnDayProps) {
-  const survey = useSurvey(true);
+  const survey = useSurveySchedule(true);
   const trainingDays = survey.data?.trainingDays ?? NO_TRAINING_DAYS;
   // Late in the week no training day may be left: then the next week is the one to fill.
   const fillStart = fillableWeekStart(trainingDays, today);

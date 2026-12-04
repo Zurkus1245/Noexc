@@ -1,6 +1,14 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '@noexcuse/api-client';
-import type { LocalDate } from '@noexcuse/contracts';
+import {
+  CalendarEntriesResponseSchema,
+  ClientLinksPageSchema,
+  ClientPlansResponseSchema,
+  WorkoutLogSchema,
+  type LocalDate,
+} from '@noexcuse/contracts';
+import { z } from 'zod';
+import { offlineRead } from '../../../shared/offline/read-cache';
 
 export const linksQueryKey = ['client', 'links'] as const;
 export const calendarQueryKey = ['client', 'calendar'] as const;
@@ -15,13 +23,21 @@ export const calendarQuery = (api: ApiClient, range: CalendarRange) =>
   queryOptions({
     queryKey: [...calendarQueryKey, range.from, range.to],
     queryFn: () => api.client.getCalendar(range),
+    ...offlineRead([...calendarQueryKey, range.from, range.to], CalendarEntriesResponseSchema),
   });
 
 export const plansQuery = (api: ApiClient) =>
   queryOptions({
     queryKey: plansQueryKey,
     queryFn: () => api.client.listPlans(),
+    ...offlineRead(plansQueryKey, ClientPlansResponseSchema),
   });
+
+const StoredLinksSchema = z.object({
+  pages: z.array(ClientLinksPageSchema),
+  // The first page has no cursor; JSON turns that undefined into null.
+  pageParams: z.array(z.string().nullable().transform((cursor) => cursor ?? undefined)),
+});
 
 export const linksQuery = (api: ApiClient) =>
   infiniteQueryOptions({
@@ -29,6 +45,7 @@ export const linksQuery = (api: ApiClient) =>
     queryFn: ({ pageParam }) => api.links.listOwn({ cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    ...offlineRead(linksQueryKey, StoredLinksSchema),
   });
 
 export const workoutLogQueryKey = (logId: string) => ['client', 'workout-log', logId] as const;
@@ -37,6 +54,8 @@ export const workoutLogQuery = (api: ApiClient, logId: string) =>
   queryOptions({
     queryKey: workoutLogQueryKey(logId),
     queryFn: () => api.client.getWorkoutLog(logId),
+    // Only the workout being done: finished ones are history, which needs network.
+    ...offlineRead(workoutLogQueryKey(logId), WorkoutLogSchema, (log) => log.status === 'in_progress'),
   });
 
 export const workoutHistoryQueryKey = ['client', 'workout-history'] as const;

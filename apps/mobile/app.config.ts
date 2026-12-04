@@ -34,6 +34,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     userInterfaceStyle: 'light',
     ios: { bundleIdentifier: 'app.noexcuse.mobile', supportsTablet: false },
     android: { package: 'app.noexcuse.mobile' },
-    plugins: ['expo-router', 'expo-secure-store', 'expo-localization'],
+    plugins: ['expo-router', 'expo-secure-store', 'expo-localization', ['expo-sqlite', { useSQLCipher: true }]],
   };
 };

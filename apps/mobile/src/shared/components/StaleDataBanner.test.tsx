@@ -10,7 +10,7 @@ jest.mock('expo-localization', () => ({
   getCalendars: () => [{ timeZone: 'Europe/Berlin' }],
 }));
 
-const MESSAGE = 'The server is not responding. You see the data from the last load.';
+const MESSAGE = /^The server is not responding\. You see the data as of \d{2}:\d{2}/;
 const profile = { id: CLIENT_ID, role: 'client', displayName: 'Anna', timezone: 'Europe/Berlin', createdAt: CREATED_AT };
 
 function Name() {

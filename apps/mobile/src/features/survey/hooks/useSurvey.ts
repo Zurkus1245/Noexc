@@ -1,30 +1,46 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type ApiClient } from '@noexcuse/api-client';
-import type { ClientSurvey, LocalDate, PutSurveyRequest } from '@noexcuse/contracts';
+import { ClientSurveySchema, type ClientSurvey, type LocalDate, type PutSurveyRequest } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
+import { offlineRead } from '../../../shared/offline/read-cache';
 import { bodyQueryKey, nutritionQueryKey } from '../../client/api/client-api';
 import { withWeight } from '../../client/lib/body-values';
 
 export const surveyQueryKey = ['me', 'survey'] as const;
 
+export const surveyScheduleQueryKey = ['me', 'survey-schedule'] as const;
+
 const NOT_FOUND_STATUS = 404;
 
 // A client who has not answered the survey yet: the server answers 404, which is an answer, not a failure.
-const surveyQuery = (api: ApiClient) => ({
-  queryKey: surveyQueryKey,
-  queryFn: async (): Promise<ClientSurvey | null> => {
-    try {
-      return await api.me.survey.get();
-    } catch (error) {
-      if (error instanceof ApiError && error.status === NOT_FOUND_STATUS) return null;
-      throw error;
-    }
-  },
-});
+const readSurvey = async (api: ApiClient): Promise<ClientSurvey | null> => {
+  try {
+    return await api.me.survey.get();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === NOT_FOUND_STATUS) return null;
+    throw error;
+  }
+};
+
+// The only part of the survey kept for offline use (ADR 0016): the rest describes the client's body.
+const SurveyScheduleSchema = ClientSurveySchema.pick({ trainingDays: true }).nullable();
+
+const toSchedule = (survey: ClientSurvey | null) => (survey === null ? null : { trainingDays: survey.trainingDays });
 
 export const useSurvey = (enabled: boolean) => {
   const api = useApi();
-  return useQuery({ ...surveyQuery(api), enabled });
+  return useQuery({ queryKey: surveyQueryKey, queryFn: () => readSurvey(api), enabled });
+};
+
+// Whether the survey is filled (null: not yet) and the training days chosen in it.
+export const useSurveySchedule = (enabled: boolean) => {
+  const api = useApi();
+  return useQuery({
+    queryKey: surveyScheduleQueryKey,
+    queryFn: async () => toSchedule(await readSurvey(api)),
+    ...offlineRead(surveyScheduleQueryKey, SurveyScheduleSchema),
+    enabled,
+  });
 };
 
 // The weight of today goes first: a survey saved without it would leave the automatic norm empty.
@@ -40,6 +56,7 @@ export const useSaveSurvey = () => {
     },
     onSuccess: (survey) => {
       queryClient.setQueryData(surveyQueryKey, survey);
+      queryClient.setQueryData(surveyScheduleQueryKey, toSchedule(survey));
       void queryClient.invalidateQueries({ queryKey: bodyQueryKey });
       void queryClient.invalidateQueries({ queryKey: nutritionQueryKey });
     },

@@ -10,7 +10,7 @@ import { LoadingView } from '../../../shared/components/LoadingView';
 import { t } from '../../../shared/i18n';
 import { weekDays, weekEnd } from '../../../shared/week';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
-import { useSurvey } from '../../survey/hooks/useSurvey';
+import { useSurveySchedule } from '../../survey/hooks/useSurvey';
 import { BuilderExerciseCard } from '../components/BuilderExerciseCard';
 import { ExerciseLibrarySheet } from '../components/ExerciseLibrarySheet';
 import { LinksPending } from '../components/LinksPending';
@@ -79,7 +79,7 @@ function BuilderLoader({ date, today }: { readonly date: LocalDate; readonly tod
   const weekStart = startOfWeek(date);
   const day = useMyCalendar({ from: date, to: date });
   const week = useMyCalendar({ from: weekStart, to: weekEnd(weekStart) });
-  const survey = useSurvey(true);
+  const survey = useSurveySchedule(true);
   const failed = blockingError(day) ?? blockingError(week) ?? blockingError(survey);
   if (failed !== null) {
     const retry = () => {
