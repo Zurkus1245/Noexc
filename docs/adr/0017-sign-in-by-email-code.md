@@ -1,7 +1,10 @@
 # 0017 Sign-in: our own email code instead of a managed provider, Apple and Google
 
-Status: proposed (2026-12-04). Nothing here is built. Accepting it changes CLAUDE.md §3 (managed OIDC, Sign in with Apple), the
+Status: accepted (founder approval, 2026-12-07), with `nodemailer`. The owner condition (decision 2) is still to be confirmed. It changes CLAUDE.md §3 (managed OIDC, Sign in with Apple), the
 production part of ADR 0001, the auth line of ADR 0008, stage 4c and FR-AUTH-001/002. It answers D3 and the design half of O2.
+Implemented 2026-12-07: server module `apps/api/src/modules/auth/email` (`AUTH_MODE=email`), sessions in
+`auth/accounts`, phone sign-in screen and refresh in `apps/mobile` (`EXPO_PUBLIC_AUTH_MODE=email`). Not yet done: SMTP
+provider, mail domain setup, App Review mailbox and the security review (backlog A1).
 Legal readings are ours, from the text of the law and published commentary; a lawyer must confirm them before release.
 
 ## Context
@@ -32,7 +35,7 @@ Legal readings are ours, from the text of the law and published commentary; a la
 
 We found no Russian service that sells consumer sign-in by the month as Auth0 does. The search was not exhaustive.
 
-## Decision (proposed)
+## Decision
 **Option A.** "Managed" was meant to keep passwords and protocol code away from us. There are no passwords here, and with one app
 and one API there is no OAuth flow either: a code, a session and a signed token. B–E cost more and add a service that still has to be
 run by us, or a price per user that a free MVP cannot carry.

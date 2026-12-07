@@ -9,6 +9,28 @@ export declare const LocalTokenResponseSchema: z.ZodObject<{
     accessToken: z.ZodString;
 }, z.core.$strip>;
 export type LocalTokenResponse = z.infer<typeof LocalTokenResponseSchema>;
+export declare const EMAIL_MAX_LENGTH = 254;
+export declare const SIGN_IN_CODE_LENGTH = 6;
+export declare const SIGN_IN_CODE_TTL_MINUTES = 10;
+export declare const EmailAddressSchema: z.ZodPipe<z.ZodString, z.ZodEmail>;
+export declare const EmailCodeRequestSchema: z.ZodObject<{
+    email: z.ZodPipe<z.ZodString, z.ZodEmail>;
+}, z.core.$strip>;
+export type EmailCodeRequest = z.infer<typeof EmailCodeRequestSchema>;
+export declare const EmailSessionRequestSchema: z.ZodObject<{
+    email: z.ZodPipe<z.ZodString, z.ZodEmail>;
+    code: z.ZodString;
+}, z.core.$strip>;
+export type EmailSessionRequest = z.infer<typeof EmailSessionRequestSchema>;
+export declare const SessionTokensSchema: z.ZodObject<{
+    accessToken: z.ZodString;
+    refreshToken: z.ZodString;
+}, z.core.$strip>;
+export type SessionTokens = z.infer<typeof SessionTokensSchema>;
+export declare const SessionTokenRequestSchema: z.ZodObject<{
+    refreshToken: z.ZodString;
+}, z.core.$strip>;
+export type SessionTokenRequest = z.infer<typeof SessionTokenRequestSchema>;
 
 // calendar.d.ts
 import { z } from 'zod';
@@ -506,7 +528,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "FACT_TOO_LATE", "AGE_OUT_OF_RANGE", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "FACT_TOO_LATE", "AGE_OUT_OF_RANGE", "SIGN_IN_CODE_INVALID", "EMAIL_NOT_SENT", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -532,6 +554,8 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     LOG_EMPTY: "LOG_EMPTY";
     FACT_TOO_LATE: "FACT_TOO_LATE";
     AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
+    SIGN_IN_CODE_INVALID: "SIGN_IN_CODE_INVALID";
+    EMAIL_NOT_SENT: "EMAIL_NOT_SENT";
     INTERNAL: "INTERNAL";
 }>, z.ZodLiteral<"unknown">]>>;
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
@@ -569,6 +593,8 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         LOG_EMPTY: "LOG_EMPTY";
         FACT_TOO_LATE: "FACT_TOO_LATE";
         AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
+        SIGN_IN_CODE_INVALID: "SIGN_IN_CODE_INVALID";
+        EMAIL_NOT_SENT: "EMAIL_NOT_SENT";
         INTERNAL: "INTERNAL";
     }>, z.ZodLiteral<"unknown">]>>;
     detail: z.ZodString;
@@ -1584,6 +1610,22 @@ export declare const RATE_LIMITS: {
     };
     readonly localTokenIssue: {
         readonly limit: 120;
+        readonly windowSeconds: 60;
+    };
+    readonly emailCodePerAddress: {
+        readonly limit: 5;
+        readonly windowSeconds: number;
+    };
+    readonly emailCodePerIp: {
+        readonly limit: 20;
+        readonly windowSeconds: number;
+    };
+    readonly signInAttemptPerIp: {
+        readonly limit: 30;
+        readonly windowSeconds: number;
+    };
+    readonly sessionRefresh: {
+        readonly limit: 60;
         readonly windowSeconds: 60;
     };
 };

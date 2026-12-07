@@ -1,31 +1,40 @@
-import { createPublicKey } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { calculateJwkThumbprint, createLocalJWKSet, exportJWK } from 'jose';
+import { createLocalJWKSet } from 'jose';
 import request from 'supertest';
 import { configureApp } from '../src/app-setup';
 import { AppModule } from '../src/app.module';
 import { type Clock, CLOCK } from '../src/common/clock/clock';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { loadConfig } from '../src/config/config';
-import { JWKS_KEY_SET, JWT_ALGORITHM } from '../src/modules/auth/jwks-auth.provider';
+import { MAIL_PROVIDER, type MailProvider } from '../src/modules/auth/email/mail-provider';
+import { JWKS_KEY_SET } from '../src/modules/auth/jwks-auth.provider';
+import { loadSigningKey } from '../src/modules/auth/signing-key';
 import { TEST_DATABASE_SCHEMA } from './database-url';
 
 export type TestAppOptions = {
   env?: Partial<NodeJS.ProcessEnv>;
   clock?: Clock;
+  // Email mode: receives the sign-in mail instead of an SMTP server.
+  mail?: MailProvider;
 };
 
-// Real Nest app over the test schema. Only the JWKS source is replaced: tokens are verified against the
-// ephemeral key from the test environment instead of a remote URL that does not exist in tests.
+// Real Nest app over the test schema. In local mode only the JWKS source is replaced: tokens are verified against the
+// ephemeral key from the test environment instead of a remote URL that does not exist in tests. Email mode verifies
+// with its own key, as in production.
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
   const config = loadConfig({ ...process.env, ...options.env });
   if (config.localAuthPrivateKeyPem === undefined) {
     throw new Error('Test environment must provide LOCAL_AUTH_PRIVATE_KEY_PEM');
   }
-  const keySet = await localKeySet(config.localAuthPrivateKeyPem);
 
-  let builder = Test.createTestingModule({ imports: [AppModule.register(config)] }).overrideProvider(JWKS_KEY_SET).useValue(keySet);
+  let builder = Test.createTestingModule({ imports: [AppModule.register(config)] });
+  if (config.auth.mode !== 'email') {
+    builder = builder.overrideProvider(JWKS_KEY_SET).useValue(await localKeySet(config.localAuthPrivateKeyPem));
+  }
+  if (options.mail !== undefined) {
+    builder = builder.overrideProvider(MAIL_PROVIDER).useValue(options.mail);
+  }
   if (options.clock !== undefined) {
     builder = builder.overrideProvider(CLOCK).useValue(options.clock);
   }
@@ -39,9 +48,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
 
 // Same JWK the local issuer publishes: the kid is the RFC 7638 thumbprint of the public key.
 export async function localPublicJwk(privateKeyPem: string) {
-  const jwk = await exportJWK(createPublicKey(privateKeyPem));
-  const kid = await calculateJwkThumbprint(jwk);
-  return { ...jwk, kid, alg: JWT_ALGORITHM, use: 'sig' };
+  return (await loadSigningKey(privateKeyPem)).publicJwk;
 }
 
 async function localKeySet(privateKeyPem: string) {
@@ -56,7 +63,7 @@ export async function tokenFor(app: INestApplication, subject: string): Promise<
 export async function resetDatabase(app: INestApplication): Promise<void> {
   const prisma = await testPrisma(app);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User" RESTART IDENTITY CASCADE`,
+    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User", "EmailIdentity", "SignInCode", "AuthSession" RESTART IDENTITY CASCADE`,
   );
 }
 

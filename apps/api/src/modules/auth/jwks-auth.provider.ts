@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { type AppConfig, CONFIG } from '../../config/config';
 import { ApiError } from '../../common/errors/api-error';
 import type { AuthProvider, VerifiedToken } from './auth.provider';
@@ -9,9 +9,6 @@ export const JWKS_KEY_SET = Symbol('JWKS_KEY_SET');
 
 const UNAUTHORIZED_STATUS = 401;
 const INVALID_TOKEN_DETAIL = 'Invalid or expired access token';
-
-export const createJwksKeySet = (config: AppConfig): JWTVerifyGetKey =>
-  createRemoteJWKSet(new URL(config.auth.jwksUrl));
 
 @Injectable()
 export class JwksAuthProvider implements AuthProvider {

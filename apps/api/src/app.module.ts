@@ -7,6 +7,7 @@ import { InfraModule } from './infra/infra.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CoachingModule } from './modules/coaching/coaching.module';
 import { LocalAuthModule } from './modules/auth/local/local-auth.module';
+import { EmailAuthModule } from './modules/auth/email/email-auth.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { FoodsModule } from './modules/foods/foods.module';
@@ -20,10 +21,10 @@ import { WorkoutLogsModule } from './modules/workout-logs/workout-logs.module';
 export class AppModule {
   // The config is passed in, not read here: the environment is validated once, before any module is wired.
   static register(config: AppConfig): DynamicModule {
-    const localAuth = config.auth.mode === 'local' ? [LocalAuthModule] : [];
+    const signIn = { local: [LocalAuthModule], email: [EmailAuthModule], oidc: [] }[config.auth.mode];
     return {
       module: AppModule,
-      imports: [ConfigModule.forRoot(config), ...localAuth],
+      imports: [ConfigModule.forRoot(config), ...signIn],
     };
   }
 }

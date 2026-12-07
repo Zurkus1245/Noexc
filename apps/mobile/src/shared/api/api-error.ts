@@ -26,6 +26,8 @@ const MESSAGE_KEY_BY_CODE: Record<ApiErrorCode, MessageKey> = {
   WORKOUT_ALREADY_LOGGED: 'error.WORKOUT_ALREADY_LOGGED',
   LOG_EMPTY: 'error.LOG_EMPTY',
   FACT_TOO_LATE: 'error.FACT_TOO_LATE',
+  SIGN_IN_CODE_INVALID: 'error.SIGN_IN_CODE_INVALID',
+  EMAIL_NOT_SENT: 'error.EMAIL_NOT_SENT',
   AGE_OUT_OF_RANGE: 'survey.ageOut',
   INTERNAL: 'error.INTERNAL',
   unknown: 'error.INTERNAL',
@@ -35,7 +37,7 @@ const MESSAGE_KEY_BY_CODE: Record<ApiErrorCode, MessageKey> = {
 };
 
 // Only transient failures get a retry button; a server answer is retried by the user acting again.
-const RETRYABLE_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>(['NETWORK_ERROR', 'INTERNAL']);
+const RETRYABLE_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>(['NETWORK_ERROR', 'INTERNAL', 'EMAIL_NOT_SENT']);
 
 export interface ErrorPresentation {
   readonly messageKey: MessageKey;

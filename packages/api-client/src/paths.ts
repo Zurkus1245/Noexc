@@ -1,5 +1,9 @@
 export const API_PATHS = {
   localAuthToken: '/v1/auth/local/token',
+  emailCode: '/v1/auth/email/code',
+  emailSession: '/v1/auth/email/session',
+  sessionRefresh: '/v1/auth/session/refresh',
+  sessionSignOut: '/v1/auth/session/sign-out',
   me: '/v1/me',
   meConsents: '/v1/me/consents',
   meExport: '/v1/me/export',

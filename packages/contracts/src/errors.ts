@@ -26,6 +26,8 @@ export const ERROR_CODES = [
   'LOG_EMPTY',
   'FACT_TOO_LATE',
   'AGE_OUT_OF_RANGE',
+  'SIGN_IN_CODE_INVALID',
+  'EMAIL_NOT_SENT',
   'INTERNAL',
 ] as const;
 

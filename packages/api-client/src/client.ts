@@ -40,6 +40,10 @@ import {
   GrantConsentRequestSchema,
   LocalDateSchema,
   LocalTokenRequestSchema,
+  EmailCodeRequestSchema,
+  EmailSessionRequestSchema,
+  SessionTokenRequestSchema,
+  SessionTokensSchema,
   LocalTokenResponseSchema,
   MoveCalendarEntryRequestSchema,
   NutritionDaySchema,
@@ -172,6 +176,36 @@ export const createApiClient = (options: ApiClientOptions) => {
             idempotencyKey: idempotencyKeyOf(opts),
           }),
         ),
+    },
+
+    // Sign-in by email code and the session it opens (ADR 0017). All anonymous: a refusal here is never retried with a refresh.
+    auth: {
+      sendEmailCode: async (body: z.input<typeof EmailCodeRequestSchema>): Promise<void> => {
+        await send({ method: 'POST', path: API_PATHS.emailCode, auth: ANONYMOUS, body: parseRequest(EmailCodeRequestSchema, body) });
+      },
+      openEmailSession: async (body: z.input<typeof EmailSessionRequestSchema>) =>
+        parseResponse(
+          SessionTokensSchema,
+          await send({ method: 'POST', path: API_PATHS.emailSession, auth: ANONYMOUS, body: parseRequest(EmailSessionRequestSchema, body) }),
+        ),
+      refresh: async (refreshToken: string) =>
+        parseResponse(
+          SessionTokensSchema,
+          await send({
+            method: 'POST',
+            path: API_PATHS.sessionRefresh,
+            auth: ANONYMOUS,
+            body: parseRequest(SessionTokenRequestSchema, { refreshToken }),
+          }),
+        ),
+      signOut: async (refreshToken: string): Promise<void> => {
+        await send({
+          method: 'POST',
+          path: API_PATHS.sessionSignOut,
+          auth: ANONYMOUS,
+          body: parseRequest(SessionTokenRequestSchema, { refreshToken }),
+        });
+      },
     },
 
     me: {

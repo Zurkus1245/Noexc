@@ -121,6 +121,35 @@ describe('loadConfig', () => {
     );
   });
 
+  describe('email mode', () => {
+    const email = {
+      ...BASE_ENV,
+      NODE_ENV: 'production',
+      AUTH_MODE: 'email',
+      AUTH_JWKS_URL: undefined,
+      AUTH_SIGNING_KEY_PEM: PEM,
+      AUTH_CODE_SECRET: 'a'.repeat(32),
+      SMTP_URL: 'smtps://user:secret@smtp.example.ru:465',
+      MAIL_FROM: 'no-reply@example.ru',
+    };
+
+    it('needs no JWKS URL and reads the mail settings', () => {
+      expect(loadConfig(email)).toMatchObject({
+        auth: { mode: 'email', jwksUrl: null },
+        emailAuth: { smtpUrl: email.SMTP_URL, mailFrom: email.MAIL_FROM },
+      });
+    });
+
+    it.each(['AUTH_SIGNING_KEY_PEM', 'AUTH_CODE_SECRET', 'SMTP_URL', 'MAIL_FROM'])('requires %s', (name) => {
+      expect(() => loadConfig({ ...email, [name]: undefined })).toThrow(new RegExp(name));
+    });
+
+    it('refuses a short code secret and a mail server that is not SMTP', () => {
+      expect(() => loadConfig({ ...email, AUTH_CODE_SECRET: 'short' })).toThrow(/AUTH_CODE_SECRET/);
+      expect(() => loadConfig({ ...email, SMTP_URL: 'https://mail.example.ru' })).toThrow(/SMTP_URL/);
+    });
+  });
+
   describe('DEV_WEB_ORIGINS', () => {
     const local = { ...BASE_ENV, AUTH_MODE: 'local', LOCAL_AUTH_PRIVATE_KEY_PEM: PEM };
 

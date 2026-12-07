@@ -1,15 +1,17 @@
-// Browser preview (ADR 0012): there is no secure store, and browser storage is not one, so the token lives in memory
+import type { StoredTokens } from './stored-tokens';
+
+// Browser preview (ADR 0012): there is no secure store, and browser storage is not one, so tokens live in memory
 // only and a page reload signs out.
-let token: string | null = null;
+let tokens: StoredTokens | null = null;
 
 export const tokenStorage = {
-  read: (): Promise<string | null> => Promise.resolve(token),
-  write: (value: string): Promise<void> => {
-    token = value;
+  read: (): Promise<StoredTokens | null> => Promise.resolve(tokens),
+  write: (value: StoredTokens): Promise<void> => {
+    tokens = value;
     return Promise.resolve();
   },
   remove: (): Promise<void> => {
-    token = null;
+    tokens = null;
     return Promise.resolve();
   },
 };

@@ -21,6 +21,7 @@ import { NutritionService } from '../nutrition/nutrition.service';
 import { ProgressService } from '../progress/progress.service';
 import { WorkoutLogsService } from '../workout-logs/workout-logs.service';
 import { SurveyService } from '../survey/survey.service';
+import { AuthAccounts } from '../auth/accounts/auth-accounts.service';
 import { IdentityRepository } from './identity.repository';
 
 const CONFLICT_STATUS = 409;
@@ -39,6 +40,7 @@ export class IdentityService {
     private readonly progress: ProgressService,
     private readonly foods: FoodsService,
     private readonly survey: SurveyService,
+    private readonly authAccounts: AuthAccounts,
   ) {}
 
   async createProfile(authSubject: string, profile: CreateProfileRequest): Promise<User> {
@@ -111,7 +113,10 @@ export class IdentityService {
   }
 
   async deleteAccount(userId: string, authSubject: string): Promise<void> {
-    await this.users.deleteAccount(userId, authSubject, (tx) => this.coaching.closeAllForUser(userId, tx));
+    await this.users.deleteAccount(userId, authSubject, async (tx) => {
+      await this.coaching.closeAllForUser(userId, tx);
+      await this.authAccounts.erase(tx, authSubject);
+    });
   }
 }
 

@@ -27,6 +27,7 @@
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "jose": "catalog:",
+    "nodemailer": "catalog:",
     "pg": "catalog:",
     "rxjs": "catalog:",
     "zod": "catalog:"
@@ -37,6 +38,7 @@
     "@swc/core": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
+    "@types/nodemailer": "catalog:",
     "@types/pg": "catalog:",
     "@types/supertest": "catalog:",
     "prisma": "catalog:",

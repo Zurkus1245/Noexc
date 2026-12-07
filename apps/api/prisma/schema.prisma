@@ -412,3 +412,34 @@ model IdempotencyRecord {
   @@index([expiresAt])
   @@index([dataSubjectId])
 }
+
+// Sign-in by email code (ADR 0017), owned by the auth module. Keyed by the auth subject without a foreign key: the subject
+// exists before a profile does, and account deletion removes these rows explicitly.
+model EmailIdentity {
+  subject   String   @id @db.VarChar(255)
+  email     String   @unique @db.VarChar(254)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// One pending code per address. The address is stored only as an HMAC; the code only as an HMAC of address and code.
+model SignInCode {
+  addressKey String   @id @db.Char(64)
+  codeHash   String   @db.Char(64)
+  attempts   Int      @default(0) @db.SmallInt
+  expiresAt  DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+// A signed-in device. The refresh token is the session id plus a secret stored as a hash; the previous hash stays valid
+// until the current one is used once, so an answer lost on the network does not end the session.
+model AuthSession {
+  id           String   @id @db.Uuid
+  subject      String   @db.VarChar(255)
+  currentHash  String   @db.Char(64)
+  previousHash String?  @db.Char(64)
+  lastUsedAt   DateTime @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([subject])
+}

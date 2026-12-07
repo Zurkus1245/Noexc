@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth.guard';
 import { AUTH_PROVIDER } from './auth.provider';
-import { JWKS_KEY_SET, JwksAuthProvider, createJwksKeySet } from './jwks-auth.provider';
+import { JWKS_KEY_SET, JwksAuthProvider } from './jwks-auth.provider';
+import { createJwksKeySet } from './jwks-key-set';
 import { CONFIG } from '../../config/config';
 
 @Module({

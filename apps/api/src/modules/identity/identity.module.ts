@@ -3,6 +3,7 @@ import { InfraModule } from '../../infra/infra.module';
 import { CoachingModule } from '../coaching/coaching.module';
 import { ConsentModule } from '../consent/consent.module';
 import { SessionModule } from '../auth/session/session.module';
+import { AuthAccountsModule } from '../auth/accounts/auth-accounts.module';
 import { PlansModule } from '../plans/plans.module';
 import { FoodsModule } from '../foods/foods.module';
 import { NutritionModule } from '../nutrition/nutrition.module';
@@ -15,7 +16,7 @@ import { IdentityService } from './identity.service';
 
 // Identity depends on coaching, plans, workout-logs, nutrition, progress and foods (account deletion and export via their public services) and on consent. None depends back.
 @Module({
-  imports: [InfraModule, SessionModule, CoachingModule, ConsentModule, PlansModule, WorkoutLogsModule, NutritionModule, ProgressModule, FoodsModule, SurveyModule],
+  imports: [InfraModule, SessionModule, AuthAccountsModule, CoachingModule, ConsentModule, PlansModule, WorkoutLogsModule, NutritionModule, ProgressModule, FoodsModule, SurveyModule],
   controllers: [IdentityController],
   providers: [IdentityService, IdentityRepository],
   exports: [IdentityService],

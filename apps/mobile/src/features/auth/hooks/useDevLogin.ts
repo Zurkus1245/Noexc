@@ -8,7 +8,7 @@ export const useDevLogin = () => {
   const key = useIdempotencyKey();
   return useMutation({
     mutationFn: (subject: string) => api.localAuth.token({ subject }, { idempotencyKey: key.keyFor(subject) }),
-    onSuccess: ({ accessToken }) => startSession(accessToken),
+    onSuccess: ({ accessToken }) => startSession({ accessToken, refreshToken: null }),
     onSettled: (_data, error) => key.settle(error),
   });
 };

@@ -2,10 +2,11 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, ErrorBanner, Screen, Sheet, Text, Wordmark, spacing } from '@noexcuse/ui';
-import { isDevLoginEnabled } from '../../../config/env';
+import { isDevLoginEnabled, isEmailAuthMode } from '../../../config/env';
 import { t } from '../../../shared/i18n';
 import { clearStoredSession, useSession } from '../../../shared/session/session-store';
 import { DevLoginForm } from '../components/DevLoginForm';
+import { EmailSignInForm } from '../components/EmailSignInForm';
 
 export function SignInScreen() {
   const token = useSession((state) => state.token);
@@ -28,10 +29,16 @@ export function SignInScreen() {
             onRetry={() => void clearStoredSession()}
           />
         ) : null}
-        {isDevLoginEnabled() ? <DevLogin /> : <Text tone="muted">{t('auth.unavailable')}</Text>}
+        <SignInMethod />
       </View>
     </Screen>
   );
+}
+
+function SignInMethod() {
+  if (isEmailAuthMode()) return <EmailSignInForm />;
+  if (isDevLoginEnabled()) return <DevLogin />;
+  return <Text tone="muted">{t('auth.unavailable')}</Text>;
 }
 
 // Not part of the product's sign-in: a quiet link in development builds, with the form in a sheet behind it.

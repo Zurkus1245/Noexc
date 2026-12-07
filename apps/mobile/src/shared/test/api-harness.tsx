@@ -15,6 +15,7 @@ export interface RecordedRequest {
   readonly query: Readonly<Record<string, string>>;
   readonly body: unknown;
   readonly idempotencyKey: string | undefined;
+  readonly authorization: string | undefined;
 }
 
 export interface StubResponse {
@@ -33,6 +34,7 @@ export const stubFetch = (handler: (request: RecordedRequest) => StubResponse): 
       query: Object.fromEntries(new URL(input).searchParams),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       idempotencyKey: headers['Idempotency-Key'],
+      authorization: headers.Authorization,
     };
     requests.push(request);
     const { status = 200, body } = handler(request);
@@ -51,7 +53,7 @@ export const problem = (status: number, code: string) => ({
 });
 
 export const signInTestSession = () => {
-  useSession.setState({ token: TEST_TOKEN, hydration: 'ready', storedTokenNotRemoved: false });
+  useSession.setState({ token: TEST_TOKEN, refreshToken: null, hydration: 'ready', storedTokenNotRemoved: false });
 };
 
 // RNTL 13+ renders asynchronously; callers await it so `screen` is bound to this render.

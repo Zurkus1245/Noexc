@@ -24,8 +24,8 @@ Target stack. What is built today is listed in §15; never assume a listed piece
   (separate `worker` process, no Redis until measured need), S3-compatible storage via presigned URLs.
 - Market: Russia (ADR 0008). Personal data of RF citizens stored in Russia (152-FZ): hosting & managed Postgres/S3 in a
   Russian region; every vendor touching personal data hosts it in Russia under a data-processing instruction, or gets none.
-- Auth: managed OIDC (hosted in Russia) behind `AuthProvider` adapter, JWT verified via JWKS.
-  Sign in with Apple mandatory if any social login.
+- Auth: own sign-in by email code in `apps/api` (ADR 0017): short JWT access token checked through the same JWKS path,
+  rotating refresh token. No Apple, Google or other foreign sign-in (149-FZ art. 8 part 10); no third-party login on iOS.
 - Push: FCM/APNs behind `PushProvider` adapter.
 - Payments/billing: OUT OF SCOPE for current stage. Do not add payment code, SDKs, paywalls or entitlement
   checks. Architecture must not block adding a `billing` module later (module boundaries, no feature
@@ -120,11 +120,12 @@ Matches requested behavior; fits architecture & contract; tests pass; edge cases
 no unrelated changes; no hardcode/hacks; verification reported honestly.
 
 ## 15. Current state (update with every stage)
-As of 2026-12-04, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b; specs: `docs/stage3*-spec.md`,
-`docs/stage4-spec.md`, `docs/stage4b-spec.md`, `docs/stage4b-wave2-spec.md`). Next: 4c (sign-in providers; ADR first).
+As of 2026-12-07, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b, 4c sign-in; specs: `docs/stage3*-spec.md`,
+`docs/stage4-spec.md`, `docs/stage4b-spec.md`, `docs/stage4b-wave2-spec.md`). Next: backlog `docs/backlog.md` (A1 mail delivery, O7 outbox).
 Rules above stay binding; this section says what exists.
 - Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
-- API `/v1`: auth (local issuer + JWKS verify), identity (profile, export, delete), consent, invites, coach–client
+- API `/v1`: auth (local issuer for development; sign-in by email code with rotating refresh sessions, ADR 0017, `AUTH_MODE=email`;
+  JWKS verify), identity (profile, export, delete), consent, invites, coach–client
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
   set-by-set writes, completion with report RPE/wellbeing/comment; facts up to 72 h late with their own time and plan
   version, also after the coach moved or deleted the entry or the link ended, ADR 0016 §5; coach reads via `AccessPolicy`), activation events
@@ -137,7 +138,7 @@ Rules above stay binding; this section says what exists.
   client search and status filters; client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
   never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference; idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 15 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  Prisma + Postgres 17, 16 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
   coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
   client survey onboarding; own week without a coach (program templates from `packages/domain`, workout builder, move and
@@ -145,17 +146,17 @@ Rules above stay binding; this section says what exists.
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,
-  WeekStrip, Sheet, LineChart; liquid glass); developer sign-in behind a link in development builds only; browser preview for development (ADR 0012); token in SecureStore (memory on web); dark theme only (ADR 0007);
+  WeekStrip, Sheet, LineChart; liquid glass); sign-in by email code with one refresh per 401 (`EXPO_PUBLIC_AUTH_MODE=email`); developer sign-in behind a link in development builds only; browser preview for development (ADR 0012); tokens in SecureStore (memory on web); dark theme only (ADR 0007);
   loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015);
   a client opens Today, the program and the calendar without network from an encrypted SQLite cache (ADR 0016 T1:
   `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
-  production OIDC provider (Russia, not chosen), refresh tokens (401 currently ends the session),
+  SMTP provider for sign-in mail (Russia, not chosen), coach second factor,
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
   workout (FR-WORK-005), workout outbox (ADR 0016 T2; order of work: `docs/backlog.md`),
-  Apple / Google / email sign-in, barcode scanning (API exists, no camera dependency),
+  barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
   web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).
 - Product decisions: MVP is free (no payments, see §3); market Russia (ADR 0008). Subscription economics not worked out.

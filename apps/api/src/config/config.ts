@@ -10,17 +10,27 @@ const HTTP_PROTOCOL = 'http:';
 // Loopback only: a plain-HTTP JWKS on a remote host would let anyone on the path forge tokens.
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 const LOCAL_AUTH_ENVIRONMENTS: ReadonlySet<string> = new Set(['development', 'test']);
+// The sign-in code secret keys an HMAC: at least 256 bits of base64 or hex text.
+const CODE_SECRET_MIN_LENGTH = 32;
+const AUTH_MODES = ['local', 'oidc', 'email'] as const;
+type AuthMode = (typeof AUTH_MODES)[number];
 
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
     API_PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_API_PORT),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    AUTH_MODE: z.enum(['local', 'oidc']),
+    AUTH_MODE: z.enum(AUTH_MODES),
     AUTH_ISSUER: z.string().min(1),
     AUTH_AUDIENCE: z.string().min(1),
-    AUTH_JWKS_URL: z.url({ protocol: /^https?$/ }),
+    // Where tokens are verified from; in email mode the API checks its own key and needs no URL.
+    AUTH_JWKS_URL: z.url({ protocol: /^https?$/ }).optional(),
     LOCAL_AUTH_PRIVATE_KEY_PEM: z.string().optional(),
+    // Email mode (ADR 0017): the key that signs access tokens, the secret of the code HMAC, and the outgoing mail server.
+    AUTH_SIGNING_KEY_PEM: z.string().optional(),
+    AUTH_CODE_SECRET: z.string().min(CODE_SECRET_MIN_LENGTH).optional(),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+    MAIL_FROM: z.email().optional(),
     // Specialist-approved low-calorie threshold (BR-NUT-001, BR-SAFETY-003). Unset: the warning is off everywhere.
     NUTRITION_MIN_KCAL: z.coerce.number().int().positive().optional(),
     // Browser preview of the app during development (ADR 0012): comma-separated loopback origins. Unset: no CORS.
@@ -35,7 +45,11 @@ const EnvSchema = z
         message: 'allowed only when NODE_ENV=development, and only http(s) origins on localhost, 127.0.0.1 or [::1]',
       });
     }
-    if (!isAllowedJwksUrl(env.AUTH_JWKS_URL, env.AUTH_MODE)) {
+    if (env.AUTH_MODE === 'email') {
+      requireEmailSettings(env, ctx);
+      return;
+    }
+    if (env.AUTH_JWKS_URL === undefined || !isAllowedJwksUrl(env.AUTH_JWKS_URL, env.AUTH_MODE)) {
       ctx.addIssue({
         code: 'custom',
         path: ['AUTH_JWKS_URL'],
@@ -59,8 +73,19 @@ const EnvSchema = z
     }
   });
 
+type EmailSettings = Pick<z.input<typeof EnvSchema>, 'AUTH_SIGNING_KEY_PEM' | 'AUTH_CODE_SECRET' | 'SMTP_URL' | 'MAIL_FROM'>;
+
+function requireEmailSettings(env: EmailSettings, ctx: z.RefinementCtx): void {
+  if (!isRsaPrivateKeyPem(env.AUTH_SIGNING_KEY_PEM)) {
+    ctx.addIssue({ code: 'custom', path: ['AUTH_SIGNING_KEY_PEM'], message: 'must be an RSA private key PEM when AUTH_MODE=email' });
+  }
+  for (const name of ['AUTH_CODE_SECRET', 'SMTP_URL', 'MAIL_FROM'] as const) {
+    if (env[name] === undefined) ctx.addIssue({ code: 'custom', path: [name], message: 'is required when AUTH_MODE=email' });
+  }
+}
+
 // The JWKS is fetched on every verification path, so its transport must be TLS unless it is a local issuer.
-function isAllowedJwksUrl(raw: string, mode: 'local' | 'oidc'): boolean {
+function isAllowedJwksUrl(raw: string, mode: AuthMode): boolean {
   // A value that is not a URL at all is already reported by the base URL check.
   if (!URL.canParse(raw)) return true;
   const url = new URL(raw);
@@ -96,11 +121,14 @@ export type AppConfig = {
   databaseUrl: string;
   databaseSchema: string;
   auth: {
-    mode: 'local' | 'oidc';
+    mode: AuthMode;
     issuer: string;
     audience: string;
-    jwksUrl: string;
+    // null in email mode, where the API verifies with its own key.
+    jwksUrl: string | null;
   };
+  // Set in email mode only.
+  emailAuth: { signingKeyPem: string; codeSecret: string; smtpUrl: string; mailFrom: string } | null;
   localAuthPrivateKeyPem: string | undefined;
   nutritionMinKcal: number | null;
   devWebOrigins: string[];
@@ -115,6 +143,12 @@ function databaseSchema(databaseUrl: string): string {
     throw new Error('DATABASE_URL schema parameter must be a plain identifier');
   }
   return schema;
+}
+
+function emailAuthOf(data: z.output<typeof EnvSchema>): AppConfig['emailAuth'] {
+  const { AUTH_MODE, AUTH_SIGNING_KEY_PEM, AUTH_CODE_SECRET, SMTP_URL, MAIL_FROM } = data;
+  if (AUTH_MODE !== 'email' || !AUTH_SIGNING_KEY_PEM || !AUTH_CODE_SECRET || !SMTP_URL || !MAIL_FROM) return null;
+  return { signingKeyPem: AUTH_SIGNING_KEY_PEM, codeSecret: AUTH_CODE_SECRET, smtpUrl: SMTP_URL, mailFrom: MAIL_FROM };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -133,8 +167,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
       mode: data.AUTH_MODE,
       issuer: data.AUTH_ISSUER,
       audience: data.AUTH_AUDIENCE,
-      jwksUrl: data.AUTH_JWKS_URL,
+      jwksUrl: data.AUTH_JWKS_URL ?? null,
     },
+    emailAuth: emailAuthOf(data),
     localAuthPrivateKeyPem: data.LOCAL_AUTH_PRIVATE_KEY_PEM,
     nutritionMinKcal: data.NUTRITION_MIN_KCAL ?? null,
     devWebOrigins: parseOrigins(data.DEV_WEB_ORIGINS),

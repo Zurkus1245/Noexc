@@ -890,3 +890,28 @@ describe('foods', () => {
     expect((fetch.mock.calls[0]?.[1]?.headers as Record<string, string>)['Idempotency-Key']).toBe(IDEMPOTENCY_KEY);
   });
 });
+
+describe('sign-in by email code', () => {
+  const TOKENS = { accessToken: 'access', refreshToken: '123e4567-e89b-42d3-a456-000000000001.secret' };
+
+  it('sends the code request without credentials and with the normalized address', async () => {
+    const { client, fetch } = setup(new Response(null, { status: 204 }));
+    await client.auth.sendEmailCode({ email: ' Anna@Example.RU' });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`${BASE_URL}/v1/auth/email/code`);
+    expect(new Headers(init?.headers).get('Authorization')).toBeNull();
+    expect(JSON.parse(String(init?.body))).toEqual({ email: 'anna@example.ru' });
+  });
+
+  it('opens a session and refreshes it', async () => {
+    const { client } = setup(json(200, TOKENS), json(200, TOKENS));
+    expect(await client.auth.openEmailSession({ email: 'anna@example.ru', code: '012345' })).toEqual(TOKENS);
+    expect(await client.auth.refresh(TOKENS.refreshToken)).toEqual(TOKENS);
+  });
+
+  it('reports a refused refresh as UNAUTHENTICATED without trying to refresh again', async () => {
+    const { client, onRefresh } = setup(problem(401, 'UNAUTHENTICATED'));
+    await expect(client.auth.refresh(TOKENS.refreshToken)).rejects.toMatchObject({ code: 'UNAUTHENTICATED', status: 401 });
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+});
