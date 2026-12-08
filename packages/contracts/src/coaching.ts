@@ -8,6 +8,7 @@ import {
   cursorPage,
   tolerantEnum,
 } from './common';
+import { TrainingTimeSchema } from './survey';
 import { CoachSpecializationViewSchema, DisplayNameSchema } from './user';
 
 export const LINK_STATUSES = ['active', 'paused', 'ended'] as const;
@@ -78,6 +79,9 @@ export const CoachClientDetailSchema = z.object({
     id: UuidSchema,
     displayName: DisplayNameSchema,
     timezone: IanaTimezoneSchema,
+    // The client's usual training time in their own zone (survey, health data): absent unless health data is visible
+    // to the coach and the client has set one, so the response does not tell whether a hidden time exists.
+    trainingTime: TrainingTimeSchema.optional(),
   }),
   flag: ClientFlagSchema.nullable(),
 });

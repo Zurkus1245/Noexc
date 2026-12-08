@@ -2,12 +2,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Button, Card, Icon, ListRow, Screen, Segmented, Text, TOUCH_TARGET_MIN_HEIGHT, colors, spacing } from '@noexcuse/ui';
-import { todayInTimeZone } from '@noexcuse/domain';
+import { timeOfDayInTimeZone, todayInTimeZone, zonedInstant } from '@noexcuse/domain';
 import { blockingError, isNotFoundError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
 import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
+import { useMe } from '../../account/hooks/useMe';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
 import { BodyEntriesCard } from '../components/BodyEntriesCard';
 import { FlagBanner } from '../components/FlagBanner';
@@ -18,12 +19,20 @@ import { useCoachBody, useCoachClient } from '../hooks/useCoachActions';
 
 type Section = 'plan' | 'food' | 'progress';
 
+// The client's time is read in the client's zone; a coach elsewhere also sees it on their own clock, for today.
+function trainingTimeLine(time: string, clientZone: string, today: string, coachZone: string | undefined): string {
+  if (coachZone === undefined || coachZone === clientZone) return t('coachClient.trainingTime', { time });
+  const coachTime = timeOfDayInTimeZone(zonedInstant(today, time, clientZone), coachZone);
+  return coachTime === time ? t('coachClient.trainingTime', { time }) : t('coachClient.trainingTimeZoned', { time, coachTime });
+}
+
 // Prototype t-client: who the client is, then one section at a time — plan, nutrition, progress.
 export function ClientDetailScreen() {
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const router = useRouter();
   const detail = useCoachClient(clientId);
   const body = useCoachBody(clientId);
+  const coachTimezone = useMe(true).data?.timezone;
   const [section, setSection] = useState<Section>('plan');
   const [manageOpen, setManageOpen] = useState(false);
   const [flagOpen, setFlagOpen] = useState(false);
@@ -49,6 +58,7 @@ export function ClientDetailScreen() {
   const statusText = t(statusLabelKey(link.status));
   const subtitle = latestWeight === null ? statusText : `${statusText} · ${t('workout.kg', { value: formatNumber(latestWeight) })}`;
   const today = todayInTimeZone(client.timezone, new Date());
+  const trainingTimeText = client.trainingTime === undefined ? null : trainingTimeLine(client.trainingTime, client.timezone, today, coachTimezone);
   return (
     <Screen scroll>
       <View style={styles.profile}>
@@ -60,6 +70,11 @@ export function ClientDetailScreen() {
           <Text variant="caption" tone="muted">
             {subtitle}
           </Text>
+          {trainingTimeText === null ? null : (
+            <Text variant="caption" tone="muted">
+              {trainingTimeText}
+            </Text>
+          )}
         </View>
         <Pressable
           accessibilityRole="button"

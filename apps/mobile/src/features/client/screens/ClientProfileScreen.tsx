@@ -7,6 +7,9 @@ import { t } from '../../../shared/i18n';
 import { useMe } from '../../account/hooks/useMe';
 import { useUpdatePreferences } from '../../account/hooks/usePreferences';
 import { ProfileScreen } from '../../account/screens/ProfileScreen';
+import { TrainingTimeSheet } from '../../survey/components/TrainingTimeSheet';
+import { useSurvey } from '../../survey/hooks/useSurvey';
+import { editableSurvey } from '../../survey/lib/survey-draft';
 import { UnlinkCoachSheet } from '../components/UnlinkCoachSheet';
 import { useMyLinks } from '../hooks/useClientActions';
 
@@ -17,6 +20,9 @@ export function ClientProfileScreen() {
   const [unlinking, setUnlinking] = useState(false);
   const me = useMe(true);
   const preferences = useUpdatePreferences();
+  const surveyData = useSurvey(true).data;
+  const survey = surveyData === undefined || surveyData === null ? null : editableSurvey(surveyData);
+  const [editingTime, setEditingTime] = useState(false);
   const coachLink = links.data?.pages.flatMap((page) => page.items).find((link) => link.status !== 'ended');
 
   return (
@@ -36,6 +42,12 @@ export function ClientProfileScreen() {
           </>
         )}
       </Card>
+      {survey === null ? null : (
+        <Card>
+          <ListRow title={t('survey.timeRow')} subtitle={survey.trainingTime} onPress={() => setEditingTime(true)} />
+          {editingTime ? <TrainingTimeSheet survey={survey} onClose={() => setEditingTime(false)} /> : null}
+        </Card>
+      )}
       <Card>
         {preferences.isError ? <ApiErrorBanner error={preferences.error} /> : null}
         {/* The switch shows the stored value: a failed change leaves the cached user as the server has it. */}

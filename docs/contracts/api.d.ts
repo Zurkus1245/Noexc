@@ -367,6 +367,7 @@ export declare const CoachClientDetailSchema: z.ZodObject<{
         id: z.ZodUUID;
         displayName: z.ZodString;
         timezone: z.ZodString;
+        trainingTime: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>;
     flag: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
@@ -831,9 +832,9 @@ export declare const AccountExportSchema: z.ZodObject<{
             male: "male";
         }>, z.ZodLiteral<"unknown">]>>;
         goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-            strength: "strength";
             cut: "cut";
             bulk: "bulk";
+            strength: "strength";
             keep: "keep";
         }>, z.ZodLiteral<"unknown">]>>;
         level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -1650,6 +1651,7 @@ export declare const SURVEY_TRAINING_DAYS_RANGE: {
     readonly min: 2;
     readonly max: 7;
 };
+export declare const TrainingTimeSchema: z.ZodString;
 export declare const PutSurveyRequestSchema: z.ZodObject<{
     birthDate: z.ZodString;
     sex: z.ZodEnum<{
@@ -1658,9 +1660,9 @@ export declare const PutSurveyRequestSchema: z.ZodObject<{
     }>;
     heightCm: z.ZodNumber;
     goal: z.ZodEnum<{
-        strength: "strength";
         cut: "cut";
         bulk: "bulk";
+        strength: "strength";
         keep: "keep";
     }>;
     level: z.ZodEnum<{
@@ -1678,9 +1680,9 @@ export declare const ClientSurveySchema: z.ZodObject<{
         male: "male";
     }>, z.ZodLiteral<"unknown">]>>;
     goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
-        strength: "strength";
         cut: "cut";
         bulk: "bulk";
+        strength: "strength";
         keep: "keep";
     }>, z.ZodLiteral<"unknown">]>>;
     level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{

@@ -62,3 +62,14 @@ export const useSaveSurvey = () => {
     },
   });
 };
+
+// Profile edit of the training time alone: the rest of the stored survey goes back unchanged.
+export const useUpdateTrainingTime = () => {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ survey, trainingTime }: { survey: PutSurveyRequest; trainingTime: string }) =>
+      api.me.survey.put({ ...survey, trainingTime }),
+    onSuccess: (survey) => queryClient.setQueryData(surveyQueryKey, survey),
+  });
+};

@@ -15,6 +15,9 @@ export const SURVEY_TRAINING_DAYS_RANGE = { min: 2, max: 7 } as const;
 const WEEKDAY_RANGE = { min: 1, max: 7 } as const;
 const TRAINING_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// Client-local wall-clock time of day, HH:MM, read in the client's own time zone.
+export const TrainingTimeSchema = z.string().regex(TRAINING_TIME_PATTERN, { error: 'Must be HH:MM' });
+
 const surveyFields = {
   birthDate: LocalDateSchema,
   sex: z.enum(SEXES),
@@ -27,7 +30,7 @@ const surveyFields = {
     .min(SURVEY_TRAINING_DAYS_RANGE.min)
     .max(SURVEY_TRAINING_DAYS_RANGE.max)
     .refine((days) => new Set(days).size === days.length, { error: 'Training days must be unique' }),
-  trainingTime: z.string().regex(TRAINING_TIME_PATTERN, { error: 'Must be HH:MM' }),
+  trainingTime: TrainingTimeSchema,
 };
 
 export const PutSurveyRequestSchema = z.object(surveyFields);

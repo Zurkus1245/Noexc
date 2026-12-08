@@ -1,5 +1,6 @@
 import {
   BodyEntryValuesSchema,
+  type ClientSurvey,
   type Goal,
   type Level,
   type LocalDate,
@@ -13,12 +14,11 @@ import {
 } from '@noexcuse/contracts';
 import { ageOn } from '@noexcuse/domain';
 import { parseDecimal } from '../../../shared/forms/number-input';
+import { DEFAULT_TRAINING_TIME } from './training-time';
 
 export const STEPS = ['about', 'body', 'goal', 'level', 'schedule', 'build'] as const;
 export type SurveyStep = (typeof STEPS)[number];
 
-// The training times offered by the mockup; the contract accepts any HH:MM.
-export const TRAINING_TIMES = ['07:00', '12:00', '18:00', '20:00'] as const;
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export const nextStep = (step: SurveyStep): SurveyStep | null => STEPS[STEPS.indexOf(step) + 1] ?? null;
@@ -53,7 +53,7 @@ export const EMPTY_DRAFT: SurveyDraft = {
   goal: null,
   level: null,
   trainingDays: [],
-  trainingTime: TRAINING_TIMES[2],
+  trainingTime: DEFAULT_TRAINING_TIME,
 };
 
 // The birth date from the three fields: a real calendar date, or null while incomplete or impossible.
@@ -126,3 +126,10 @@ export const isStepComplete = (step: SurveyStep, draft: SurveyDraft, today: Loca
       return toSurveyRequest(draft, today) !== null && weightOf(draft) !== null;
   }
 };
+
+// The stored survey as a PUT body, or null when it holds a value this app version does not know ('unknown'): sending
+// it back would overwrite what a newer app saved.
+export const editableSurvey = (survey: ClientSurvey): PutSurveyRequest | null =>
+  survey.sex === 'unknown' || survey.goal === 'unknown' || survey.level === 'unknown'
+    ? null
+    : { ...survey, sex: survey.sex, goal: survey.goal, level: survey.level };

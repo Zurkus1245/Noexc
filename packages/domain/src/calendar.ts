@@ -4,7 +4,7 @@ export const WEEK_LENGTH_DAYS = 7;
 
 const DAY_PARTS = ['year', 'month', 'day'] as const;
 
-// Wall-clock date of an instant in a named zone; the only place a zone enters date logic.
+// Wall-clock date of an instant in a named zone. This file is the only place a zone enters date and time logic.
 export function todayInTimeZone(timeZone: string, now: Date): LocalDate {
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone,
@@ -15,6 +15,42 @@ export function todayInTimeZone(timeZone: string, now: Date): LocalDate {
   const parts = formatter.formatToParts(now);
   const [year, month, day] = DAY_PARTS.map((type) => parts.find((part) => part.type === type)?.value ?? '');
   return `${year}-${month}-${day}`;
+}
+
+const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
+const TIME_PARTS = ['year', 'month', 'day', 'hour', 'minute'] as const;
+
+// Wall-clock fields of an instant in a zone, read back as if they were UTC: the difference to the instant is the
+// zone's offset at that moment.
+function wallClockAsUtcMs(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(instant);
+  const [year, month, day, hour, minute] = TIME_PARTS.map((type) => Number(parts.find((part) => part.type === type)?.value));
+  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0);
+}
+
+// The instant of a wall-clock time (HH:MM) on a date in a zone. The offset is taken twice, the second time at the
+// first estimate, so days that change the offset resolve too; a time that does not exist on that day (a clock moved
+// forward) lands as many minutes after the change as it named past it.
+export function zonedInstant(date: LocalDate, time: string, timeZone: string): Date {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  const wallMs = localDateToUtcMs(date) + (hours * MINUTES_PER_HOUR + minutes) * MS_PER_MINUTE;
+  const firstOffset = wallClockAsUtcMs(new Date(wallMs), timeZone) - wallMs;
+  const estimate = new Date(wallMs - firstOffset);
+  return new Date(wallMs - (wallClockAsUtcMs(estimate, timeZone) - estimate.getTime()));
+}
+
+// Wall-clock HH:MM of an instant in a zone.
+export function timeOfDayInTimeZone(instant: Date, timeZone: string): string {
+  return new Date(wallClockAsUtcMs(instant, timeZone)).toISOString().slice(11, 16);
 }
 
 export function addDays(date: LocalDate, days: number): LocalDate {

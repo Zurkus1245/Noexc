@@ -41,6 +41,7 @@ import { AccessPolicy } from './access-policy.service';
 import { ProductEvents } from '../../infra/product-events/product-events.service';
 import { LINK_LIFECYCLE_HOOK, type LinkLifecycleHook } from './link-lifecycle';
 import { CLIENT_ACTIVITY_READER, type ClientActivityReader } from './client-activity';
+import { CLIENT_TRAINING_TIME_READER, type ClientTrainingTimeReader } from './client-training-time';
 import { toClientLinkSummary, toClientSummary, toCoachClient, toExportedLink, toOwnInvite } from './coaching.mapper';
 import { type LinkCursor, decodeCursor, encodeCursor } from './pagination';
 import { type InviteCodeGenerator, INVITE_CODE_GENERATOR, hashInviteCode } from './invite-code';
@@ -77,6 +78,7 @@ export class CoachingService {
     @Inject(LINK_LIFECYCLE_HOOK) private readonly lifecycle: LinkLifecycleHook,
     private readonly events: ProductEvents,
     @Inject(CLIENT_ACTIVITY_READER) private readonly activity: ClientActivityReader,
+    @Inject(CLIENT_TRAINING_TIME_READER) private readonly trainingTimes: ClientTrainingTimeReader,
   ) {}
 
   async createInvite(coach: User): Promise<CreateInviteResponse> {
@@ -250,11 +252,17 @@ export class CoachingService {
   async getClientDetail(coach: User, clientId: string): Promise<CoachClientDetail> {
     assertRole(coach, 'coach');
     const link = await this.access.assertClientAccess({ id: coach.id, role: 'coach' }, clientId, 'profile');
-    const healthVisible = await this.access.healthVisibleClients([clientId]);
+    const healthVisible = (await this.access.healthVisibleClients([clientId])).has(clientId);
+    const trainingTime = healthVisible ? await this.trainingTimes.trainingTimeOf(clientId) : null;
     return {
       link: toCoachClient(link),
-      client: { id: link.client.id, displayName: link.client.displayName, timezone: link.client.timezone },
-      flag: healthVisible.has(clientId) ? link.flag : null,
+      client: {
+        id: link.client.id,
+        displayName: link.client.displayName,
+        timezone: link.client.timezone,
+        ...(trainingTime === null ? {} : { trainingTime }),
+      },
+      flag: healthVisible ? link.flag : null,
     };
   }
 

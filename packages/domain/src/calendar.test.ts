@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, isWithinWindow, isoWeekday, selfScheduleWindow, startOfWeek, todayInTimeZone } from './calendar';
+import { addDays, daysBetween, isWithinWindow, isoWeekday, selfScheduleWindow, startOfWeek, timeOfDayInTimeZone, todayInTimeZone, zonedInstant } from './calendar';
 
 describe('todayInTimeZone', () => {
   it('reads the wall-clock date in the given zone, not UTC', () => {
@@ -138,5 +138,23 @@ describe('selfScheduleWindow', () => {
   it('runs from today to the Sunday of next week', () => {
     expect(selfScheduleWindow('2026-11-18')).toEqual({ from: '2026-11-18', to: '2026-11-29' });
     expect(selfScheduleWindow('2026-11-22')).toEqual({ from: '2026-11-22', to: '2026-11-29' });
+  });
+});
+
+describe('zonedInstant and timeOfDayInTimeZone', () => {
+  it('reads a wall-clock time in the zone', () => {
+    expect(zonedInstant('2026-12-08', '17:00', 'Asia/Novosibirsk').toISOString()).toBe('2026-12-08T10:00:00.000Z');
+    expect(zonedInstant('2026-12-08', '00:30', 'Europe/Moscow').toISOString()).toBe('2026-12-07T21:30:00.000Z');
+  });
+
+  it('resolves both sides of a daylight-saving change', () => {
+    expect(zonedInstant('2026-07-01', '18:00', 'Europe/Berlin').toISOString()).toBe('2026-07-01T16:00:00.000Z');
+    expect(zonedInstant('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-03-29T01:30:00.000Z');
+  });
+
+  it('converts a client time to the coach zone', () => {
+    const instant = zonedInstant('2026-12-08', '17:00', 'Asia/Novosibirsk');
+    expect(timeOfDayInTimeZone(instant, 'Europe/Moscow')).toBe('13:00');
+    expect(timeOfDayInTimeZone(instant, 'Asia/Novosibirsk')).toBe('17:00');
   });
 });

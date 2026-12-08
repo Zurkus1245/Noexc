@@ -61,6 +61,7 @@ function buildService(overrides: {
     {} as LinkLifecycleHook,
     { record: vi.fn(async () => undefined) } as unknown as ProductEvents,
     { findActivity: vi.fn(async () => new Map()) },
+    { trainingTimeOf: vi.fn(async () => null) },
   );
 }
 

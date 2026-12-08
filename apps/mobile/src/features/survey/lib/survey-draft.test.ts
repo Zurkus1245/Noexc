@@ -1,4 +1,5 @@
-import { EMPTY_DRAFT, ageStatus, birthDateOf, isStepComplete, nextStep, previousStep, toSurveyRequest, toggleTrainingDay, weightOf, type SurveyDraft } from './survey-draft';
+import type { ClientSurvey } from '@noexcuse/contracts';
+import { EMPTY_DRAFT, ageStatus, editableSurvey, birthDateOf, isStepComplete, nextStep, previousStep, toSurveyRequest, toggleTrainingDay, weightOf, type SurveyDraft } from './survey-draft';
 
 const TODAY = '2026-11-18';
 
@@ -90,5 +91,25 @@ describe('toSurveyRequest', () => {
 
   it('is null while an answer is missing', () => {
     expect(toSurveyRequest(EMPTY_DRAFT, TODAY)).toBeNull();
+  });
+});
+
+describe('editableSurvey', () => {
+  const stored: ClientSurvey = {
+    birthDate: '1996-06-01',
+    sex: 'male',
+    heightCm: 180,
+    goal: 'keep',
+    level: 'mid',
+    trainingDays: [1, 3],
+    trainingTime: '18:00',
+  };
+
+  it('returns the stored survey as a PUT body', () => {
+    expect(editableSurvey(stored)).toEqual(stored);
+  });
+
+  it('refuses a survey with a value this app does not know, so a newer answer is not overwritten', () => {
+    expect(editableSurvey({ ...stored, goal: 'unknown' })).toBeNull();
   });
 });

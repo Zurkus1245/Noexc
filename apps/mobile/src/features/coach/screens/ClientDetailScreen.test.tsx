@@ -26,9 +26,9 @@ const BODY_PATH = `${DETAIL_PATH}/body`;
 const PAUSE_PATH = `/v1/links/${USER_ID}/pause`;
 const END_PATH = `/v1/links/${USER_ID}/end`;
 
-const detail = (status: string) => ({
+const detail = (status: string, trainingTime?: string) => ({
   link: { id: USER_ID, coachId: USER_ID, clientId: CLIENT_ID, status, createdAt: CREATED_AT, endedAt: null, endedBy: null },
-  client: { id: CLIENT_ID, displayName: 'Anna', timezone: 'Europe/Berlin' },
+  client: { id: CLIENT_ID, displayName: 'Anna', timezone: 'Europe/Berlin', ...(trainingTime === undefined ? {} : { trainingTime }) },
   flag: null,
 });
 
@@ -41,11 +41,19 @@ const bodyPage = (weightKg: number | null) => ({
 });
 
 // Routes each request by path; the link stays `status` until an action changes it in the test.
-const stubClient = ({ status = 'active', weightKg = null }: { status?: string; weightKg?: number | null } = {}) =>
+const stubClient = ({
+  status = 'active',
+  weightKg = null,
+  trainingTime,
+  coachZone = 'Europe/Berlin',
+}: { status?: string; weightKg?: number | null; trainingTime?: string; coachZone?: string } = {}) =>
   stubFetch((request) => {
     if (request.path === BODY_PATH) return { body: bodyPage(weightKg) };
+    if (request.path === '/v1/me') {
+      return { body: { id: USER_ID, role: 'coach', displayName: 'Coach', timezone: coachZone, createdAt: CREATED_AT } };
+    }
     if (request.method === 'POST') return { body: { ...detail(status).link, status: 'paused' } };
-    return { body: detail(status) };
+    return { body: detail(status, trainingTime) };
   });
 
 describe('ClientDetailScreen', () => {
@@ -60,6 +68,28 @@ describe('ClientDetailScreen', () => {
 
     expect(await screen.findByText('Anna')).toBeTruthy();
     expect(requests.some((request) => request.path === DETAIL_PATH)).toBe(true);
+  });
+
+  it('shows the client training time when the API sends it', async () => {
+    stubClient({ trainingTime: '17:05' });
+    await renderWithApi(<ClientDetailScreen />);
+
+    expect(await screen.findByText('Trains at 17:05')).toBeTruthy();
+  });
+
+  it('adds the coach clock when the coach lives in another zone', async () => {
+    stubClient({ trainingTime: '17:05', coachZone: 'UTC' });
+    await renderWithApi(<ClientDetailScreen />);
+
+    expect(await screen.findByText('Trains at 17:05 their time · 16:05 yours')).toBeTruthy();
+  });
+
+  it('shows no training time when the API leaves it out', async () => {
+    stubClient();
+    await renderWithApi(<ClientDetailScreen />);
+
+    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect(screen.queryByText(/Trains at/)).toBeNull();
   });
 
   it('shows the latest weight in the header subtitle', async () => {

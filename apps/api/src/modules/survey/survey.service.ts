@@ -44,6 +44,12 @@ export class SurveyService {
     return body;
   }
 
+  // CLIENT_TRAINING_TIME_READER for coaching, which checks the coach's access before asking. A time is kept even
+  // while the rest of the survey is incomplete.
+  async trainingTimeOf(clientId: string): Promise<string | null> {
+    return (await this.repo.find(clientId))?.trainingTime ?? null;
+  }
+
   // The survey of any user, or null while incomplete. Other modules read it through this method only.
   async ownSurvey(userId: string): Promise<PutSurveyRequest | null> {
     const row = await this.repo.find(userId);

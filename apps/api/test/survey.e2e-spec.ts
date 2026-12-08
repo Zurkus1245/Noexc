@@ -4,7 +4,7 @@ import { AccountExportSchema, CONSENT_VERSIONS, type PutSurveyRequest, ClientNut
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Clock } from '../src/common/clock/clock';
-import { type Actor, signIn } from './coaching-helpers';
+import { type Actor, linkBetween, signIn } from './coaching-helpers';
 import { createTestApp, resetDatabase, tokenFor } from './support';
 
 // Fixed clock: 2026-12-01 is the local today in Europe/Berlin (the zone signIn uses), so ages are deterministic.
@@ -167,6 +167,54 @@ describe('onboarding survey and automatic norm (ADR 0014)', () => {
       await putBody(client, TODAY, 80);
 
       expect((await nutrition(client)).body.autoTarget).toEqual(AUTO_TARGET);
+    });
+  });
+  describe('training time on the coach client detail', () => {
+    const detail = (coach: Actor, client: Actor) =>
+      request(app.getHttpServer()).get(`/v1/coach/clients/${client.id}`).set(auth(coach));
+    const withdrawHealth = (actor: Actor) =>
+      request(app.getHttpServer())
+        .post('/v1/me/consents')
+        .set(auth(actor))
+        .send({ type: 'health_data', version: CONSENT_VERSIONS.health_data, granted: false })
+        .expect(201);
+
+    async function linkedClient(): Promise<{ coach: Actor; client: Actor }> {
+      const coach = await signIn(app, 'coach', 'Coach Kim');
+      const client = await signIn(app, 'client', 'Client Vasya');
+      await linkBetween(app, coach, client);
+      return { coach, client };
+    }
+
+    it('shows the linked coach the client time in the client zone', async () => {
+      const { coach, client } = await linkedClient();
+      await putSurvey(client, { ...SURVEY, trainingTime: '17:05' }).expect(200);
+
+      const { body } = await detail(coach, client).expect(200);
+      expect(body.client).toMatchObject({ trainingTime: '17:05', timezone: 'Europe/Berlin' });
+    });
+
+    it('leaves the field out while the client has no survey', async () => {
+      const { coach, client } = await linkedClient();
+      const { body } = await detail(coach, client).expect(200);
+      expect(body.client).not.toHaveProperty('trainingTime');
+    });
+
+    it('leaves the field out once health data is withdrawn, without ending the link', async () => {
+      const { coach, client } = await linkedClient();
+      await putSurvey(client).expect(200);
+      await withdrawHealth(client);
+
+      const { body } = await detail(coach, client).expect(200);
+      expect(body.client).not.toHaveProperty('trainingTime');
+    });
+
+    it('answers 404 to a coach without a link to the client', async () => {
+      const { client } = await linkedClient();
+      await putSurvey(client).expect(200);
+      const stranger = await signIn(app, 'coach', 'Coach Other');
+      const { body } = await detail(stranger, client).expect(404);
+      expect(JSON.stringify(body)).not.toContain(SURVEY.trainingTime);
     });
   });
 });

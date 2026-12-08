@@ -132,7 +132,7 @@ Rules above stay binding; this section says what exists.
   (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (manual, versioned), client nutrition days and
   body entries (client-owned; coach reads from link start), client status + coach "Today" queue;
   food database (ADR 0011: USDA generic foods, Open Food Facts RU products, client-owned foods; trigram search; food log
-  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
+  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate; any training time HH:MM in the client's zone, shown on the coach client detail only with health access), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
   meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
   client search and status filters; client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
@@ -141,7 +141,7 @@ Rules above stay binding; this section says what exists.
   Prisma + Postgres 17, 16 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
   coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
-  client survey onboarding; own week without a coach (program templates from `packages/domain`, workout builder, move and
+  client survey onboarding (any training time, 5-minute steps; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder, move and
   clear days, early start; hidden while a coach is linked); workout streak; coach Today tab, client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
@@ -154,7 +154,7 @@ Rules above stay binding; this section says what exists.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
   push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   SMTP provider for sign-in mail (Russia, not chosen), coach second factor,
-  auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
+  workout reminders (ADR 0018 proposed: local, one hour before), auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
   workout (FR-WORK-005), workout outbox (ADR 0016 T2; order of work: `docs/backlog.md`),
   barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a

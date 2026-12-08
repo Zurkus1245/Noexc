@@ -1,7 +1,8 @@
-import { Chip, Segmented, Text, spacing } from '@noexcuse/ui';
+import { Chip, Text, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
 import { t, type MessageKey } from '../../../shared/i18n';
-import { TRAINING_TIMES, WEEKDAYS, toggleTrainingDay, type SurveyDraft } from '../lib/survey-draft';
+import { WEEKDAYS, toggleTrainingDay, type SurveyDraft } from '../lib/survey-draft';
+import { TrainingTimePicker } from './TrainingTimePicker';
 
 const DAY_LABEL_KEY = {
   1: 'survey.day.1',
@@ -12,8 +13,6 @@ const DAY_LABEL_KEY = {
   6: 'survey.day.6',
   7: 'survey.day.7',
 } as const satisfies Record<(typeof WEEKDAYS)[number], MessageKey>;
-
-const TIME_OPTIONS = TRAINING_TIMES.map((time) => ({ value: time, label: time }));
 
 interface ScheduleStepProps {
   readonly draft: SurveyDraft;
@@ -42,7 +41,7 @@ export function ScheduleStep({ draft, onChange }: ScheduleStepProps) {
         {count < 2 ? t('survey.minDays') : t('survey.daysCount', { count: String(count) })}
       </Text>
       <Text variant="label">{t('survey.time')}</Text>
-      <Segmented options={TIME_OPTIONS} value={draft.trainingTime} onChange={(trainingTime) => onChange({ trainingTime })} />
+      <TrainingTimePicker value={draft.trainingTime} onChange={(trainingTime) => onChange({ trainingTime })} />
     </View>
   );
 }
