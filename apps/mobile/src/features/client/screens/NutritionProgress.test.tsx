@@ -66,7 +66,7 @@ describe('NutritionScreen', () => {
     stubFetch((request) => {
       if (request.path === '/v1/me') return { body: profile };
       if (request.method === 'PUT') return { body: savedDay(request) };
-      return { body: { targets, autoTarget, days: [], entries, minKcalWarning: 1200 } };
+      return { body: { targets, autoTarget, ownTarget: null, days: [], entries, minKcalWarning: 1200 } };
     });
 
   const automaticNorm = { kcal: 2450, proteinG: 144, fatG: 72, carbsG: 307, text: null };
@@ -128,6 +128,47 @@ describe('NutritionScreen', () => {
     expect(await screen.findByText('150 kcal left')).toBeTruthy();
     expect(screen.getByText('2,300 / 2,450 kcal')).toBeTruthy();
     expect(screen.getByText('The norm is calculated automatically. It is not medical advice.')).toBeTruthy();
+  });
+
+  it('lets a client without a coach set own macros, with kcal derived as 4P + 4C + 9F, and go back to automatic', async () => {
+    let own: unknown = null;
+    const requests = stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.path === '/v1/client/nutrition/target') {
+        own = (request.body as { content: unknown }).content;
+        return { body: { content: own } };
+      }
+      return { body: { targets: [], autoTarget: automaticNorm, ownTarget: own, days: [], entries: [], minKcalWarning: null } };
+    });
+    await renderWithApi(<NutritionScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Change my macros' }));
+    expect(screen.queryByLabelText('Calories, kcal')).toBeTruthy();
+    // The own norm card comes before the day form on the screen.
+    const [carbs] = screen.getAllByLabelText('Carbs, g');
+    if (carbs === undefined) throw new Error('No carbs field');
+    await fireEvent.changeText(carbs, '300');
+    expect(screen.getByText('2,424 kcal')).toBeTruthy();
+    const [save] = screen.getAllByRole('button', { name: 'Save' });
+    if (save === undefined) throw new Error('No save button');
+    await fireEvent.press(save);
+
+    expect(await screen.findByText('2,424 kcal left')).toBeTruthy();
+    expect(screen.queryByText('The norm is calculated automatically. It is not medical advice.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Change my macros' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to automatic' }));
+
+    expect(await screen.findByText('2,450 kcal left')).toBeTruthy();
+    const puts = requests.filter((request) => request.path === '/v1/client/nutrition/target').map((request) => request.body);
+    expect(puts).toEqual([{ content: { kcal: 2424, proteinG: 144, fatG: 72, carbsG: 300, text: null } }, { content: null }]);
+  });
+
+  it('hides own macros while a coach is linked', async () => {
+    serve([target]);
+    await renderWithApi(<NutritionScreen />);
+
+    expect(await screen.findByText('2,000 kcal left')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change my macros' })).toBeNull();
   });
 
   it('prefers the coach target over the automatic norm and shows no reference note', async () => {

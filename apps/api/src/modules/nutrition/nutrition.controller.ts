@@ -10,6 +10,8 @@ import {
   type NutritionDayValues,
   NutritionDayValuesSchema,
   type NutritionTarget,
+  type PutOwnNutritionTargetRequest,
+  PutOwnNutritionTargetRequestSchema,
   type PutNutritionTargetRequest,
   PutNutritionTargetRequestSchema,
   type User,
@@ -62,6 +64,14 @@ export class ClientNutritionController {
   @Get()
   async get(@CurrentUser() user: User, @Query(RANGE_PIPE) range: CalendarRangeQuery): Promise<ClientNutritionResponse> {
     return this.nutrition.getForClient(user, range, await this.coaching.findClientLinks(user.id));
+  }
+
+  @Put('target')
+  putOwnTarget(
+    @CurrentUser() user: User,
+    @Body(new ZodValidationPipe(PutOwnNutritionTargetRequestSchema)) body: PutOwnNutritionTargetRequest,
+  ): Promise<PutOwnNutritionTargetRequest> {
+    return this.nutrition.putOwnTarget(user, body);
   }
 
   @Put('days/:date')

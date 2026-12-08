@@ -4,7 +4,7 @@ import { ConsentSchema } from './consent';
 import { CalendarEntrySchema } from './calendar';
 import { ClientFlagSchema, CoachClientSchema } from './coaching';
 import { FoodEntrySchema, FoodItemSchema } from './food';
-import { NutritionDaySchema, NutritionTargetSchema } from './nutrition';
+import { NutritionDaySchema, NutritionTargetContentSchema, NutritionTargetSchema } from './nutrition';
 import { PlanSchema } from './plan';
 import { ClientSurveySchema } from './survey';
 import { BodyEntrySchema } from './progress';
@@ -33,6 +33,7 @@ export const AccountExportSchema = z.object({
   calendarEntries: z.array(CalendarEntrySchema),
   workoutLogs: z.array(WorkoutLogSchema),
   nutritionTargets: z.array(NutritionTargetSchema),
+  ownNutritionTarget: NutritionTargetContentSchema.nullable(),
   nutritionDays: z.array(NutritionDaySchema),
   bodyEntries: z.array(BodyEntrySchema),
   survey: ClientSurveySchema.nullable(),

@@ -7,7 +7,7 @@ export type Db = Prisma.TransactionClient;
 export type DateRange = { from: Date; to: Date };
 export type TargetHead = Pick<NutritionTargetVersion, 'linkId' | 'version' | 'content' | 'createdAt'>;
 
-// Owns NutritionTargetVersion and NutritionDay. Links belong to coaching; locks are taken by AccessPolicy.
+// Owns NutritionTargetVersion, OwnNutritionTarget and NutritionDay. Links belong to coaching; locks are taken by AccessPolicy.
 @Injectable()
 export class NutritionRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,6 +54,20 @@ export class NutritionRepository {
   async deleteDay(clientId: string, date: Date): Promise<number> {
     const { count } = await this.prisma.nutritionDay.deleteMany({ where: { clientId, date } });
     return count;
+  }
+
+  ownTarget(clientId: string) {
+    return this.prisma.ownNutritionTarget.findUnique({ where: { clientId } });
+  }
+
+  // One row per client: a repeated save replaces it.
+  upsertOwnTarget(clientId: string, content: NutritionTargetContent) {
+    const json = content as Prisma.InputJsonValue;
+    return this.prisma.ownNutritionTarget.upsert({ where: { clientId }, create: { clientId, content: json }, update: { content: json } });
+  }
+
+  async deleteOwnTarget(clientId: string): Promise<void> {
+    await this.prisma.ownNutritionTarget.deleteMany({ where: { clientId } });
   }
 
   listTargetsOfClient(clientId: string) {

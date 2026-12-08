@@ -117,6 +117,7 @@ model User {
   nutritionTargetsByCoach  NutritionTargetVersion[] @relation("nutritionTargetsByCoach")
   nutritionTargetsOfClient NutritionTargetVersion[] @relation("nutritionTargetsOfClient")
   nutritionDays            NutritionDay[]
+  ownNutritionTarget       OwnNutritionTarget?
   bodyEntries              BodyEntry[]
   userFoods                UserFood[]
   foodEntries              FoodEntry[]
@@ -283,6 +284,14 @@ model NutritionTargetVersion {
 
   @@unique([linkId, version])
   @@index([clientId])
+}
+
+// The macros a client without a coach set instead of the automatic norm (ADR 0014); one row per client, removed to go back.
+model OwnNutritionTarget {
+  clientId  String   @id @db.Uuid
+  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  content   Json
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 // What the client ate on one local date; owned by the client, so it lives with or without a coach.

@@ -58,10 +58,18 @@ export const NutritionDaySchema = NutritionDayValuesSchema.extend({
 });
 export type NutritionDay = z.infer<typeof NutritionDaySchema>;
 
+// A client without a coach may replace the automatic norm with own macros (ADR 0014); null content returns to the automatic norm.
+// Its kcal is 4P + 4C + 9F of the macros, like a coach target; the client is its only writer, so it carries no version.
+// The response has the same shape: the stored content.
+export const PutOwnNutritionTargetRequestSchema = z.object({ content: NutritionTargetContentSchema.nullable() });
+export type PutOwnNutritionTargetRequest = z.infer<typeof PutOwnNutritionTargetRequestSchema>;
+
 // autoTarget is a reference norm from the client's survey and latest weight (null until both exist); not medical advice.
+// ownTarget is the client's own macros (null when none is set).
 export const ClientNutritionResponseSchema = z.object({
   targets: z.array(NutritionTargetSchema),
   autoTarget: NutritionTargetContentSchema.nullable(),
+  ownTarget: NutritionTargetContentSchema.nullable(),
   days: z.array(NutritionDaySchema),
   entries: z.array(FoodEntrySchema),
   minKcalWarning: z.number().int().positive().nullable(),

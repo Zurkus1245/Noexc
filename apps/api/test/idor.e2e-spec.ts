@@ -62,6 +62,7 @@ const EXPECTED_ROUTES = [
   'GET /v1/coach/clients/:clientId/body',
   'GET /v1/coach/today',
   'GET /v1/client/nutrition',
+  'PUT /v1/client/nutrition/target',
   'PUT /v1/client/nutrition/days/:date',
   'DELETE /v1/client/nutrition/days/:date',
   'GET /v1/client/body',
@@ -847,6 +848,12 @@ function stage3bRows(): Row[] {
       () => ({ method: 'put', path: `/v1/client/nutrition/days/${dayOffset(0)}`, body: NUTRITION_DAY }),
       ownRecordWant(withConsent(OK), NOT_FOUND),
       (res) => expect(res.body).toMatchObject({ date: dayOffset(0), ...NUTRITION_DAY }),
+    ),
+    ...rowsOf(
+      'client sets own macros',
+      () => ({ method: 'put', path: '/v1/client/nutrition/target', body: { content: NUTRITION_TARGET } }),
+      ownRecordWant(withConsent(OK), NOT_FOUND),
+      (res) => expect(res.body).toEqual({ content: NUTRITION_TARGET }),
     ),
     ...rowsOf(
       'client saves a nutrition day in the future',

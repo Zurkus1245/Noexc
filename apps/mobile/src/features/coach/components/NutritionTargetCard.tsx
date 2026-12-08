@@ -7,7 +7,6 @@ import { Button, Card, Meter, Text, TextField, spacing } from '@noexcuse/ui';
 import { StyleSheet, View } from 'react-native';
 import { NUTRITION_LIMITS, NutritionTargetContentSchema, type CoachNutritionResponse, type FoodEntry, type LocalDate, type NutritionTarget } from '@noexcuse/contracts';
 import {
-  KCAL_PER_G,
   MEAL_KEYS,
   addDays,
   groupByMeal,
@@ -21,9 +20,9 @@ import { useIdempotencyKey } from '../../../shared/api/idempotency';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { EditConflict } from '../../../shared/components/EditConflict';
 import { MacroFields } from '../../../shared/components/MacroFields';
+import { TargetKcal } from '../../../shared/components/TargetKcal';
 import { confirmLowKcal } from '../../../shared/components/confirm';
-import { macroFormSchema, macroFormValues, macroLine, type MacroFormValues } from '../../../shared/forms/macro-form';
-import { parseDecimal } from '../../../shared/forms/number-input';
+import { gramsTargetFormSchema, macroFormValues, macroLine, macrosOf, type MacroFormValues } from '../../../shared/forms/macro-form';
 import { formatNumber } from '../../../shared/format/number';
 import { mealTitle } from '../../../shared/food/meal-title';
 import { t } from '../../../shared/i18n';
@@ -33,8 +32,7 @@ const INTAKE_DAYS = 14;
 
 type TargetFormValues = MacroFormValues & { text: string };
 
-// The coach types grams only; kcal is derived as 4P + 4C + 9F on save (and the server checks it), so its field is not validated.
-const targetFormSchema = macroFormSchema('target').extend({ kcal: z.string(), text: z.string().max(NUTRITION_LIMITS.textMax) });
+const targetFormSchema = gramsTargetFormSchema.extend({ text: z.string().max(NUTRITION_LIMITS.textMax) });
 
 interface NutritionTargetCardProps {
   readonly clientId: string;
@@ -163,7 +161,7 @@ function TargetForm({ clientId, target }: { readonly clientId: string; readonly 
 
   const submitOver = (version: number) =>
     form.handleSubmit(async (values) => {
-      const macros = { proteinG: parseDecimal(values.proteinG), fatG: parseDecimal(values.fatG), carbsG: parseDecimal(values.carbsG) };
+      const macros = macrosOf(values);
       const content = { ...macros, kcal: macroKcal(macros), text: values.text.trim() === '' ? null : values.text.trim() };
       if (target.minKcalWarning !== null && isBelowMinKcal(content.kcal, target.minKcalWarning) && !(await confirmLowKcal(target.minKcalWarning))) {
         return;
@@ -208,24 +206,6 @@ function TargetForm({ clientId, target }: { readonly clientId: string; readonly 
       ) : (
         <Button label={t('common.save')} loading={save.isPending} onPress={() => void submitOver(baseVersion)} />
       )}
-    </>
-  );
-}
-
-// The target's kcal from the typed grams: the total, then what each macro gives (4, 9 and 4 kcal per gram).
-function TargetKcal({ values }: { readonly values: Partial<TargetFormValues> }) {
-  const [proteinG, fatG, carbsG] = [values.proteinG, values.fatG, values.carbsG].map((value) => parseDecimal(value ?? ''));
-  if (proteinG === undefined || fatG === undefined || carbsG === undefined || ![proteinG, fatG, carbsG].every(Number.isFinite)) return null;
-  return (
-    <>
-      <Text variant="heading">{t('nutrition.targetKcal', { kcal: formatNumber(macroKcal({ proteinG, fatG, carbsG }), 0) })}</Text>
-      <Text variant="caption" tone="muted">
-        {t('nutrition.macroKcal', {
-          protein: formatNumber(proteinG * KCAL_PER_G.protein, 0),
-          fat: formatNumber(fatG * KCAL_PER_G.fat, 0),
-          carbs: formatNumber(carbsG * KCAL_PER_G.carbs, 0),
-        })}
-      </Text>
     </>
   );
 }

@@ -45,7 +45,7 @@ const SURVEY = {
   trainingTime: '18:00',
 };
 
-const NUTRITION = { targets: [], autoTarget: null, days: [], entries: [], minKcalWarning: null };
+const NUTRITION = { targets: [], autoTarget: null, ownTarget: null, days: [], entries: [], minKcalWarning: null };
 
 const exercise = { key: '55555555-5555-4555-8555-555555555555', name: 'Back squat', sets: 3, repsMin: 5, repsMax: 5, weightKg: null, restSec: null, note: null };
 

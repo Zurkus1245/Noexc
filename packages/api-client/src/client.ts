@@ -47,6 +47,7 @@ import {
   LocalTokenResponseSchema,
   MoveCalendarEntryRequestSchema,
   NutritionDaySchema,
+  PutOwnNutritionTargetRequestSchema,
   NutritionDayValuesSchema,
   NutritionTargetSchema,
   PageQuerySchema,
@@ -540,6 +541,12 @@ export const createApiClient = (options: ApiClientOptions) => {
         parseResponse(
           ClientNutritionResponseSchema,
           await send({ method: 'GET', path: API_PATHS.clientNutrition, auth: AUTHENTICATED, query: rangeParams(range) }),
+        ),
+      // The client's own macros, or null to go back to the automatic norm; PUT replaces, so a retry is safe.
+      putOwnNutritionTarget: async (body: z.input<typeof PutOwnNutritionTargetRequestSchema>) =>
+        parseResponse(
+          PutOwnNutritionTargetRequestSchema,
+          await send({ method: 'PUT', path: API_PATHS.clientNutritionTarget, auth: AUTHENTICATED, body: parseRequest(PutOwnNutritionTargetRequestSchema, body) }),
         ),
       // PUT by date: the date is the record's identity, so a retry replaces, never duplicates.
       putNutritionDay: async (date: string, body: z.input<typeof NutritionDayValuesSchema>) =>

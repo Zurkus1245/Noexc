@@ -53,3 +53,7 @@ export const toNutritionDay = (row: NutritionDayRow): NutritionDay => ({
   carbsG: row.carbsG.toNumber(),
   updatedAt: row.updatedAt.toISOString(),
 });
+
+// The client's own macros, as stored after contract validation; null when none is set.
+export const toOwnTarget = (row: { content: unknown } | null): NutritionTargetContent | null =>
+  row === null ? null : (row.content as NutritionTargetContent);

@@ -16,6 +16,7 @@ import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
 import { FoodDaySummary } from '../components/FoodDaySummary';
 import { MealCards } from '../components/MealCards';
+import { OwnTargetCard } from '../components/OwnTargetCard';
 import { dayTargetOf } from '../lib/day-target';
 import { useDeleteNutritionDay, useMyNutrition, useSaveNutritionDay } from '../hooks/useHealthRecords';
 
@@ -55,6 +56,10 @@ function Nutrition({ today }: { readonly today: LocalDate }) {
       <ScreenHeader title={t('nutrition.title')} />
       <FoodDaySummary eatenKcal={eatenKcal} eatenProteinG={eatenProteinG} target={target.content} automatic={target.automatic} />
       <MealCards entries={todayEntries} onAdd={(meal) => router.push({ pathname: '/food-add', params: { meal } })} />
+      {/* Without a coach the client may set own macros; a coach's target replaces this card. Remounts when the stored norm changes. */}
+      {nutrition.data.targets.length === 0 ? (
+        <OwnTargetCard key={target.content === null ? 'none' : macroLine(target.content)} own={nutrition.data.ownTarget} start={target.content} />
+      ) : null}
       {/* Remounts when the stored record changes, so the form always starts from the server's value. */}
       <DayForm key={todayRecord?.updatedAt ?? 'new'} date={today} record={todayRecord} threshold={nutrition.data.minKcalWarning} />
       <History days={nutrition.data.days} />

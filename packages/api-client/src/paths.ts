@@ -19,6 +19,7 @@ export const API_PATHS = {
   clientPlans: '/v1/client/plans',
   clientWorkoutLogs: '/v1/client/workout-logs',
   clientNutrition: '/v1/client/nutrition',
+  clientNutritionTarget: '/v1/client/nutrition/target',
   clientBody: '/v1/client/body',
   clientProgress: '/v1/client/progress',
   clientStrength: '/v1/client/progress/strength',

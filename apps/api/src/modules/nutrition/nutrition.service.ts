@@ -8,7 +8,9 @@ import type {
   NutritionDay,
   NutritionDayValues,
   NutritionTarget,
+  NutritionTargetContent,
   PutNutritionTargetRequest,
+  PutOwnNutritionTargetRequest,
   User,
 } from '@noexcuse/contracts';
 import { linkWindowStart, macroKcal, todayInTimeZone } from '@noexcuse/domain';
@@ -23,7 +25,7 @@ import { FoodsService } from '../foods/foods.service';
 import { ProgressService } from '../progress/progress.service';
 import { SurveyService } from '../survey/survey.service';
 import { toDbDate } from '../../common/prisma/db-date';
-import { toAutoTarget, toNutritionDay, toTarget } from './nutrition.mapper';
+import { toAutoTarget, toNutritionDay, toOwnTarget, toTarget } from './nutrition.mapper';
 import { NutritionRepository } from './nutrition.repository';
 
 const NOT_FOUND_STATUS = 404;
@@ -68,8 +70,7 @@ export class NutritionService {
 
   async putTarget(coach: User, clientId: string, body: PutNutritionTargetRequest): Promise<NutritionTarget> {
     assertRole(coach, 'coach');
-    // The target's kcal is derived from its macros (4P + 4C + 9F); a client that sends other kcal is rejected.
-    if (body.content.kcal !== macroKcal(body.content)) throw kcalNotFromMacros();
+    assertKcalFromMacros(body.content);
     try {
       return await this.repo.transaction(async (tx) => {
         const link = await this.access.assertClientAccessLocked(tx, { id: coach.id, role: 'coach' }, clientId, 'health');
@@ -93,8 +94,9 @@ export class NutritionService {
   async getForClient(client: User, range: CalendarRangeQuery, links: readonly OwnLink[]): Promise<ClientNutritionResponse> {
     assertRole(client, 'client');
     const open = links.filter((link) => link.status !== 'ended');
-    const [targets, days, entries, survey, weightKg] = await Promise.all([
+    const [targets, own, days, entries, survey, weightKg] = await Promise.all([
       this.repo.currentTargets(open.map((link) => link.id)),
+      this.repo.ownTarget(client.id),
       this.repo.listDays(client.id, { from: toDbDate(range.from), to: toDbDate(range.to) }),
       this.foods.entriesInRange(client.id, range.from, range.to),
       this.survey.ownSurvey(client.id),
@@ -104,10 +106,23 @@ export class NutritionService {
     return {
       targets: open.map((link) => toTarget(link.id, client.id, byLink.get(link.id) ?? null, this.minKcalWarning)),
       autoTarget: toAutoTarget(survey, weightKg, todayInTimeZone(client.timezone, this.clock.now()), this.minKcalWarning),
+      ownTarget: toOwnTarget(own),
       days: days.map(toNutritionDay),
       entries,
       minKcalWarning: this.minKcalWarning,
     };
+  }
+
+  // The client's own macros instead of the automatic norm; health data, so the health consent is required (152-FZ art. 10).
+  async putOwnTarget(client: User, body: PutOwnNutritionTargetRequest): Promise<PutOwnNutritionTargetRequest> {
+    assertRole(client, 'client');
+    if (body.content !== null) assertKcalFromMacros(body.content);
+    await this.access.assertOwnHealthConsent(client.id);
+    if (body.content === null) {
+      await this.repo.deleteOwnTarget(client.id);
+      return { content: null };
+    }
+    return { content: toOwnTarget(await this.repo.upsertOwnTarget(client.id, body.content)) };
   }
 
   async putDay(client: User, date: LocalDate, values: NutritionDayValues): Promise<NutritionDay> {
@@ -120,10 +135,18 @@ export class NutritionService {
     if ((await this.repo.deleteDay(client.id, toDbDate(date))) === 0) throw notFound();
   }
 
-  async exportClientData(clientId: string, links: readonly OwnLink[]): Promise<Pick<AccountExport, 'nutritionTargets' | 'nutritionDays'>> {
+  async exportClientData(
+    clientId: string,
+    links: readonly OwnLink[],
+  ): Promise<Pick<AccountExport, 'nutritionTargets' | 'ownNutritionTarget' | 'nutritionDays'>> {
     const own = new Set(links.filter((link) => link.clientId === clientId).map((link) => link.id));
-    const [targets, days] = await Promise.all([this.repo.listTargetsOfClient(clientId), this.repo.listDays(clientId, null)]);
+    const [targets, ownTarget, days] = await Promise.all([
+      this.repo.listTargetsOfClient(clientId),
+      this.repo.ownTarget(clientId),
+      this.repo.listDays(clientId, null),
+    ]);
     return {
+      ownNutritionTarget: toOwnTarget(ownTarget),
       nutritionTargets: targets.filter((row) => own.has(row.linkId)).map((row) => toTarget(row.linkId, clientId, row, this.minKcalWarning)),
       nutritionDays: days.map(toNutritionDay),
     };
@@ -144,8 +167,10 @@ function notFound(): ApiError {
   return new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
 }
 
-function kcalNotFromMacros(): ApiError {
-  return new ApiError(BAD_REQUEST_STATUS, 'VALIDATION_FAILED', 'Request validation failed', [
+// A target's kcal is derived from its macros (4P + 4C + 9F); a request with other kcal is rejected.
+function assertKcalFromMacros(content: NutritionTargetContent): void {
+  if (content.kcal === macroKcal(content)) return;
+  throw new ApiError(BAD_REQUEST_STATUS, 'VALIDATION_FAILED', 'Request validation failed', [
     { path: 'content.kcal', message: 'must equal 4 × protein + 4 × carbs + 9 × fat' },
   ]);
 }

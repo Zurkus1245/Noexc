@@ -82,6 +82,30 @@ describe('nutrition, body progress and coach overview', () => {
   }
 
   describe('nutrition', () => {
+    const putOwn = (client: Actor, content: object | null) => api().put('/v1/client/nutrition/target').set(auth(client)).send({ content });
+    const OWN = { kcal: 2424, proteinG: 144, fatG: 72, carbsG: 300, text: null };
+
+    it('lets a client set own macros, checks their kcal and goes back to the automatic norm', async () => {
+      const client = await soloClient();
+      await putOwn(client, OWN).expect(200).expect((res) => expect(res.body).toEqual({ content: OWN }));
+      const own = await api().get('/v1/client/nutrition').query({ from: today(), to: today() }).set(auth(client)).expect(200);
+      expect(own.body.ownTarget).toEqual(OWN);
+
+      await putOwn(client, { ...OWN, kcal: 2500 })
+        .expect(400)
+        .expect((res) => expect(res.body.errors).toEqual([expect.objectContaining({ path: 'content.kcal' })]));
+      await putOwn(client, null).expect(200).expect((res) => expect(res.body).toEqual({ content: null }));
+      const back = await api().get('/v1/client/nutrition').query({ from: today(), to: today() }).set(auth(client)).expect(200);
+      expect(back.body.ownTarget).toBeNull();
+    });
+
+    it('refuses own macros without health consent and from a coach', async () => {
+      const client = await signIn(app, 'client');
+      await putOwn(client, OWN).expect(404);
+      const coach = await signIn(app, 'coach');
+      await putOwn(coach, OWN).expect(403);
+    });
+
     it('lets the coach set a versioned target, the client see it, and returns the configured threshold', async () => {
       const { coach, client, linkId } = await linked();
       const first = await putTarget(coach, client, 0).expect(200);
@@ -237,15 +261,18 @@ describe('nutrition, body progress and coach overview', () => {
     const { coach, client } = await linked();
     await putTarget(coach, client, 0).expect(200);
     await putDay(client, today()).expect(200);
+    await api().put('/v1/client/nutrition/target').set(auth(client)).send({ content: TARGET }).expect(200);
     await putBody(client, today()).expect(200);
 
     const exported = AccountExportSchema.parse((await api().get('/v1/me/export').set(auth(client)).expect(200)).body);
     expect(exported.nutritionTargets).toEqual([expect.objectContaining({ version: 1, content: TARGET })]);
+    expect(exported.ownNutritionTarget).toEqual(TARGET);
     expect(exported.nutritionDays).toEqual([expect.objectContaining({ date: today(), kcal: DAY.kcal })]);
     expect(exported.bodyEntries).toEqual([expect.objectContaining({ date: today(), weightKg: BODY.weightKg })]);
 
     await api().delete('/v1/me').set(auth(client)).expect(204);
     expect(await prisma().nutritionTargetVersion.count()).toBe(0);
+    expect(await prisma().ownNutritionTarget.count()).toBe(0);
     expect(await prisma().nutritionDay.count()).toBe(0);
     expect(await prisma().bodyEntry.count()).toBe(0);
   });

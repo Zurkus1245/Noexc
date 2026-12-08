@@ -132,15 +132,15 @@ Rules above stay binding; this section says what exists.
   (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (grams typed, kcal = 4P + 4C + 9F checked by the server, versioned), client nutrition days and
   body entries (client-owned; coach reads from link start), client status + coach "Today" queue;
   food database (ADR 0011: USDA generic foods, Open Food Facts RU products, client-owned foods; trigram search; food log
-  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate; any training time HH:MM in the client's zone, shown on the coach client detail only with health access), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
+  entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate; any training time HH:MM in the client's zone, shown on the coach client detail only with health access), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins), own macros of a client instead of it (kcal derived, 4P + 4C + 9F);
   meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
   client search and status filters; a missed day of the current week moves forward only, by the coach or by the client (also a coach's entry; the coach sees it); client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
   never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference, reminder preference (ADR 0018); idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 17 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  Prisma + Postgres 17, 18 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
-  coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
+  coach plan-vs-fact screen and weekly adherence; client Nutrition (meals; own macros without a coach) and Progress (weight, strength, records, history) tabs;
   local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
   client survey onboarding (any training time, 5-minute steps; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder with typed numbers, move and
   clear days, early start; hidden while a coach is linked); workout streak; coach Today tab (a flagged client: open plan, clear flag; a missed day of this week moves to the client's tomorrow), plan editor with typed numbers, client status,

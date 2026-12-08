@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BodyEntryValues, LocalDate, NutritionDayValues } from '@noexcuse/contracts';
+import type { BodyEntryValues, LocalDate, NutritionDayValues, NutritionTargetContent } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
 import {
   bodyQuery,
@@ -60,4 +60,14 @@ export const useDeleteBodyEntry = () => {
 export const useProgressState = () => {
   const api = useApi();
   return useQuery(progressQuery(api));
+};
+
+// Own macros of a client without a coach; null content goes back to the automatic norm.
+export const useSaveOwnTarget = () => {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (content: NutritionTargetContent | null) => api.client.putOwnNutritionTarget({ content }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: nutritionQueryKey }),
+  });
 };

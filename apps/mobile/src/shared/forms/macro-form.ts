@@ -7,6 +7,7 @@ import {
   NutritionTargetContentSchema,
   type NutritionDayValues,
 } from '@noexcuse/contracts';
+import type { Macros } from '@noexcuse/domain';
 import { t } from '../i18n';
 import { numberText, parseDecimal } from './number-input';
 
@@ -63,3 +64,12 @@ export const macroLine = (values: NutritionDayValues): string =>
     fat: String(values.fatG),
     carbs: String(values.carbsG),
   });
+
+// A target typed in grams: kcal is derived as 4P + 4C + 9F on save (the server checks it), so its field is not validated.
+export const gramsTargetFormSchema = macroFormSchema('target').extend({ kcal: z.string() });
+
+export const macrosOf = (values: Pick<MacroFormValues, 'proteinG' | 'fatG' | 'carbsG'>): Macros => ({
+  proteinG: parseDecimal(values.proteinG),
+  fatG: parseDecimal(values.fatG),
+  carbsG: parseDecimal(values.carbsG),
+});
