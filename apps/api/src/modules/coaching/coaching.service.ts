@@ -25,6 +25,8 @@ import {
   inviteState,
   missingRequiredForRedeem,
   normalizeSearchName,
+  startOfWeek,
+  todayInTimeZone,
   transitionLink as decideLinkTransition,
 } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
@@ -180,6 +182,8 @@ export class CoachingService {
           clientStatus: status.clientStatus,
           since: status.since,
           flag: row.flag,
+          missedEntryId: status.missedEntryId,
+          timezone: client.timezone,
         },
       ];
     });
@@ -201,7 +205,7 @@ export class CoachingService {
   private async statusesOf(
     rows: readonly OpenLinkRow[],
     clients: ReadonlyMap<string, { id: string; timezone: string }>,
-  ): Promise<Map<string, { clientStatus: ClientStatus; since: LocalDate | null }>> {
+  ): Promise<Map<string, { clientStatus: ClientStatus; since: LocalDate | null; missedEntryId: string | null }>> {
     const healthVisible = await this.access.healthVisibleClients(presentIds(rows.map((row) => row.clientId)));
     const requests = rows.flatMap((row) => {
       const client = row.clientId === null ? undefined : clients.get(row.clientId);
@@ -217,8 +221,11 @@ export class CoachingService {
           lastFinishedAssigned: found?.lastFinished?.status ?? null,
           hasEntryFromToday: found?.hasEntryFromToday ?? false,
         });
-        const since = status === 'missed' ? (found?.lastFinished?.date ?? null) : null;
-        return [request.linkId, { clientStatus: status, since }];
+        const missed = status === 'missed' ? (found?.lastFinished ?? null) : null;
+        // Only a missed day of the client's current week may still be moved (PlansService.assertMissedMove).
+        const weekStart = startOfWeek(todayInTimeZone(request.clientTimezone, this.clock.now()));
+        const missedEntryId = missed !== null && missed.date >= weekStart ? missed.entryId : null;
+        return [request.linkId, { clientStatus: status, since: missed?.date ?? null, missedEntryId }];
       }),
     );
   }

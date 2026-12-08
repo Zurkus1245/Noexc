@@ -25,11 +25,12 @@ export const useScheduleWorkouts = () => {
   });
 };
 
-export const useMoveOwnEntry = () => {
+// Moves an own entry or a coach's one; the coach sees the new day on the next read.
+export const useMoveMyEntry = () => {
   const api = useApi();
   const invalidate = useInvalidateSchedule();
   return useMutation({
-    mutationFn: ({ entryId, date }: { entryId: string; date: LocalDate }) => api.client.moveOwnEntry(entryId, { date }),
+    mutationFn: ({ entryId, date }: { entryId: string; date: LocalDate }) => api.client.moveEntry(entryId, { date }),
     onSuccess: invalidate,
   });
 };
@@ -44,7 +45,7 @@ export const useStartOwnEntryEarly = (entryId: string) => {
   const logId = useRef(randomUUID()).current;
   return useMutation({
     mutationFn: async (today: LocalDate) => {
-      await api.client.moveOwnEntry(entryId, { date: today });
+      await api.client.moveEntry(entryId, { date: today });
       return api.client.startWorkoutLog({ id: logId, calendarEntryId: entryId });
     },
     onSuccess: (log) => {

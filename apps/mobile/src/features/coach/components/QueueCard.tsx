@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar, Button, Card, Text, spacing } from '@noexcuse/ui';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { useSetClientFlag } from '../hooks/useCoachActions';
+import { useMoveCalendarEntry } from '../hooks/useCoachCalendar';
 import type { TodayQueueItem } from '@noexcuse/contracts';
+import { addDays, todayInTimeZone } from '@noexcuse/domain';
 import { t } from '../../../shared/i18n';
 import { ClientStatusPill } from './ClientStatusPill';
 
@@ -13,6 +15,8 @@ export function QueueCard({ item }: { readonly item: TodayQueueItem }) {
   const params = { clientId: item.clientId };
   const action = primaryAction(item);
   const clearFlag = useSetClientFlag(item.clientId);
+  const move = useMoveCalendarEntry(item.clientId);
+  const missedEntryId = item.flag === null ? item.missedEntryId : null;
   return (
     <Card>
       <View style={styles.person}>
@@ -36,8 +40,17 @@ export function QueueCard({ item }: { readonly item: TodayQueueItem }) {
         <ClientStatusPill status={item.clientStatus} />
       </View>
       {clearFlag.isError ? <ApiErrorBanner error={clearFlag.error} /> : null}
+      {move.isError ? <ApiErrorBanner error={move.error} /> : null}
       <View style={styles.actions}>
-        {action === null ? null : (
+        {missedEntryId !== null ? (
+          <Button
+            label={t('coachToday.moveTomorrow')}
+            loading={move.isPending}
+            // Tomorrow in the client's zone: that is the day the client sees.
+            onPress={() => move.mutate({ entryId: missedEntryId, date: addDays(todayInTimeZone(item.timezone, new Date()), 1) })}
+            style={styles.action}
+          />
+        ) : action === null ? null : (
           <Button label={t(action.label)} onPress={() => router.push({ pathname: action.pathname, params })} style={styles.action} />
         )}
         {item.flag === null ? (

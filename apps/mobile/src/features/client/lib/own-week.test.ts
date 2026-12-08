@@ -1,6 +1,7 @@
 import type { CalendarEntry } from '@noexcuse/contracts';
 import type { ProgramTemplate } from '@noexcuse/domain';
 import {
+  canMoveCoachEntryToToday,
   canMoveToToday,
   buildableDay,
   canOpenMenu,
@@ -88,6 +89,14 @@ describe('own week helpers', () => {
     expect(canMoveToToday(missed, TODAY, WEEK_START, true)).toBe(false);
     expect(canMoveToToday(entry({ date: '2026-11-09', dayStatus: 'missed' }), TODAY, WEEK_START, false)).toBe(false);
     expect(canMoveToToday(entry({ date: '2026-11-17', dayStatus: 'done' }), TODAY, WEEK_START, false)).toBe(false);
+  });
+
+  it('moves a missed coach entry of this week to today, never an own one or one from last week', () => {
+    const coached = { linkId: USER, coachId: USER, dayStatus: 'missed' as const };
+    expect(canMoveCoachEntryToToday(entry({ ...coached, date: '2026-11-16' }), TODAY, WEEK_START)).toBe(true);
+    expect(canMoveCoachEntryToToday(entry({ ...coached, date: '2026-11-09' }), TODAY, WEEK_START)).toBe(false);
+    expect(canMoveCoachEntryToToday(entry({ date: '2026-11-17', dayStatus: 'missed' }), TODAY, WEEK_START)).toBe(false);
+    expect(canMoveCoachEntryToToday(entry({ ...coached, date: '2026-11-17', dayStatus: 'done' }), TODAY, WEEK_START)).toBe(false);
   });
 
   it('starts a future own entry early only when today has no own workout', () => {

@@ -135,7 +135,7 @@ Rules above stay binding; this section says what exists.
   entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate; any training time HH:MM in the client's zone, shown on the coach client detail only with health access), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);
   meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
-  client search and status filters; client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
+  client search and status filters; a missed day of the current week moves forward only, by the coach or by the client (also a coach's entry; the coach sees it); client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
   never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference, reminder preference (ADR 0018); idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
   Prisma + Postgres 17, 17 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
@@ -143,7 +143,7 @@ Rules above stay binding; this section says what exists.
   coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
   local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
   client survey onboarding (any training time, 5-minute steps; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder, move and
-  clear days, early start; hidden while a coach is linked); workout streak; coach Today tab (a flagged client: open plan, clear flag), plan editor with typed numbers and undo of a removal, client status,
+  clear days, early start; hidden while a coach is linked); workout streak; coach Today tab (a flagged client: open plan, clear flag; a missed day of this week moves to the client's tomorrow), plan editor with typed numbers and undo of a removal, client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,

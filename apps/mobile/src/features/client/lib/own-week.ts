@@ -53,6 +53,10 @@ export const canMoveToToday = (
   entry.date < today &&
   !hasOwnToday;
 
+// A missed coach workout of the current week may move to today; the coach sees the move (a coach may plan several a day).
+export const canMoveCoachEntryToToday = (entry: CalendarEntry, today: LocalDate, currentWeekStart: LocalDate): boolean =>
+  !isOwnEntry(entry) && entry.log === null && entry.dayStatus === 'missed' && entry.date >= currentWeekStart && entry.date < today;
+
 // A future own workout may be started now: it moves to today first, so today must be free.
 export const canStartEarly = (entry: CalendarEntry, today: LocalDate, hasOwnToday: boolean): boolean =>
   isOwnEntry(entry) && entry.log === null && entry.date > today && !hasOwnToday;

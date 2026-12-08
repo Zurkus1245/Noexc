@@ -298,14 +298,33 @@ describe('PlansService calendar writes', () => {
 describe('PlansService keeps history fixed', () => {
   const pastEntry = storedEntry({ date: new Date('2026-11-20T00:00:00.000Z') });
 
-  it('answers ENTRY_IN_PAST when moving an entry dated before the client today', async () => {
-    const { service, repo } = buildService({ repo: { findEntryOfOwner: vi.fn(async () => pastEntry) } });
+  it('answers ENTRY_IN_PAST when moving an entry dated before the week of the client today', async () => {
+    const lastWeek = storedEntry({ date: new Date('2026-11-13T00:00:00.000Z') });
+    const { service, repo } = buildService({ repo: { findEntryOfOwner: vi.fn(async () => lastWeek) } });
 
     await expect(service.moveEntry(COACH, CLIENT_ID, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
       status: 409,
       code: 'ENTRY_IN_PAST',
     });
     expect(repo.moveEntry).not.toHaveBeenCalled();
+  });
+
+  it('moves a missed day of this week forward, never to another past day', async () => {
+    const missed = storedEntry({ date: new Date('2026-11-18T00:00:00.000Z') });
+    const { service, repo } = buildService({
+      repo: {
+        findEntryOfOwner: vi.fn(async () => missed),
+        currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
+      },
+    });
+
+    await expect(service.moveEntry(COACH, CLIENT_ID, ENTRY_ID, { date: '2026-11-19' })).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      errors: [{ path: 'date' }],
+    });
+    await service.moveEntry(COACH, CLIENT_ID, ENTRY_ID, { date: '2026-11-22' });
+    expect(repo.moveEntry).toHaveBeenCalledWith(expect.anything(), ENTRY_ID, { linkId: LINK_ID }, new Date('2026-11-22T00:00:00.000Z'));
   });
 
   it('answers ENTRY_IN_PAST when deleting an entry dated before the client today', async () => {
@@ -336,13 +355,14 @@ describe('PlansService own calendar (linkId null)', () => {
   it('answers DAY_OCCUPIED when the client moves an entry onto a day that already has an own entry', async () => {
     const { service, access, repo } = buildService({
       repo: {
+        findEntry: vi.fn(async () => ownEntry),
         findEntryOfOwner: vi.fn(async () => ownEntry),
         currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
         findOwnEntryOnDate: vi.fn(async () => storedEntry({ id: OTHER_ENTRY_ID, linkId: null })),
       },
     });
 
-    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
+    await expect(service.moveClientEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' }, [])).rejects.toMatchObject({
       status: 409,
       code: 'DAY_OCCUPIED',
     });
@@ -352,10 +372,13 @@ describe('PlansService own calendar (linkId null)', () => {
 
   it('answers ENTRY_IN_PAST for an own entry dated before the week of today', async () => {
     const { service } = buildService({
-      repo: { findEntryOfOwner: vi.fn(async () => storedEntry({ linkId: null, date: new Date('2026-11-13T00:00:00.000Z') })) },
+      repo: {
+        findEntry: vi.fn(async () => storedEntry({ linkId: null, date: new Date('2026-11-13T00:00:00.000Z') })),
+        findEntryOfOwner: vi.fn(async () => storedEntry({ linkId: null, date: new Date('2026-11-13T00:00:00.000Z') })),
+      },
     });
 
-    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' })).rejects.toMatchObject({
+    await expect(service.moveClientEntry(CLIENT, ENTRY_ID, { date: '2026-11-25' }, [])).rejects.toMatchObject({
       status: 409,
       code: 'ENTRY_IN_PAST',
     });
@@ -364,12 +387,13 @@ describe('PlansService own calendar (linkId null)', () => {
   it('answers VALIDATION_FAILED when an own entry moves beyond the self-schedule window', async () => {
     const { service } = buildService({
       repo: {
+        findEntry: vi.fn(async () => ownEntry),
         findEntryOfOwner: vi.fn(async () => ownEntry),
         currentVersion: vi.fn(async () => ({ version: 1, content: content(WORKOUT_KEY), createdAt: NOW })),
       },
     });
 
-    await expect(service.moveOwnEntry(CLIENT, ENTRY_ID, { date: '2026-12-10' })).rejects.toMatchObject({
+    await expect(service.moveClientEntry(CLIENT, ENTRY_ID, { date: '2026-12-10' }, [])).rejects.toMatchObject({
       status: 400,
       code: 'VALIDATION_FAILED',
       errors: [{ path: 'date' }],

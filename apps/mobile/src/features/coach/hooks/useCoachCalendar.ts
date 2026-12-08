@@ -2,17 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateCalendarEntryRequest, LocalDate } from '@noexcuse/contracts';
 import { useApi } from '../../../shared/api/api-context';
 import { useIdempotencyKey } from '../../../shared/api/idempotency';
-import { coachCalendarQuery, coachCalendarQueryKey } from '../api/coach-api';
+import { coachCalendarQuery, coachCalendarQueryKey, todayQueueQueryKey } from '../api/coach-api';
 
 export const useCoachCalendar = (clientId: string, range: { from: LocalDate; to: LocalDate }) => {
   const api = useApi();
   return useQuery(coachCalendarQuery(api, clientId, range));
 };
 
-// Every calendar write refreshes all loaded weeks of this client, not only the one on screen.
+// Every calendar write refreshes all loaded weeks of this client, not only the one on screen, and the Today queue,
+// whose statuses come from the calendar.
 export const useCalendarInvalidation = (clientId: string) => {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: coachCalendarQueryKey(clientId) });
+  return () =>
+    Promise.all([coachCalendarQueryKey(clientId), todayQueueQueryKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 };
 
 export const useCreateCalendarEntry = (clientId: string) => {

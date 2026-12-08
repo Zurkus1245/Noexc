@@ -3,7 +3,7 @@ import { Button, Text, spacing } from '@noexcuse/ui';
 import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
-import { useMoveOwnEntry, useStartOwnEntryEarly } from '../hooks/useOwnSchedule';
+import { useMoveMyEntry, useStartOwnEntryEarly } from '../hooks/useOwnSchedule';
 import { canMoveToToday, canOpenMenu, canStartEarly } from '../lib/own-week';
 import { weekdayLabel } from '../lib/week-strip';
 import { DayWorkoutCard } from './DayWorkoutCard';
@@ -18,7 +18,7 @@ interface OwnEntryCardProps {
 
 // An own workout with the actions its day allows: move a missed one to today, or start a future one early.
 export function OwnEntryCard({ entry, today, currentWeekStart, hasOwnToday, onMenu }: OwnEntryCardProps) {
-  const move = useMoveOwnEntry();
+  const move = useMoveMyEntry();
   const early = useStartOwnEntryEarly(entry.id);
   const movable = canMoveToToday(entry, today, currentWeekStart, hasOwnToday);
   const earlyStart = canStartEarly(entry, today, hasOwnToday);

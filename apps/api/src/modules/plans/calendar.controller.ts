@@ -94,12 +94,12 @@ export class ClientCalendarController {
   }
 
   @Patch(':entryId')
-  move(
+  async move(
     @CurrentUser() user: User,
     @Param('entryId', UUID_PIPE) entryId: string,
     @Body(new ZodValidationPipe(MoveCalendarEntryRequestSchema)) body: MoveCalendarEntryRequest,
   ): Promise<CalendarEntry> {
-    return this.plans.moveOwnEntry(user, entryId, body);
+    return this.plans.moveClientEntry(user, entryId, body, await this.coaching.findClientLinks(user.id));
   }
 
   @Delete(':entryId')

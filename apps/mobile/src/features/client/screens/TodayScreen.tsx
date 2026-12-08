@@ -11,7 +11,7 @@ import { t } from '../../../shared/i18n';
 import { weekEnd } from '../../../shared/week';
 import { useMe } from '../../account/hooks/useMe';
 import { useSurveySchedule } from '../../survey/hooks/useSurvey';
-import { DayWorkoutCard } from '../components/DayWorkoutCard';
+import { CoachEntryCard } from '../components/CoachEntryCard';
 import { LinksPending } from '../components/LinksPending';
 import { FoodCard, WeightCard } from '../components/TodaySummaryCards';
 import { OwnWeekSheet, type OwnSheet } from '../components/OwnWeekSheet';
@@ -136,7 +136,7 @@ function DayWorkouts({ date, today, entries }: DayWorkoutsProps) {
   return (
     <View style={styles.block}>
       {entries.map((entry) => (
-        <DayWorkoutCard key={entry.id} entry={entry} isToday={date === today} />
+        <CoachEntryCard key={entry.id} entry={entry} today={today} isToday={date === today} />
       ))}
     </View>
   );

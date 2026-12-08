@@ -426,6 +426,8 @@ export declare const TodayQueueItemSchema: z.ZodObject<{
     }>, z.ZodLiteral<"unknown">]>>;
     since: z.ZodNullable<z.ZodString>;
     flag: z.ZodNullable<z.ZodString>;
+    missedEntryId: z.ZodNullable<z.ZodUUID>;
+    timezone: z.ZodString;
 }, z.core.$strip>;
 export type TodayQueueItem = z.infer<typeof TodayQueueItemSchema>;
 export declare const TodayQueueResponseSchema: z.ZodObject<{
@@ -440,6 +442,8 @@ export declare const TodayQueueResponseSchema: z.ZodObject<{
         }>, z.ZodLiteral<"unknown">]>>;
         since: z.ZodNullable<z.ZodString>;
         flag: z.ZodNullable<z.ZodString>;
+        missedEntryId: z.ZodNullable<z.ZodUUID>;
+        timezone: z.ZodString;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 export type TodayQueueResponse = z.infer<typeof TodayQueueResponseSchema>;

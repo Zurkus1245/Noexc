@@ -653,7 +653,7 @@ describe('own plans, schedule and preferences', () => {
   it('moves an own entry with PATCH and the new date', async () => {
     const { client, fetch } = setup(json(200, { ...OWN_ENTRY, date: '2026-11-24' }));
 
-    expect((await client.client.moveOwnEntry(ENTRY_ID, { date: '2026-11-24' })).date).toBe('2026-11-24');
+    expect((await client.client.moveEntry(ENTRY_ID, { date: '2026-11-24' })).date).toBe('2026-11-24');
 
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(url).toBe(ENTRY_PATH);
@@ -664,7 +664,7 @@ describe('own plans, schedule and preferences', () => {
   it('surfaces an occupied day as DAY_OCCUPIED', async () => {
     const { client } = setup(problem(409, 'DAY_OCCUPIED'));
 
-    await expect(client.client.moveOwnEntry(ENTRY_ID, { date: '2026-11-24' })).rejects.toMatchObject({
+    await expect(client.client.moveEntry(ENTRY_ID, { date: '2026-11-24' })).rejects.toMatchObject({
       code: 'DAY_OCCUPIED',
     });
   });
@@ -849,7 +849,7 @@ describe('nutrition and body', () => {
 
   it('reads the coach Today queue', async () => {
     const queue = {
-      items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-29', flag: null }],
+      items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-29', flag: null, missedEntryId: null, timezone: 'Europe/Berlin' }],
     };
     const { client, fetch } = setup(json(200, queue));
 

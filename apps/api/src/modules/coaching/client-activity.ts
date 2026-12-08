@@ -9,7 +9,7 @@ export type ActivityRequest = { linkId: string; clientTimezone: string; paused: 
 export type LinkActivity = {
   hasEntryFromToday: boolean;
   // The latest assigned day that has ended in the client's zone, with its day status; null when there is none.
-  lastFinished: { date: LocalDate; status: DayStatus } | null;
+  lastFinished: { entryId: string; date: LocalDate; status: DayStatus } | null;
 };
 
 export interface ClientActivityReader {

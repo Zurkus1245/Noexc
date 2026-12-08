@@ -197,7 +197,7 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
       const owner = { linkId: link.id };
       const entry = await this.repo.findEntryOfOwner(entryId, owner, tx);
       if (entry === null) throw notFound();
-      this.assertNotBefore(entry.date, this.todayDb(link.client.timezone));
+      this.assertMissedMove(entry.date, body.date, this.todayOf(link.client.timezone));
       await this.assertNotLogged(tx, entryId);
 
       const content = contentOf(await this.repo.currentVersion(owner, tx));
@@ -233,19 +233,23 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
     }
   }
 
-  async moveOwnEntry(client: User, entryId: string, body: MoveCalendarEntryRequest): Promise<CalendarEntry> {
+  // The client moves an own entry or one of a coach whose link still lets the client write (the coach sees the new day).
+  // links are the client's links, read by the controller from coaching.
+  async moveClientEntry(client: User, entryId: string, body: MoveCalendarEntryRequest, links: readonly OwnLink[]): Promise<CalendarEntry> {
     assertRole(client, 'client');
     try {
       return await this.repo.transaction(async (tx) => {
-        await this.access.assertOwnWritableLocked(tx, client.id, null);
-        const owner = { clientId: client.id };
+        const stored = await this.repo.findEntry(entryId, tx);
+        const link = stored?.linkId == null ? null : (links.find((own) => own.id === stored.linkId) ?? null);
+        if (stored === null || (stored.linkId === null ? stored.clientId !== client.id : link === null)) throw notFound();
+        await this.access.assertOwnWritableLocked(tx, client.id, stored.linkId);
+        const owner: PlanOwner = link === null ? { clientId: client.id } : { linkId: link.id };
         const entry = await this.repo.findEntryOfOwner(entryId, owner, tx);
         if (entry === null) throw notFound();
         await this.assertNotLogged(tx, entryId);
 
         const today = this.todayOf(client.timezone);
-        // A missed day of this week may still be moved; anything earlier is history.
-        this.assertNotBefore(entry.date, toDbDate(startOfWeek(today)));
+        this.assertMissedMove(entry.date, body.date, today);
         if (!isInWindow(body.date, selfScheduleWindow(today))) throw outsideWindow('date');
 
         const content = contentOf(await this.repo.currentVersion(owner, tx));
@@ -253,10 +257,12 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
 
         const date = toDbDate(body.date);
         if (date.getTime() !== entry.date.getTime()) {
-          if ((await this.repo.findOwnEntryOnDate(client.id, date, tx)) !== null) throw dayOccupied();
+          // One own workout a day (ADR 0014); a coach may plan several, so the coach's days are not checked.
+          if (link === null && (await this.repo.findOwnEntryOnDate(client.id, date, tx)) !== null) throw dayOccupied();
           if ((await this.repo.moveEntry(tx, entryId, owner, date)) === 0) throw notFound();
         }
-        return this.toEntry({ ...entry, date }, ownParty(client.id), findWorkout(content, entry.workoutKey), client.timezone, null);
+        const party = link === null ? ownParty(client.id) : linkPartyOf(link, client.id);
+        return this.toEntry({ ...entry, date }, party, findWorkout(content, entry.workoutKey), client.timezone, null);
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw dayOccupied();
@@ -335,7 +341,8 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
     return new Map(
       dated.map(({ link, today }) => {
         const entry = latestByLink.get(link.linkId);
-        const lastFinished = entry === undefined ? null : finishedDay(entry, today, link.paused, logs.get(entry.id) ?? null);
+        const lastFinished =
+          entry === undefined ? null : { entryId: entry.id, ...finishedDay(entry, today, link.paused, logs.get(entry.id) ?? null) };
         return [link.linkId, { hasEntryFromToday: ahead.has(link.linkId), lastFinished }];
       }),
     );
@@ -471,6 +478,13 @@ export class PlansService implements LinkLifecycleHook, ClientActivityReader {
   }
 
   // History is fixed: an entry dated before `from` is neither moved nor removed, so the record of what was planned stays true.
+  // A move starts no earlier than this week's Monday (a missed day of this week may still be moved; earlier is history)
+  // and a missed day can only move forward to today or later.
+  private assertMissedMove(entryDate: Date, target: LocalDate, today: LocalDate): void {
+    this.assertNotBefore(entryDate, toDbDate(startOfWeek(today)));
+    if (entryDate.getTime() < toDbDate(today).getTime() && target < today) throw outsideWindow('date');
+  }
+
   private assertNotBefore(entryDate: Date, from: Date): void {
     if (entryDate.getTime() < from.getTime()) throw entryInPast();
   }

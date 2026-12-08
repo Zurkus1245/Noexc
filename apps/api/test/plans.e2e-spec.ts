@@ -230,7 +230,8 @@ describe('plans and calendar', () => {
   });
 
   // Regression: a past entry pinned its workout in the plan forever and could be moved or deleted.
-  it('keeps past entries fixed and lets the plan drop a workout that is only in the past', async () => {
+  // Before this week is history; a missed day of this week may still move (missed-move.e2e-spec.ts).
+  it('keeps entries before this week fixed and lets the plan drop a workout that is only in the past', async () => {
     const coach = await signIn(app, 'coach');
     const client = await signIn(app, 'client');
     await linkBetween(app, coach, client);
@@ -240,7 +241,7 @@ describe('plans and calendar', () => {
     await api()
       .post(calendarPath(client))
       .set('Authorization', coach.auth)
-      .send({ id: entryId, date: addDays(today(), -1), workoutKey })
+      .send({ id: entryId, date: addDays(today(), -8), workoutKey })
       .expect(201);
 
     const move = await api()

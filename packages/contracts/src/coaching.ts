@@ -109,6 +109,10 @@ export const TodayQueueItemSchema = z.object({
   clientStatus: ClientStatusSchema,
   since: LocalDateSchema.nullable(),
   flag: ClientFlagSchema.nullable(),
+  // The missed entry that may still be moved (a day of the client's current week); null otherwise.
+  missedEntryId: UuidSchema.nullable(),
+  // The client's zone: "tomorrow" for a move is the client's tomorrow.
+  timezone: IanaTimezoneSchema,
 });
 export type TodayQueueItem = z.infer<typeof TodayQueueItemSchema>;
 

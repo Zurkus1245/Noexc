@@ -473,7 +473,8 @@ export const createApiClient = (options: ApiClientOptions) => {
             idempotencyKey: idempotencyKeyOf(opts),
           }),
         ),
-      moveOwnEntry: async (entryId: string, body: z.input<typeof MoveCalendarEntryRequestSchema>) =>
+      // An own entry or a coach's one of the client's link (a missed day of this week moves forward only).
+      moveEntry: async (entryId: string, body: z.input<typeof MoveCalendarEntryRequestSchema>) =>
         parseResponse(
           CalendarEntrySchema,
           await send({

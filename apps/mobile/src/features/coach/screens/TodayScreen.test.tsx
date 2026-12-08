@@ -41,6 +41,8 @@ describe('TodayScreen', () => {
                   clientStatus: 'missed',
                   since: '2026-11-17',
                   flag: null,
+                  missedEntryId: null,
+                  timezone: 'Europe/Berlin',
                 },
                 {
                   clientId: OTHER_ID,
@@ -48,6 +50,8 @@ describe('TodayScreen', () => {
                   clientStatus: 'waiting_plan',
                   since: null,
                   flag: null,
+                  missedEntryId: null,
+                  timezone: 'Europe/Berlin',
                 },
               ],
             },
@@ -75,7 +79,7 @@ describe('TodayScreen', () => {
     const requests = stubFetch((request) => {
       if (request.path.startsWith('/v1/coach/clients') && request.method === 'PUT') return { body: { flag: null } };
       if (request.path.startsWith('/v1/coach/clients')) return { body: { items: [], nextCursor: null } };
-      return { body: { items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'active', since: null, flag: 'Knee hurts' }] } };
+      return { body: { items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'active', since: null, flag: 'Knee hurts', missedEntryId: null, timezone: 'Europe/Berlin' }] } };
     });
     await renderWithApi(<TodayScreen />);
 
@@ -85,6 +89,30 @@ describe('TodayScreen', () => {
 
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
     expect(requests.find((request) => request.method === 'PUT')?.body).toEqual({ text: null });
+  });
+
+  it('moves a missed day of this week to the client tomorrow from the card', async () => {
+    jest.useFakeTimers({ now: new Date('2026-11-18T22:30:00.000Z'), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    const entryId = '44444444-4444-4444-8444-444444444444';
+    const requests = stubFetch((request) => {
+      if (request.method === 'PATCH') return { body: {} };
+      if (request.path.startsWith('/v1/coach/clients')) return { body: { items: [], nextCursor: null } };
+      return {
+        body: {
+          items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'missed', since: '2026-11-17', flag: null, missedEntryId: entryId, timezone: 'Asia/Novosibirsk' }],
+        },
+      };
+    });
+    await renderWithApi(<TodayScreen />);
+
+    await fireEvent.press(await screen.findByText('Move to tomorrow'));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'PATCH')).toBe(true));
+    const patch = requests.find((request) => request.method === 'PATCH');
+    // 22:30 UTC is already the 19th in Novosibirsk, so the client's tomorrow is the 20th.
+    expect(patch?.path).toBe(`/v1/coach/clients/${CLIENT_ID}/calendar/${entryId}`);
+    expect(patch?.body).toEqual({ date: '2026-11-20' });
+    jest.useRealTimers();
   });
 
   it('says all is under control when the queue is empty', async () => {
