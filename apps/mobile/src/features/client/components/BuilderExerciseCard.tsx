@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Card, Icon, Text, TOUCH_TARGET_MIN_HEIGHT, colors, spacing, type IconName } from '@noexcuse/ui';
 import { isTimedExercise } from '@noexcuse/domain';
@@ -13,6 +14,7 @@ interface BuilderExerciseCardProps {
   readonly onMove: (direction: 1 | -1) => void;
   readonly onRemove: () => void;
   readonly onStep: (field: ExerciseField, direction: 1 | -1) => void;
+  readonly onType: (field: ExerciseField, text: string) => void;
 }
 
 const FIELD_LABEL: Record<ExerciseField, MessageKey> = {
@@ -22,8 +24,10 @@ const FIELD_LABEL: Record<ExerciseField, MessageKey> = {
   restSec: 'builder.fieldRest',
 };
 
-// Prototype builder row: name, move and delete, then sets × reps × weight × rest as steppers.
-export function BuilderExerciseCard({ exercise, index, count, onMove, onRemove, onStep }: BuilderExerciseCardProps) {
+// Prototype builder row: name, move and delete, then sets × reps × weight × rest as steppers that also take typing.
+export function BuilderExerciseCard({ exercise, index, count, onMove, onRemove, onStep, onType }: BuilderExerciseCardProps) {
+  // The text being typed into one field; on leaving it the stored value shows again (a rejected entry falls back).
+  const [draft, setDraft] = useState<{ field: ExerciseField; text: string } | null>(null);
   const fields: readonly ExerciseField[] = ['sets', 'reps', 'weightKg', 'restSec'];
   return (
     <Card style={styles.card}>
@@ -43,12 +47,18 @@ export function BuilderExerciseCard({ exercise, index, count, onMove, onRemove, 
           return (
             <View key={field} style={styles.cell}>
               <ValueStepper
-                value={formatStepValue(value, rule)}
+                value={draft?.field === field ? draft.text : formatStepValue(value, rule)}
                 caption={t(label)}
                 decrementLabel={t('builder.decrease', { label: t(label) })}
                 incrementLabel={t('builder.increase', { label: t(label) })}
                 onDecrement={() => onStep(field, -1)}
                 onIncrement={() => onStep(field, 1)}
+                inputLabel={t(label)}
+                onChangeText={(text) => {
+                  setDraft({ field, text });
+                  onType(field, text);
+                }}
+                onBlur={() => setDraft(null)}
               />
             </View>
           );

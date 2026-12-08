@@ -1,6 +1,7 @@
-import type { CalendarEntry, LocalDate, Workout } from '@noexcuse/contracts';
+import { PLAN_LIMITS, type CalendarEntry, type LocalDate, type Workout } from '@noexcuse/contracts';
 import { isTimedExercise, workoutMinutes } from '@noexcuse/domain';
 import { EXERCISE_STEPS, stepValue, type StepRule } from '../../../shared/forms/exercise-steps';
+import { isBlank, parseDecimal } from '../../../shared/forms/number-input';
 
 // Mockup «Новое упражнение»: 3 подхода по 10 повторов, отдых 90 с, вес не задан.
 export const NEW_EXERCISE_VALUES = { sets: 3, reps: 10, weightKg: null, restSec: 90 } as const;
@@ -96,6 +97,26 @@ export function stepExercise(form: BuilderForm, index: number, field: ExerciseFi
       return field === 'reps' ? { ...exercise, reps: value ?? exercise.reps } : { ...exercise, [field]: value };
     }),
   };
+}
+
+// A value typed on the number pad. It is taken only when the contract would accept it: inside the field's limits, whole
+// for counts, on the 0.25 kg grid for weight; a blank empties weight or rest. Anything else leaves the form as it was.
+export function typeExercise(form: BuilderForm, index: number, field: ExerciseField, text: string): BuilderForm {
+  const exercise = form.exercises[index];
+  if (exercise === undefined) return form;
+  const value = typedValue(exercise, field, text);
+  if (value === undefined) return form;
+  return { ...form, exercises: form.exercises.map((current, position) => (position === index ? { ...current, [field]: value } : current)) };
+}
+
+function typedValue(exercise: BuilderExercise, field: ExerciseField, text: string): number | null | undefined {
+  const optional = field === 'weightKg' || field === 'restSec';
+  if (isBlank(text)) return optional ? null : undefined;
+  const value = parseDecimal(text);
+  const rule = exerciseStepRule(exercise, field);
+  const grid = field === 'weightKg' ? PLAN_LIMITS.weightKgStep : 1;
+  const onGrid = Number.isInteger(Math.round(value / grid * 1e6) / 1e6);
+  return Number.isFinite(value) && value >= rule.min && value <= rule.max && onGrid ? value : undefined;
 }
 
 const stepCurrent = (exercise: BuilderExercise, field: ExerciseField): number | null =>

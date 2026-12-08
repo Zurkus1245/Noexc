@@ -120,8 +120,8 @@ describe('WorkoutBuilderScreen', () => {
 
     expect(await screen.findByDisplayValue('Leg day')).toBeTruthy();
     expect(screen.getByText('Back squat')).toBeTruthy();
-    expect(screen.getByText('4')).toBeTruthy();
-    expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByDisplayValue('4')).toBeTruthy();
+    expect(screen.getByDisplayValue('100')).toBeTruthy();
   });
 
   it('starts empty under the default title when the day has no own workout', async () => {
@@ -205,9 +205,9 @@ describe('WorkoutBuilderScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'More sets' }));
     // Sets and reps both read 5 after the step (4 → 5 sets, prefilled reps 5).
-    expect(screen.getAllByText('5')).toHaveLength(2);
+    expect(screen.getAllByDisplayValue('5')).toHaveLength(2);
     await fireEvent.press(screen.getByRole('button', { name: 'More kg' }));
-    expect(screen.getByText('102.5')).toBeTruthy();
+    expect(screen.getByDisplayValue('102.5')).toBeTruthy();
   });
 
   it('keeps an empty weight empty when lowered and shows a dash', async () => {
@@ -216,9 +216,9 @@ describe('WorkoutBuilderScreen', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Exercise' }));
     await fireEvent.press(screen.getByText(SQUAT));
 
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getByDisplayValue('—')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Less kg' }));
-    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.getByDisplayValue('—')).toBeTruthy();
   });
 
   it('adds a timed exercise with reps in seconds, moved by 5', async () => {
@@ -229,7 +229,24 @@ describe('WorkoutBuilderScreen', () => {
 
     expect(screen.getByText('seconds')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'More seconds' }));
-    expect(screen.getByText('15')).toBeTruthy();
+    expect(screen.getByDisplayValue('15')).toBeTruthy();
+  });
+
+  it('saves a weight typed with a comma, and drops a value the plan would refuse', async () => {
+    const requests = stubFetch(backend({ day: [ownEntry()] }));
+    await renderWithApi(<WorkoutBuilderScreen />);
+    await screen.findByDisplayValue('Leg day');
+
+    const weight = screen.getByLabelText('kg');
+    await fireEvent.changeText(weight, '102,5');
+    await fireEvent.changeText(screen.getByLabelText('sets'), '0');
+    await fireEvent(screen.getByLabelText('sets'), 'blur');
+
+    expect(screen.getByDisplayValue('4')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save for Wednesday' }));
+    await waitFor(() => expect(schedulePosts(requests)).toHaveLength(1));
+    const body = schedulePosts(requests)[0]?.body as { workouts: { exercises: { sets: number; weightKg: number }[] }[] };
+    expect(body.workouts[0]?.exercises[0]).toMatchObject({ sets: 4, weightKg: 102.5 });
   });
 
   it('reorders and deletes exercises', async () => {

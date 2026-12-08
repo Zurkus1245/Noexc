@@ -15,6 +15,7 @@ import {
   scheduleDates,
   scheduleRequest,
   stepExercise,
+  typeExercise,
   TIMED_REPS_STEP,
   type BuilderForm,
 } from './builder-form';
@@ -75,6 +76,23 @@ describe('loggedOwnDates', () => {
   it('lists own days with a log and ignores coach days', () => {
     const entries = [entry({ date: '2026-12-01', log: LOG_REF }), entry({ date: '2026-12-02', linkId: LINK_ID, log: LOG_REF })];
     expect([...loggedOwnDates(entries)]).toEqual(['2026-12-01']);
+  });
+});
+
+describe('typed values', () => {
+  const base = form([newExercise('row-1', 'Back squat')]);
+
+  it('takes a value the contract accepts, a comma as a decimal point, and a blank as an empty weight', () => {
+    expect(typeExercise(base, 0, 'weightKg', '102,5').exercises[0]?.weightKg).toBe(102.5);
+    expect(typeExercise(base, 0, 'sets', '6').exercises[0]?.sets).toBe(6);
+    expect(typeExercise(typeExercise(base, 0, 'weightKg', '40'), 0, 'weightKg', ' ').exercises[0]?.weightKg).toBeNull();
+  });
+
+  it('leaves the form as it was for a value outside the limits, off the grid or not a number', () => {
+    expect(typeExercise(base, 0, 'sets', '0')).toBe(base);
+    expect(typeExercise(base, 0, 'sets', '')).toBe(base);
+    expect(typeExercise(base, 0, 'weightKg', '10.1')).toBe(base);
+    expect(typeExercise(base, 0, 'reps', 'abc')).toBe(base);
   });
 });
 

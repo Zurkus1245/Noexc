@@ -33,6 +33,7 @@ import {
   scheduleRequest,
   setTitle,
   stepExercise,
+  typeExercise,
   type BuilderForm,
   type BuilderKeys,
   type ExerciseField,
@@ -197,6 +198,7 @@ function BuilderForm({ date, today, workout, weekEntries, trainingDays }: Builde
             onMove={(direction) => setForm((current) => moveExercise(current, index, direction))}
             onRemove={() => setForm((current) => removeExercise(current, index))}
             onStep={(field: ExerciseField, direction) => setForm((current) => stepExercise(current, index, field, direction))}
+            onType={(field: ExerciseField, text) => setForm((current) => typeExercise(current, index, field, text))}
           />
         ))
       )}

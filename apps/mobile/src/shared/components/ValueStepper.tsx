@@ -14,6 +14,7 @@ export interface ValueStepperProps {
   // Given: the value can also be typed (see Stepper).
   readonly onChangeText?: (text: string) => void;
   readonly inputLabel?: string;
+  readonly onBlur?: () => void;
   // Shown under the caption when the typed value is not valid.
   readonly error?: string;
 }
@@ -29,6 +30,7 @@ export function ValueStepper({
   unit,
   onChangeText,
   inputLabel,
+  onBlur,
   error,
 }: ValueStepperProps) {
   return (
@@ -43,6 +45,7 @@ export function ValueStepper({
         onIncrement={onIncrement}
         onChangeText={onChangeText}
         inputLabel={inputLabel}
+        onBlur={onBlur}
       />
       <Text variant="micro" tone="muted">
         {caption}

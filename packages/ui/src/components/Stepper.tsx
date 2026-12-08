@@ -18,6 +18,7 @@ export interface StepperProps {
   // Given: the value is also a field for the number pad; the caller checks what was typed. Its spoken name is inputLabel.
   readonly onChangeText?: (text: string) => void;
   readonly inputLabel?: string;
+  readonly onBlur?: () => void;
 }
 
 const COMPACT_BUTTON = 32;
@@ -36,6 +37,7 @@ export function Stepper({
   size = 'regular',
   onChangeText,
   inputLabel,
+  onBlur,
 }: StepperProps) {
   const compact = size === 'compact';
   const button = { width: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT, height: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT };
@@ -52,6 +54,7 @@ export function Stepper({
           <TextInput
             value={value}
             onChangeText={onChangeText}
+            onBlur={onBlur}
             editable={!disabled}
             accessibilityLabel={inputLabel}
             keyboardType="decimal-pad"
