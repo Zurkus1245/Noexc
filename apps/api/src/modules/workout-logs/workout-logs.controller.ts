@@ -111,6 +111,15 @@ export class ClientTrainingProgressController {
 export class CoachWorkoutLogsController {
   constructor(private readonly logs: WorkoutLogsService) {}
 
+  @Get()
+  list(
+    @CurrentUser() user: User,
+    @Param('clientId', UUID_PIPE) clientId: string,
+    @Query(HISTORY_RANGE_PIPE) range: WorkoutHistoryRangeQuery,
+  ): Promise<WorkoutHistoryResponse> {
+    return this.logs.listHistoryForCoach(user, clientId, range);
+  }
+
   @Get(':logId')
   get(
     @CurrentUser() user: User,
@@ -118,5 +127,20 @@ export class CoachWorkoutLogsController {
     @Param('logId', UUID_PIPE) logId: string,
   ): Promise<WorkoutLog> {
     return this.logs.getForCoach(user, clientId, logId);
+  }
+}
+
+// The client's strength as the coach sees it: from the logs of the current link only.
+@Controller('coach/clients/:clientId/progress')
+export class CoachTrainingProgressController {
+  constructor(private readonly logs: WorkoutLogsService) {}
+
+  @Get('strength')
+  strength(
+    @CurrentUser() user: User,
+    @Param('clientId', UUID_PIPE) clientId: string,
+    @Query(HISTORY_RANGE_PIPE) range: WorkoutHistoryRangeQuery,
+  ): Promise<StrengthSeriesResponse> {
+    return this.logs.getStrengthForCoach(user, clientId, range);
   }
 }

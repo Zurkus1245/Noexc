@@ -1,6 +1,6 @@
 import type { LocalDate, StrengthExercise, StrengthPoint } from '@noexcuse/contracts';
 import { addDays, normalizeExerciseName } from '@noexcuse/domain';
-import type { CalendarRange } from '../api/client-api';
+import type { WorkoutHistoryRangeQuery } from '@noexcuse/contracts';
 
 // Records and history cover the last year: the API serves at most 366 inclusive days.
 export const RECORDS_WINDOW_DAYS = 365;
@@ -8,7 +8,7 @@ export const STRENGTH_CHIP_LIMIT = 4;
 export const MIN_STRENGTH_SESSIONS = 2;
 const STABLE_DELTA_KG = 1;
 
-export const recordsRange = (today: LocalDate): CalendarRange => ({ from: addDays(today, -RECORDS_WINDOW_DAYS), to: today });
+export const recordsRange = (today: LocalDate): WorkoutHistoryRangeQuery => ({ from: addDays(today, -RECORDS_WINDOW_DAYS), to: today });
 
 // Exercises with the most sessions first; the sort is stable, so ties keep the API's name order.
 export const strengthChips = (exercises: readonly StrengthExercise[]): StrengthExercise[] =>

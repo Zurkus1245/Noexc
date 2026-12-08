@@ -101,6 +101,15 @@ export const WorkoutRecordSchema = z.object({
 });
 export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
 
+// What the client did last time for one exercise of this workout: the sets of the newest earlier completed log with an exercise of
+// the same name, in set order. A coach sees only logs of the current link.
+export const PreviousExerciseSchema = z.object({
+  exerciseKey: UuidSchema,
+  date: LocalDateSchema,
+  sets: z.array(z.object({ reps: z.number().int().min(0), weightKg: z.number().min(0).nullable() })),
+});
+export type PreviousExercise = z.infer<typeof PreviousExerciseSchema>;
+
 // The workout is a snapshot taken at start: later plan versions never change it.
 export const WorkoutLogSchema = z.object({
   id: UuidSchema,
@@ -122,6 +131,8 @@ export const WorkoutLogSchema = z.object({
   planChangedSince: z.boolean(),
   // Empty while in progress; a completed log lists the exercises that set a record.
   records: z.array(WorkoutRecordSchema),
+  // Additive (/v1): an older server sends none, which reads as no earlier sessions.
+  previous: z.array(PreviousExerciseSchema).default([]),
 });
 export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
 

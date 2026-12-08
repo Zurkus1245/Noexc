@@ -111,6 +111,28 @@ describe('WorkoutScreen', () => {
     expect(puts[0]?.body).toEqual({ exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 102.5 });
   });
 
+  it('shows last time under the exercise and suggests one step up when every set hit the top of the range', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      return { body: log({ previous: [{ exerciseKey: EXERCISE_KEY, date: '2026-11-15', sets: [{ reps: 8, weightKg: 100 }] }] }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+
+    expect(await screen.findByText('Last time, Nov 15: 100×8')).toBeTruthy();
+    expect(screen.getByText('Every set at the top of the range — try 102.5 kg')).toBeTruthy();
+  });
+
+  it('shows last time without a hint while a set fell short of the top', async () => {
+    stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      return { body: log({ previous: [{ exerciseKey: EXERCISE_KEY, date: '2026-11-15', sets: [{ reps: 6, weightKg: 100 }] }] }) };
+    });
+    await renderWithApi(<WorkoutScreen />);
+
+    expect(await screen.findByText('Last time, Nov 15: 100×6')).toBeTruthy();
+    expect(screen.queryByText(/try .* kg/)).toBeNull();
+  });
+
   it('shows Not sent on a failed set and retries with the same set id', async () => {
     let attempt = 0;
     const requests = stubFetch((request) => {

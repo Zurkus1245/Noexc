@@ -3,6 +3,7 @@ import {
   type Workout,
   type WorkoutHistoryItem,
   type WorkoutLog,
+  type PreviousExercise,
   type WorkoutRecord,
   WellbeingSchema,
   utcMsToLocalDate,
@@ -52,7 +53,12 @@ export const toHistoryItem = (row: HistoryRow): WorkoutHistoryItem => {
 };
 
 // currentPlanVersion is the link's version now; a later one means the coach edited the plan after this log began.
-export const toWorkoutLog = (row: WorkoutLogRow, currentPlanVersion: number, records: readonly WorkoutRecord[]): WorkoutLog => {
+export const toWorkoutLog = (
+  row: WorkoutLogRow,
+  currentPlanVersion: number,
+  records: readonly WorkoutRecord[],
+  previous: readonly PreviousExercise[] = [],
+): WorkoutLog => {
   const workout = snapshotOf(row);
   const sets = row.sets.map(toSetLog);
   return {
@@ -76,5 +82,6 @@ export const toWorkoutLog = (row: WorkoutLogRow, currentPlanVersion: number, rec
     completedAt: row.completedAt?.toISOString() ?? null,
     planChangedSince: currentPlanVersion > row.planVersion,
     records: row.status === 'completed' ? [...records] : [],
+    previous: [...previous],
   };
 };

@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import { Chip, LineChart, Text, spacing } from '@noexcuse/ui';
 import { localDateToUtcMs, utcMsToLocalDate, type LocalDate, type StrengthExercise } from '@noexcuse/contracts';
-import { formatNumber } from '../../../shared/format/number';
-import { formatDayMonth } from '../../../shared/format/calendar-format';
-import { currentLocale, t } from '../../../shared/i18n';
+import { formatNumber } from '../format/number';
+import { formatDayMonth } from '../format/calendar-format';
+import { currentLocale, t } from '../i18n';
 import { PeriodControl } from './PeriodControl';
-import { periodStart, type Period } from '../lib/periods';
-import { MIN_STRENGTH_SESSIONS, isStable, pointsFrom, strengthChips, strengthDelta } from '../lib/strength';
+import { periodStart, type Period } from './periods';
+import { MIN_STRENGTH_SESSIONS, isStable, pointsFrom, strengthChips, strengthDelta } from './strength';
 
 interface StrengthPanelProps {
   readonly exercises: readonly StrengthExercise[];

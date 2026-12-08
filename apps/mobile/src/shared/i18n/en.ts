@@ -531,6 +531,9 @@ export const en = {
   'records.badge': "record {kg} kg",
   'records.newRecord': "New record",
   'records.recordLine': "{name} · {kg} kg",
+  'workout.previous': "Last time, {date}: {sets}",
+  'workout.previousSet': "{kg}×{reps}",
+  'workout.nextWeight': "Every set at the top of the range — try {kg} kg",
 
 
   // stage4:coach-profile — keys for this area go below this line.

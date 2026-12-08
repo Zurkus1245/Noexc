@@ -747,6 +747,7 @@ describe('workout logs', () => {
     completedAt: null,
     planChangedSince: false,
     records: [],
+    previous: [],
   };
   const SET = { id: SET_ID, exerciseKey: EXERCISE_KEY, setIndex: 1, reps: 8, weightKg: 62.5, loggedAt: CREATED_AT };
   const LOGS = `${BASE_URL}/v1/client/workout-logs`;

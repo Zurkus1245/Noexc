@@ -4,6 +4,7 @@ import { CLIENT_ID, CREATED_AT, USER_ID, problem, renderWithApi, signInTestSessi
 import { ClientDetailScreen } from './ClientDetailScreen';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 
 jest.mock('expo-localization', () => ({
   getLocales: () => [{ languageCode: 'en' }],
@@ -12,7 +13,7 @@ jest.mock('expo-localization', () => ({
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ clientId: '22222222-2222-4222-8222-222222222222' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
 }));
 
 const NOT_AVAILABLE = 'This client is no longer available.';
@@ -97,6 +98,27 @@ describe('ClientDetailScreen', () => {
     await renderWithApi(<ClientDetailScreen />);
 
     expect(await screen.findByText('Active · 81.5 kg')).toBeTruthy();
+  });
+
+  it('shows the coach client strength, records and history, and opens a workout', async () => {
+    const LOG_ID = '33333333-3333-4333-8333-333333333333';
+    const point = { date: '2026-11-30', oneRepMaxKg: 116.7, weightKg: 100, reps: 5 };
+    stubFetch((request) => {
+      if (request.path === BODY_PATH) return { body: bodyPage(null) };
+      if (request.path === `${DETAIL_PATH}/progress/strength`) return { body: { exercises: [{ name: 'Squat', points: [point], best: point }] } };
+      if (request.path === `${DETAIL_PATH}/workout-logs`) {
+        return { body: { items: [{ id: LOG_ID, date: '2026-11-30', title: 'Legs', sets: 5, volumeKg: 2500, rpe: 8, completedAt: CREATED_AT }] } };
+      }
+      if (request.path === '/v1/me') return { body: { id: USER_ID, role: 'coach', displayName: 'Coach', timezone: 'Europe/Berlin', createdAt: CREATED_AT } };
+      return { body: detail('active') };
+    });
+    await renderWithApi(<ClientDetailScreen />);
+    await fireEvent.press(await screen.findByText('Progress'));
+
+    expect(await screen.findByText('Records')).toBeTruthy();
+    expect((await screen.findAllByText('Squat')).length).toBeGreaterThan(0);
+    await fireEvent.press(await screen.findByText('Legs'));
+    expect(mockPush).toHaveBeenCalledWith(`/clients/${CLIENT_ID}/log/${LOG_ID}`);
   });
 
   it('tells the coach the client is gone on 404 and goes back', async () => {

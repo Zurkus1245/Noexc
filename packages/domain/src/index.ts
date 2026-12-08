@@ -12,6 +12,7 @@ export * from './food';
 export * from './meal';
 export * from './trend';
 export * from './survey';
+export * from './progression';
 export * from './strength';
 export * from './programs';
 export * from './exercise-library';

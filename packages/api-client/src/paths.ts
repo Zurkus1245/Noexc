@@ -50,8 +50,11 @@ export const coachCalendarPath = (clientId: string): string => `${coachClientPat
 export const coachCalendarEntryPath = (clientId: string, entryId: string): string =>
   `${coachCalendarPath(clientId)}/${entryId}`;
 
-export const coachWorkoutLogPath = (clientId: string, logId: string): string =>
-  `${coachClientPath(clientId)}/workout-logs/${logId}`;
+export const coachWorkoutLogsPath = (clientId: string): string => `${coachClientPath(clientId)}/workout-logs`;
+
+export const coachWorkoutLogPath = (clientId: string, logId: string): string => `${coachWorkoutLogsPath(clientId)}/${logId}`;
+
+export const coachStrengthPath = (clientId: string): string => `${coachClientPath(clientId)}/progress/strength`;
 
 export const clientCalendarEntryPath = (entryId: string): string => `${API_PATHS.clientCalendar}/${entryId}`;
 

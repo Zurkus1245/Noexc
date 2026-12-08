@@ -114,10 +114,26 @@ export class WorkoutLogsRepository {
     });
   }
 
-  // Completed logs of the client dated within [from, to], oldest first.
-  listCompletedInRange(clientId: string, from: Date, to: Date, db: Db = this.prisma): Promise<HistoryRow[]> {
+  // The newest completed logs before this one (earlier date, or the same date and completed before it started); optionally of one link.
+  listCompletedBefore(log: Pick<WorkoutLogRow, 'id' | 'clientId' | 'date' | 'startedAt'>, linkId: string | null, take: number, db: Db = this.prisma): Promise<HistoryRow[]> {
     return db.workoutLog.findMany({
-      where: { clientId, status: 'completed', date: { gte: from, lte: to } },
+      where: {
+        clientId: log.clientId,
+        status: 'completed',
+        id: { not: log.id },
+        ...(linkId === null ? {} : { linkId }),
+        OR: [{ date: { lt: log.date } }, { date: log.date, completedAt: { lt: log.startedAt } }],
+      },
+      select: COMPLETED_SELECT,
+      orderBy: [{ date: 'desc' }, { completedAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
+  }
+
+  // Completed logs of the client dated within [from, to], oldest first; optionally of one link only (what its coach may see).
+  listCompletedInRange(clientId: string, from: Date, to: Date, linkId: string | null = null, db: Db = this.prisma): Promise<HistoryRow[]> {
+    return db.workoutLog.findMany({
+      where: { clientId, status: 'completed', date: { gte: from, lte: to }, ...(linkId === null ? {} : { linkId }) },
       select: COMPLETED_SELECT,
       orderBy: [{ date: 'asc' }, { completedAt: 'asc' }, { id: 'asc' }],
     });

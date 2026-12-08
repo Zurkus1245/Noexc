@@ -1,8 +1,8 @@
 import { Card, ListRow, Text } from '@noexcuse/ui';
 import type { StrengthExercise } from '@noexcuse/contracts';
-import { formatDayMonth } from '../../../shared/format/calendar-format';
-import { formatNumber } from '../../../shared/format/number';
-import { t } from '../../../shared/i18n';
+import { formatDayMonth } from '../format/calendar-format';
+import { formatNumber } from '../format/number';
+import { t } from '../i18n';
 
 interface RecordsCardProps {
   readonly exercises: readonly StrengthExercise[];

@@ -4,7 +4,12 @@ import { CoachingModule } from '../coaching';
 import { SessionModule } from '../auth/session/session.module';
 import { ENTRY_LOG_READER } from '../plans/entry-log-reader';
 import { EntryLogs } from './entry-logs';
-import { ClientTrainingProgressController, ClientWorkoutLogsController, CoachWorkoutLogsController } from './workout-logs.controller';
+import {
+  ClientTrainingProgressController,
+  ClientWorkoutLogsController,
+  CoachTrainingProgressController,
+  CoachWorkoutLogsController,
+} from './workout-logs.controller';
 import { WorkoutLogsRepository } from './workout-logs.repository';
 import { WorkoutLogsService } from './workout-logs.service';
 
@@ -13,7 +18,7 @@ import { WorkoutLogsService } from './workout-logs.service';
 @Global()
 @Module({
   imports: [InfraModule, SessionModule, CoachingModule],
-  controllers: [ClientWorkoutLogsController, ClientTrainingProgressController, CoachWorkoutLogsController],
+  controllers: [ClientWorkoutLogsController, ClientTrainingProgressController, CoachWorkoutLogsController, CoachTrainingProgressController],
   providers: [WorkoutLogsService, WorkoutLogsRepository, EntryLogs, { provide: ENTRY_LOG_READER, useExisting: EntryLogs }],
   exports: [WorkoutLogsService, ENTRY_LOG_READER],
 })

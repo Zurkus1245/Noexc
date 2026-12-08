@@ -1,6 +1,6 @@
 import { Segmented } from '@noexcuse/ui';
-import { t } from '../../../shared/i18n';
-import type { Period } from '../lib/periods';
+import { t } from '../i18n';
+import type { Period } from './periods';
 
 interface PeriodControlProps {
   readonly value: Period;

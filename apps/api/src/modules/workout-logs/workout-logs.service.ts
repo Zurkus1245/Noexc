@@ -15,7 +15,7 @@ import {
   type WorkoutStreakResponse,
 } from '@noexcuse/contracts';
 import { utcMsToLocalDate } from '@noexcuse/contracts';
-import { addDays, judgeFactTime, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, judgeFactTime, previousSetsOf, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { toDbDate } from '../../common/prisma/db-date';
@@ -25,12 +25,14 @@ import { type ProductEventType, ProductEvents } from '../../infra/product-events
 import { AccessPolicy } from '../coaching';
 import { ownerKey, ownerOf } from '../plans/plan-owner';
 import { type OwnLink, PlansService } from '../plans/plans.service';
-import { toHistoryItem, toHistorySession, toWorkoutLog, snapshotOf, toSetLog } from './workout-logs.mapper';
-import { type Db, type NewWorkoutLog, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
+import { toHistoryItem, toHistorySession, toLoggedSet, toWorkoutLog, snapshotOf, toSetLog } from './workout-logs.mapper';
+import { type Db, type HistoryRow, type NewWorkoutLog, type WorkoutLogRow, WorkoutLogsRepository } from './workout-logs.repository';
 
 const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
 const UNPROCESSABLE_STATUS = 422;
+// How many recent completed logs are searched for an exercise's last time: a few weeks of training at most.
+const PREVIOUS_LOOKBACK_LOGS = 30;
 
 // Facts of the client's workouts, on a coach link or on the client's own plan (ADR 0014). The coach reads through
 // AccessPolicy. The workout of a log is a snapshot taken at start, so plan edits never reach it (CLAUDE.md §5).
@@ -123,15 +125,21 @@ export class WorkoutLogsService {
   // Completed workouts of the client, newest first; the range is bounded by the contract.
   async listOwnHistory(client: User, range: WorkoutHistoryRangeQuery): Promise<WorkoutHistoryResponse> {
     assertRole(client, 'client');
-    const rows = await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to));
-    return { items: rows.map(toHistoryItem).reverse() };
+    return historyOf(await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to)));
   }
 
   async getStrength(client: User, range: WorkoutHistoryRangeQuery): Promise<StrengthSeriesResponse> {
     assertRole(client, 'client');
-    const rows = await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to));
-    const sessions = rows.map((row) => ({ ...toHistorySession(row), date: utcMsToLocalDate(row.date.getTime()) }));
-    return { exercises: strengthSeries(sessions) };
+    return strengthOf(await this.repo.listCompletedInRange(client.id, toDbDate(range.from), toDbDate(range.to)));
+  }
+
+  // The coach sees the history and strength of the current open link only, like a single log (getForCoach).
+  async listHistoryForCoach(coach: User, clientId: string, range: WorkoutHistoryRangeQuery): Promise<WorkoutHistoryResponse> {
+    return historyOf(await this.linkLogsInRange(coach, clientId, range));
+  }
+
+  async getStrengthForCoach(coach: User, clientId: string, range: WorkoutHistoryRangeQuery): Promise<StrengthSeriesResponse> {
+    return strengthOf(await this.linkLogsInRange(coach, clientId, range));
   }
 
   // Training days in a row since the last missed planned day (own and linked days alike), over the history range.
@@ -287,10 +295,23 @@ export class WorkoutLogsService {
 
   // Plan state from the owner's current version; records only for a completed log, judged on the history of the scope:
   // every own log for the client (scope null), or one link's logs for the coach.
+  private async linkLogsInRange(coach: User, clientId: string, range: WorkoutHistoryRangeQuery) {
+    assertRole(coach, 'coach');
+    const link = await this.access.assertClientAccess({ id: coach.id, role: 'coach' }, clientId, 'health');
+    return this.repo.listCompletedInRange(clientId, toDbDate(range.from), toDbDate(range.to), link.id);
+  }
+
   private async withState(row: WorkoutLogRow, linkScope: string | null, db?: Db): Promise<WorkoutLog> {
-    const versions = await this.plans.currentVersionNumbers([ownerOf(row)]);
-    const records = row.status === 'completed' ? await this.recordsOf(row, linkScope, db) : [];
-    return toWorkoutLog(row, currentVersionOf(versions, row), records);
+    const [versions, records, earlier] = await Promise.all([
+      this.plans.currentVersionNumbers([ownerOf(row)]),
+      row.status === 'completed' ? this.recordsOf(row, linkScope, db) : Promise.resolve([]),
+      this.repo.listCompletedBefore(row, linkScope, PREVIOUS_LOOKBACK_LOGS, db),
+    ]);
+    const previous = previousSetsOf(
+      snapshotOf(row),
+      earlier.map((past) => ({ date: utcMsToLocalDate(past.date.getTime()), workout: snapshotOf(past), sets: past.sets.map(toLoggedSet) })),
+    );
+    return toWorkoutLog(row, currentVersionOf(versions, row), records, previous);
   }
 
   private async recordsOf(row: WorkoutLogRow, linkScope: string | null, db?: Db) {
@@ -374,4 +395,13 @@ function dayClosed(): ApiError {
 
 function notFound(): ApiError {
   return new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
+}
+
+// Completed logs, newest first, as the history list shows them.
+function historyOf(rows: readonly HistoryRow[]): WorkoutHistoryResponse {
+  return { items: rows.map(toHistoryItem).reverse() };
+}
+
+function strengthOf(rows: readonly HistoryRow[]): StrengthSeriesResponse {
+  return { exercises: strengthSeries(rows.map((row) => ({ ...toHistorySession(row), date: utcMsToLocalDate(row.date.getTime()) }))) };
 }

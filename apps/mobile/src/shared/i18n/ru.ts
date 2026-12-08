@@ -533,6 +533,9 @@ export const ru: Record<MessageKey, string> = {
   'records.badge': "рекорд {kg} кг",
   'records.newRecord': "Новый рекорд",
   'records.recordLine': "{name} · {kg} кг",
+  'workout.previous': "Прошлый раз, {date}: {sets}",
+  'workout.previousSet': "{kg}×{reps}",
+  'workout.nextWeight': "Все подходы на верхней границе — можно {kg} кг",
 
 
   // stage4:coach-profile — keys for this area go below this line.

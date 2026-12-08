@@ -66,3 +66,16 @@ export const coachBodyQuery = (api: ApiClient, clientId: string) =>
     queryKey: ['coach', 'body', clientId] as const,
     queryFn: () => api.coach.listBodyEntries(clientId),
   });
+
+// The client's completed workouts and strength from the current link (the coach sees no other history).
+export const coachHistoryQuery = (api: ApiClient, clientId: string, range: { from: LocalDate; to: LocalDate }) =>
+  queryOptions({
+    queryKey: ['coach', 'history', clientId, range.from, range.to] as const,
+    queryFn: () => api.coach.listWorkoutHistory(clientId, range),
+  });
+
+export const coachStrengthQuery = (api: ApiClient, clientId: string, range: { from: LocalDate; to: LocalDate }) =>
+  queryOptions({
+    queryKey: ['coach', 'strength', clientId, range.from, range.to] as const,
+    queryFn: () => api.coach.getStrengthSeries(clientId, range),
+  });

@@ -10,7 +10,7 @@ import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useMe } from '../../account/hooks/useMe';
 import { statusLabelKey } from '../../../shared/i18n/link-status';
-import { BodyEntriesCard } from '../components/BodyEntriesCard';
+import { ClientProgress } from '../components/ClientProgress';
 import { FlagBanner } from '../components/FlagBanner';
 import { FlagSheet } from '../components/FlagSheet';
 import { ManageClientSheet } from '../components/ManageClientSheet';
@@ -98,7 +98,7 @@ export function ClientDetailScreen() {
       />
       {section === 'plan' ? <PlanSection clientId={clientId} /> : null}
       {section === 'food' ? <NutritionTargetCard clientId={clientId} today={today} /> : null}
-      {section === 'progress' ? <BodyEntriesCard clientId={clientId} today={today} /> : null}
+      {section === 'progress' ? <ClientProgress clientId={clientId} today={today} /> : null}
       <ManageClientSheet
         visible={manageOpen}
         clientId={clientId}

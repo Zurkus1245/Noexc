@@ -272,6 +272,39 @@ describe('workout history, records and strength series', () => {
     expect(otherSeries.exercises.map((exercise) => exercise.name)).toEqual(['Присед']);
   });
 
+  it('shows the coach the history and strength of the current link only, never to another coach', async () => {
+    const s = await setup();
+    await trainThreeDays(s);
+    const coachGet = (path: string, client: Actor, coach: Actor = s.coach) =>
+      api().get(`/v1/coach/clients/${client.id}/${path}`).query({ from: dayAt(-30), to: dayAt(30) }).set('Authorization', coach.auth);
+
+    const list = WorkoutHistoryResponseSchema.parse((await coachGet('workout-logs', s.client).expect(200)).body);
+    expect(list.items.map((item) => item.date)).toEqual([dayAt(3), dayAt(2), dayAt(1)]);
+    const series = StrengthSeriesResponseSchema.parse((await coachGet('progress/strength', s.client).expect(200)).body);
+    expect(exerciseNamed(series.exercises, 'Присед')?.best.oneRepMaxKg).toBe(122.5);
+
+    const stranger = await signIn(app, 'coach');
+    await coachGet('workout-logs', s.client, stranger).expect(404);
+    await coachGet('progress/strength', s.client, stranger).expect(404);
+  });
+
+  it('shows last time per exercise on a new workout, by name, newest first, also to the coach', async () => {
+    const s = await setup();
+    await trainThreeDays(s);
+    const open = await train(s, s.client, 4, [], { complete: false });
+
+    const log = WorkoutLogSchema.parse((await readLog(s.client, open).expect(200)).body);
+    const keyOf = (index: number) => log.workout.exercises[index]?.key;
+    expect(log.previous).toEqual([
+      { exerciseKey: keyOf(SQUAT), date: dayAt(3), sets: [{ reps: 5, weightKg: 105 }, { reps: 12, weightKg: 200 }] },
+      { exerciseKey: keyOf(BENCH_LOWERCASE_SPACED), date: dayAt(3), sets: [{ reps: 5, weightKg: 50 }] },
+      { exerciseKey: keyOf(BENCH), date: dayAt(3), sets: [{ reps: 5, weightKg: 50 }] },
+      { exerciseKey: keyOf(DEADLIFT), date: dayAt(3), sets: [{ reps: 10, weightKg: null }] },
+    ]);
+    const coachView = await api().get(`/v1/coach/clients/${s.client.id}/workout-logs/${open}`).set('Authorization', s.coach.auth).expect(200);
+    expect(WorkoutLogSchema.parse(coachView.body).previous).toEqual(log.previous);
+  });
+
   it('leaves a workout that is still in progress out of the strength series, even when it would be a record', async () => {
     const s = await setup();
     await trainThreeDays(s);

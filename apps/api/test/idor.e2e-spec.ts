@@ -56,7 +56,9 @@ const EXPECTED_ROUTES = [
   'PUT /v1/client/workout-logs/:logId/sets/:setId',
   'DELETE /v1/client/workout-logs/:logId/sets/:setId',
   'POST /v1/client/workout-logs/:logId/complete',
+  'GET /v1/coach/clients/:clientId/workout-logs',
   'GET /v1/coach/clients/:clientId/workout-logs/:logId',
+  'GET /v1/coach/clients/:clientId/progress/strength',
   'GET /v1/coach/clients/:clientId/nutrition',
   'PUT /v1/coach/clients/:clientId/nutrition/target',
   'GET /v1/coach/clients/:clientId/body',
@@ -788,6 +790,10 @@ function stage3Rows(): Row[] {
       clientY: FORBIDDEN_ROLE,
     }),
     ...rowsOf('coach reads the log of X through unlinked client Y', (w) => ({ method: 'get', path: coachLogPath(w.clientY, w.logX) }), coachWant(NOT_FOUND)),
+    ...rowsOf('coach reads the workout history of X', (w) => ({ method: 'get', path: `/v1/coach/clients/${w.clientX.id}/workout-logs?${dateRangeOf()}` }), coachWant(OK)),
+    ...rowsOf('coach reads the workout history of unlinked Y', (w) => ({ method: 'get', path: `/v1/coach/clients/${w.clientY.id}/workout-logs?${dateRangeOf()}` }), coachWant(NOT_FOUND)),
+    ...rowsOf('coach reads the strength of X', (w) => ({ method: 'get', path: `/v1/coach/clients/${w.clientX.id}/progress/strength?${dateRangeOf()}` }), coachWant(OK)),
+    ...rowsOf('coach reads the strength of unlinked Y', (w) => ({ method: 'get', path: `/v1/coach/clients/${w.clientY.id}/progress/strength?${dateRangeOf()}` }), coachWant(NOT_FOUND)),
   ];
 }
 

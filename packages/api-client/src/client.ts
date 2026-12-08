@@ -89,6 +89,8 @@ import {
   coachPlanVersionPath,
   coachPlanVersionsPath,
   coachWorkoutLogPath,
+  coachWorkoutLogsPath,
+  coachStrengthPath,
   invitePath,
   linkActionPath,
   type LinkAction,
@@ -425,6 +427,17 @@ export const createApiClient = (options: ApiClientOptions) => {
         parseResponse(
           WorkoutLogSchema,
           await send({ method: 'GET', path: coachWorkoutLogPath(idOf(clientId), idOf(logId)), auth: AUTHENTICATED }),
+        ),
+      // The client's completed workouts and strength from the current link only, as the client's own lists show them.
+      listWorkoutHistory: async (clientId: string, range: z.input<typeof WorkoutHistoryRangeQuerySchema>) =>
+        parseResponse(
+          WorkoutHistoryResponseSchema,
+          await send({ method: 'GET', path: coachWorkoutLogsPath(idOf(clientId)), auth: AUTHENTICATED, query: historyRangeParams(range) }),
+        ),
+      getStrengthSeries: async (clientId: string, range: z.input<typeof WorkoutHistoryRangeQuerySchema>) =>
+        parseResponse(
+          StrengthSeriesResponseSchema,
+          await send({ method: 'GET', path: coachStrengthPath(idOf(clientId)), auth: AUTHENTICATED, query: historyRangeParams(range) }),
         ),
       getNutrition: async (clientId: string, range: z.input<typeof CalendarRangeQuerySchema>) =>
         parseResponse(

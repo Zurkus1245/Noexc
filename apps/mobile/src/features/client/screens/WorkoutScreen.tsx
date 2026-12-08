@@ -15,7 +15,8 @@ import { ReportForm } from '../components/ReportForm';
 import { RestTimer } from '../components/RestTimer';
 import { SetRow, SetRowHeader } from '../components/SetRow';
 import { WorkoutSummary } from '../components/WorkoutSummary';
-import { recordOf, recordsRange } from '../lib/strength';
+import { recordOf, recordsRange } from '../../../shared/progress/strength';
+import { PreviousSets } from '../components/PreviousSets';
 import { suggestedWeight } from '../lib/set-form';
 import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
 import { useCompleteWorkout, useUnsentSets, useWorkoutLog } from '../hooks/useWorkoutLog';
@@ -125,6 +126,11 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
                   {exercise.note}
                 </Text>
               )}
+              <PreviousSets
+                exercise={exercise}
+                previous={log.previous.find((past) => past.exerciseKey === exercise.key)}
+                hint={log.status === 'in_progress'}
+              />
               <SetRowHeader />
               {Array.from({ length: exercise.sets }, (_, index) => index + 1).map((setIndex) => (
                 <View key={setIndex} style={styles.divided}>

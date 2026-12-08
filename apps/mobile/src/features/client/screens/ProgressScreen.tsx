@@ -12,15 +12,15 @@ import { confirm } from '../../../shared/components/confirm';
 import { WeightChart } from '../../../shared/components/WeightChart';
 import { t } from '../../../shared/i18n';
 import { MyTodayGate } from '../../account/components/MyTodayGate';
-import { PeriodControl } from '../components/PeriodControl';
-import { RecordsCard } from '../components/RecordsCard';
-import { StrengthPanel } from '../components/StrengthPanel';
+import { PeriodControl } from '../../../shared/progress/PeriodControl';
+import { RecordsCard } from '../../../shared/progress/RecordsCard';
+import { StrengthPanel } from '../../../shared/progress/StrengthPanel';
 import { WeightSheet } from '../components/WeightSheet';
-import { WorkoutHistoryCard } from '../components/WorkoutHistoryCard';
+import { WorkoutHistoryCard } from '../../../shared/progress/WorkoutHistoryCard';
 import { useBodyEntries, useDeleteBodyEntry, useProgressState } from '../hooks/useHealthRecords';
 import { useStrengthSeries, useWorkoutHistory } from '../hooks/useWorkoutHistory';
-import { periodStart, type Period } from '../lib/periods';
-import { recordsRange } from '../lib/strength';
+import { periodStart, type Period } from '../../../shared/progress/periods';
+import { recordsRange } from '../../../shared/progress/strength';
 
 export function ProgressScreen() {
   return <MyTodayGate>{(today) => <Progress today={today} />}</MyTodayGate>;
