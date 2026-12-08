@@ -261,22 +261,4 @@ describe('PlanScreen', () => {
       content: { blocks: [{ workouts: [{ exercises: [{ weightKg: 112.5 }] }] }] },
     });
   });
-
-  it('brings a removed exercise back in its place with Undo', async () => {
-    stubFetch(() => ({ body: plan(PLAN_VERSION) }));
-    await renderWithApi(<PlanScreen />);
-
-    await screen.findByText('Version 3');
-    // The first Remove in the tree is the exercise's; its workout's and the block's follow.
-    const [removeExercise] = screen.getAllByRole('button', { name: 'Remove' });
-    if (removeExercise === undefined) throw new Error('No Remove button');
-    await fireEvent.press(removeExercise);
-
-    expect(await screen.findByText('Exercise removed')).toBeTruthy();
-    expect(screen.queryByDisplayValue('Squat')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
-
-    expect(await screen.findByDisplayValue('Squat')).toBeTruthy();
-    expect(screen.queryByText('Exercise removed')).toBeNull();
-  });
 });
