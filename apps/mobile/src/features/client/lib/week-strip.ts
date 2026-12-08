@@ -3,16 +3,18 @@ import type { CalendarEntry, LocalDate } from '@noexcuse/contracts';
 import { formatShortDate } from '../../../shared/format/calendar-format';
 import { currentLocale, t } from '../../../shared/i18n';
 
-// Done wins over missed: a day with one finished workout reads as done even if another was skipped.
-// Otherwise any scheduled workout marks the day as planned.
+// Done wins over partial, partial over missed: a day reads as its best workout. Partial (some sets logged, not all) is
+// not done, as in adherence, but must not look untouched. Otherwise any scheduled workout marks the day as planned.
 export function dayMark(entries: readonly CalendarEntry[]): WeekDayMark {
   if (entries.some((entry) => entry.dayStatus === 'done')) return 'done';
+  if (entries.some((entry) => entry.dayStatus === 'partial')) return 'partial';
   if (entries.some((entry) => entry.dayStatus === 'missed')) return 'missed';
   return entries.length > 0 ? 'planned' : 'none';
 }
 
 const MARK_LABEL = {
   done: 'clientToday.markDone',
+  partial: 'clientToday.markPartial',
   missed: 'clientToday.markMissed',
   planned: 'clientToday.markPlanned',
   none: 'clientToday.markNone',

@@ -70,6 +70,14 @@ describe('ConsentForm', () => {
     ]);
   });
 
+  // Regression: the hint promised the coach would see the data, but onboarding grants health_data only; coach access is
+  // asked when the client connects to a coach.
+  it('says that a coach sees health data only after a separate permission', async () => {
+    await renderWithApi(<ConsentForm role="client" />);
+    expect(screen.getByText(/A coach sees them only if you allow it when you connect/)).toBeTruthy();
+    expect(screen.queryByText(/turn this off in your profile/)).toBeNull();
+  });
+
   it('starts with every consent unchecked', async () => {
     await renderWithApi(<ConsentForm role="client" />);
     for (const name of [ADULT_LABEL, TOS_LABEL, HEALTH_LABEL, MARKETING_LABEL]) {

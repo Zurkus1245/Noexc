@@ -3,8 +3,8 @@ import { borders, colors, radii, spacing } from '../tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
-// What a day carries, as the circle and the dot under it show: done, missed, planned, or nothing.
-export type WeekDayMark = 'done' | 'missed' | 'planned' | 'none';
+// What a day carries, as the circle and the dot under it show: done, partly done, missed, planned, or nothing.
+export type WeekDayMark = 'done' | 'partial' | 'missed' | 'planned' | 'none';
 
 export interface WeekDay {
   readonly key: string;
@@ -83,6 +83,7 @@ const styles = StyleSheet.create({
 
 const DOT_STYLE = StyleSheet.create({
   done: { backgroundColor: colors.primary },
+  partial: { backgroundColor: colors.accent },
   missed: { backgroundColor: colors.danger },
   planned: { backgroundColor: colors.textMuted },
   none: { backgroundColor: 'transparent' },

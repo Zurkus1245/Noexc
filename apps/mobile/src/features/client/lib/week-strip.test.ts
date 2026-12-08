@@ -31,6 +31,16 @@ describe('week strip', () => {
     expect(day?.accessibilityLabel).toContain('тренировка пропущена');
   });
 
+  // Regression: a workout closed after some of its sets read as "planned" on the strip.
+  it('marks a partly done day as partial, below done and above missed, and does not count it as done', () => {
+    expect(dayMark([entry('2026-12-01', 'partial')])).toBe('partial');
+    expect(dayMark([entry('2026-12-01', 'partial'), entry('2026-12-01', 'done')])).toBe('done');
+    expect(dayMark([entry('2026-12-01', 'missed'), entry('2026-12-01', 'partial')])).toBe('partial');
+    const [day] = toWeekDays(['2026-12-01'], groupByDate([entry('2026-12-01', 'partial')]), '2026-12-01');
+    expect(day?.accessibilityLabel).toContain('тренировка сделана частично');
+    expect(weekProgress([entry('2026-12-01', 'partial')])).toEqual({ done: 0, total: 1 });
+  });
+
   it('counts done workouts against scheduled ones', () => {
     expect(weekProgress([entry('2026-12-01', 'done'), entry('2026-12-03', 'not_marked')])).toEqual({ done: 1, total: 2 });
   });
