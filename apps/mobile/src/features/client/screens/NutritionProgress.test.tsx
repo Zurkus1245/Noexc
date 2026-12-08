@@ -149,6 +149,10 @@ describe('NutritionScreen', () => {
     if (carbs === undefined) throw new Error('No carbs field');
     await fireEvent.changeText(carbs, '300');
     expect(screen.getByText('2,424 kcal')).toBeTruthy();
+    // Every line puts its kcal next to its own grams, so 576 never reads as grams of protein.
+    expect(screen.getByText('Protein: 144 g × 4 = 576 kcal')).toBeTruthy();
+    expect(screen.getByText('Fat: 72 g × 9 = 648 kcal')).toBeTruthy();
+    expect(screen.getByText('Carbs: 300 g × 4 = 1,200 kcal')).toBeTruthy();
     const [save] = screen.getAllByRole('button', { name: 'Save' });
     if (save === undefined) throw new Error('No save button');
     await fireEvent.press(save);
