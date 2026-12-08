@@ -58,8 +58,10 @@ describe('UserSchema showStreak', () => {
 });
 
 describe('UpdatePreferencesRequestSchema', () => {
-  it('requires the showStreak flag', () => {
+  it('accepts either preference alone and refuses an empty body', () => {
     expect(UpdatePreferencesRequestSchema.safeParse({ showStreak: false }).success).toBe(true);
+    expect(UpdatePreferencesRequestSchema.safeParse({ reminderEnabled: true }).success).toBe(true);
     expect(UpdatePreferencesRequestSchema.safeParse({}).success).toBe(false);
+    expect(UpdatePreferencesRequestSchema.safeParse({ reminderEnabled: 'yes' }).success).toBe(false);
   });
 });

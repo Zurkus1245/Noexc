@@ -632,6 +632,7 @@ export declare const AccountExportSchema: z.ZodObject<{
             experienceYears: z.ZodNumber;
         }, z.core.$strip>>>;
         showStreak: z.ZodOptional<z.ZodBoolean>;
+        reminderEnabled: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     consents: z.ZodArray<z.ZodObject<{
         id: z.ZodUUID;
@@ -1774,10 +1775,12 @@ export declare const UserSchema: z.ZodObject<{
         experienceYears: z.ZodNumber;
     }, z.core.$strip>>>;
     showStreak: z.ZodOptional<z.ZodBoolean>;
+    reminderEnabled: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 export type User = z.infer<typeof UserSchema>;
 export declare const UpdatePreferencesRequestSchema: z.ZodObject<{
-    showStreak: z.ZodBoolean;
+    showStreak: z.ZodOptional<z.ZodBoolean>;
+    reminderEnabled: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequestSchema>;
 export declare const CreateProfileRequestSchema: z.ZodObject<{

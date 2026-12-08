@@ -46,12 +46,20 @@ export const UserSchema = z.object({
   coachProfile: CoachProfileViewSchema.nullable().optional(),
   // Clients only: whether the app shows the workout streak. Absent for coaches.
   showStreak: z.boolean().optional(),
+  // Clients only: whether the phone reminds one hour before a planned workout (ADR 0018). Absent for coaches.
+  reminderEnabled: z.boolean().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 
-export const UpdatePreferencesRequestSchema = z.object({
-  showStreak: z.boolean(),
-});
+// Changes the named preferences only; at least one must be named.
+export const UpdatePreferencesRequestSchema = z
+  .object({
+    showStreak: z.boolean().optional(),
+    reminderEnabled: z.boolean().optional(),
+  })
+  .refine(({ showStreak, reminderEnabled }) => showStreak !== undefined || reminderEnabled !== undefined, {
+    error: 'Name at least one preference',
+  });
 export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequestSchema>;
 
 export const CreateProfileRequestSchema = z.object({

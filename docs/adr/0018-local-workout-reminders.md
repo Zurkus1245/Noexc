@@ -1,6 +1,7 @@
 # 0018 Workout reminders: local notifications on the phone, one hour before
 
-Status: proposed (2026-12-08), waiting for founder approval. Adds the dependency `expo-notifications`. Covers
+Status: accepted (founder approval, 2026-12-08). Implemented 2026-12-08: `features/reminders`, `shared/reminders`,
+`reminderEnabled` preference; not yet run on a device. Adds the dependency `expo-notifications`. Covers
 FR-NOTIF-102/104/105 for the client reminder only; server push (CLAUDE.md §3 "Push: FCM/APNs behind `PushProvider`")
 stays a target for later, with the worker.
 Legal readings are ours; a lawyer must confirm them before release (backlog D2).

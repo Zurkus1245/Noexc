@@ -10,6 +10,7 @@ import { ProfileScreen } from '../../account/screens/ProfileScreen';
 import { TrainingTimeSheet } from '../../survey/components/TrainingTimeSheet';
 import { useSurvey } from '../../survey/hooks/useSurvey';
 import { editableSurvey } from '../../survey/lib/survey-draft';
+import { ReminderToggle } from '../../reminders/components/ReminderToggle';
 import { UnlinkCoachSheet } from '../components/UnlinkCoachSheet';
 import { useMyLinks } from '../hooks/useClientActions';
 
@@ -46,6 +47,7 @@ export function ClientProfileScreen() {
         <Card>
           <ListRow title={t('survey.timeRow')} subtitle={survey.trainingTime} onPress={() => setEditingTime(true)} />
           {editingTime ? <TrainingTimeSheet survey={survey} onClose={() => setEditingTime(false)} /> : null}
+          <ReminderToggle />
         </Card>
       )}
       <Card>
@@ -59,7 +61,7 @@ export function ClientProfileScreen() {
               label={t('streak.toggle')}
               value={me.data?.showStreak !== false}
               disabled={me.data === undefined || preferences.isPending}
-              onChange={(showStreak) => preferences.mutate(showStreak)}
+              onChange={(showStreak) => preferences.mutate({ showStreak })}
             />
           }
         />

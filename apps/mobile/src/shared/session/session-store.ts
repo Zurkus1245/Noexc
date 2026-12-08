@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { eraseReadCache, restoreReadCache } from '../offline/read-cache';
+import { cancelReminders } from '../reminders/notifier';
 import { queryClient } from '../query/query-client';
 import type { StoredTokens } from './stored-tokens';
 import { tokenStorage } from './token-storage';
@@ -49,10 +50,10 @@ export const replaceTokens = async (tokens: StoredTokens): Promise<void> => {
   useSession.setState({ token: tokens.accessToken, refreshToken: tokens.refreshToken });
 };
 
-// Removes the persisted tokens and the offline data, each even if the other fails. A failure is kept in state (not thrown) because the session has already ended
+// Removes the persisted tokens, the offline data and the scheduled reminders, each even if the other fails. A failure is kept in state (not thrown) because the session has already ended
 // in memory and the screen that started the sign-out is gone by the time the delete settles.
 export const clearStoredSession = async (): Promise<void> => {
-  const results = await Promise.allSettled([tokenStorage.remove(), eraseReadCache()]);
+  const results = await Promise.allSettled([tokenStorage.remove(), eraseReadCache(), cancelReminders()]);
   useSession.setState({ storedTokenNotRemoved: results.some(({ status }) => status === 'rejected') });
 };
 

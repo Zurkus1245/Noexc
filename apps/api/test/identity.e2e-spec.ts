@@ -107,6 +107,25 @@ describe('identity', () => {
       expect(exported.body.user).toMatchObject({ showStreak: false });
     });
 
+    it('keeps reminders off by default and changes them without touching the streak', async () => {
+      const { auth, user } = await createProfile();
+      expect(user).toMatchObject({ showStreak: true, reminderEnabled: false });
+
+      const updated = await api().patch('/v1/me/preferences').set('Authorization', auth).send({ reminderEnabled: true }).expect(200);
+
+      expect(UserSchema.parse(updated.body)).toEqual({ ...user, reminderEnabled: true });
+      const exported = await api().get('/v1/me/export').set('Authorization', auth).expect(200);
+      expect(exported.body.user).toMatchObject({ reminderEnabled: true, showStreak: true });
+    });
+
+    it('refuses an empty preferences body', async () => {
+      const { auth } = await createProfile();
+
+      const response = await api().patch('/v1/me/preferences').set('Authorization', auth).send({}).expect(400);
+
+      expect(response.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
     it('refuses a coach with FORBIDDEN_ROLE and leaves the coach profile without showStreak', async () => {
       const { auth, user } = await createProfile({ ...PROFILE, role: 'coach', displayName: 'Coach' });
 
@@ -116,6 +135,7 @@ describe('identity', () => {
       expect(user).not.toHaveProperty('showStreak');
       const current = await api().get('/v1/me').set('Authorization', auth).expect(200);
       expect(current.body).not.toHaveProperty('showStreak');
+      expect(current.body).not.toHaveProperty('reminderEnabled');
     });
 
     it('rejects a body without a boolean showStreak with per-field errors', async () => {

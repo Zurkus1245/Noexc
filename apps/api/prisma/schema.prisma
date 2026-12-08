@@ -98,6 +98,8 @@ model User {
   trainingTime String?   @db.VarChar(5)
   // Client preference: whether the app shows the workout streak.
   showStreak   Boolean   @default(true)
+  // Client preference: local workout reminders one hour before (ADR 0018); off until the client turns it on.
+  reminderEnabled Boolean @default(false)
 
   // Coach profile; null/empty for clients. Specializations 1–3 and experience 0–40 are checked in the API contract.
   specializations CoachSpecialization[] @default([])

@@ -136,11 +136,12 @@ Rules above stay binding; this section says what exists.
   meals on food entries; workout history, strength series (Epley 1RM) and personal records; coach profile
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
   client search and status filters; client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
-  never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference; idempotency, rate limit,
+  never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference, reminder preference (ADR 0018); idempotency, rate limit,
   problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 16 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  Prisma + Postgres 17, 17 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report),
   coach plan-vs-fact screen and weekly adherence; client Nutrition (meals) and Progress (weight, strength, records, history) tabs;
+  local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
   client survey onboarding (any training time, 5-minute steps; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder, move and
   clear days, early start; hidden while a coach is linked); workout streak; coach Today tab, client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, grams, own food);
@@ -152,9 +153,9 @@ Rules above stay binding; this section says what exists.
   `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`).
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
-  push (FCM/APNs, expo-notifications), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
+  server push (FCM/APNs), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   SMTP provider for sign-in mail (Russia, not chosen), coach second factor,
-  workout reminders (ADR 0018 proposed: local, one hour before), auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
+  auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
   workout (FR-WORK-005), workout outbox (ADR 0016 T2; order of work: `docs/backlog.md`),
   barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
