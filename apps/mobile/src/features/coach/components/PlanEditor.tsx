@@ -20,7 +20,9 @@ import {
   type PlanFormValues,
 } from '../lib/plan-form';
 import { planChanges } from '../lib/plan-changes';
+import { useUndoRemove } from '../lib/undo-remove';
 import { BlockEditor } from './BlockEditor';
+import { UndoRow } from './UndoRow';
 
 interface PlanEditorProps {
   readonly clientId: string;
@@ -41,6 +43,7 @@ export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
   const { reset } = form;
   const { isDirty } = form.formState;
   const blocks = useFieldArray({ control: form.control, name: 'content.blocks' });
+  const undo = useUndoRemove(useWatch({ control: form.control, name: 'content.blocks' }), blocks.remove, blocks.insert);
   const blockLimitReached = blocks.fields.length >= PLAN_LIMITS.blocksMax;
   const baseVersion = useWatch({ control: form.control, name: 'baseVersion' });
   // The content the edits started from, to tell what a newer version changed.
@@ -51,6 +54,7 @@ export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
 
   const startFrom = (next: Plan) => {
     base.current = next;
+    undo.clear();
     reset(fromPlan(next));
   };
 
@@ -104,13 +108,12 @@ export function PlanEditor({ clientId, plan, onReload }: PlanEditorProps) {
       ) : null}
       {blocks.fields.length === 0 ? <Text tone="muted">{t('plan.empty')}</Text> : null}
       {blocks.fields.map((block, index) => (
-        <BlockEditor
-          key={block.id}
-          control={form.control}
-          path={`content.blocks.${index}` as BlockPath}
-          onRemove={() => blocks.remove(index)}
-        />
+        <View key={block.id} style={styles.actions}>
+          {undo.removedAt === index ? <UndoRow message={t('plan.blockRemoved')} onUndo={undo.undo} /> : null}
+          <BlockEditor control={form.control} path={`content.blocks.${index}` as BlockPath} onRemove={() => undo.remove(index)} />
+        </View>
       ))}
+      {undo.removedAt === blocks.fields.length ? <UndoRow message={t('plan.blockRemoved')} onUndo={undo.undo} /> : null}
       <View style={styles.actions}>
         <Button
           label={t('plan.addBlock')}

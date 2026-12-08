@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, glass, radii, spacing, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { colors, glass, radii, spacing, typography, TOUCH_TARGET_MIN_HEIGHT } from '../tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -15,14 +15,28 @@ export interface StepperProps {
   readonly unit?: string;
   // compact: small glass buttons for dense rows (workout sets, prototype "mini-stp"); regular: 48 pt (prototype "stp").
   readonly size?: 'regular' | 'compact';
+  // Given: the value is also a field for the number pad; the caller checks what was typed. Its spoken name is inputLabel.
+  readonly onChangeText?: (text: string) => void;
+  readonly inputLabel?: string;
 }
 
 const COMPACT_BUTTON = 32;
 const COMPACT_ICON = 16;
 const REGULAR_ICON = 22;
 
-// − value + without the keyboard (weight, reps, grams). The caller owns the value, its step and its limits.
-export function Stepper({ value, onDecrement, onIncrement, decrementLabel, incrementLabel, disabled = false, unit, size = 'regular' }: StepperProps) {
+// − value + (weight, reps, grams), optionally typed too. The caller owns the value, its step and its limits.
+export function Stepper({
+  value,
+  onDecrement,
+  onIncrement,
+  decrementLabel,
+  incrementLabel,
+  disabled = false,
+  unit,
+  size = 'regular',
+  onChangeText,
+  inputLabel,
+}: StepperProps) {
   const compact = size === 'compact';
   const button = { width: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT, height: compact ? COMPACT_BUTTON : TOUCH_TARGET_MIN_HEIGHT };
   const iconSize = compact ? COMPACT_ICON : REGULAR_ICON;
@@ -30,9 +44,21 @@ export function Stepper({ value, onDecrement, onIncrement, decrementLabel, incre
     <View style={styles.row}>
       <StepButton icon="minus" label={decrementLabel} onPress={onDecrement} disabled={disabled} style={button} iconSize={iconSize} />
       <View style={[styles.valueBox, compact ? styles.compactValue : styles.regularValue]}>
-        <Text variant={compact ? 'label' : 'heading'} style={styles.number}>
-          {value}
-        </Text>
+        {onChangeText === undefined ? (
+          <Text variant={compact ? 'label' : 'heading'} style={styles.number}>
+            {value}
+          </Text>
+        ) : (
+          <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            editable={!disabled}
+            accessibilityLabel={inputLabel}
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+            style={[typography[compact ? 'label' : 'heading'], styles.number, styles.input]}
+          />
+        )}
         {unit === undefined ? null : (
           <Text variant="micro" tone="muted">
             {unit}
@@ -78,6 +104,7 @@ const styles = StyleSheet.create({
   compactValue: { minWidth: MIN_VALUE_COMPACT },
   regularValue: { minWidth: MIN_VALUE_REGULAR },
   number: { fontVariant: ['tabular-nums'] },
+  input: { color: colors.text, textAlign: 'center', minWidth: MIN_VALUE_COMPACT, padding: 0, borderBottomWidth: 1, borderBottomColor: colors.border },
   button: { borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', ...glass.surface },
   pressed: { opacity: 0.85 },
 });

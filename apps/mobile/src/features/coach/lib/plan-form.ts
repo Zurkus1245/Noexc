@@ -2,6 +2,7 @@ import { PutPlanRequestSchema, type Plan, type PlanContent } from '@noexcuse/con
 import { randomUUID } from 'expo-crypto';
 import type { Control } from 'react-hook-form';
 import { z } from 'zod';
+import { numberText, parseDecimal, parseOptionalDecimal } from '../../../shared/forms/number-input';
 
 const DEFAULT_SETS = '3';
 const DEFAULT_REPS_MIN = '8';
@@ -38,9 +39,10 @@ export type WorkoutFormValues = z.input<typeof WorkoutFormSchema>;
 export type BlockFormValues = z.input<typeof BlockFormSchema>;
 type ContentFormValues = z.input<typeof ContentFormSchema>;
 
-// Empty required numbers become NaN so the schema reports them instead of silently coercing to zero.
-const toRequiredNumber = (text: string): number => (text.trim() === '' ? Number.NaN : Number(text));
-const toOptionalNumber = (text: string): number | null => (text.trim() === '' ? null : Number(text));
+// Empty required numbers become NaN so the schema reports them instead of silently coercing to zero; a typed comma
+// ("112,5") reads as a decimal point.
+const toRequiredNumber = parseDecimal;
+const toOptionalNumber = parseOptionalDecimal;
 const toOptionalText = (text: string): string | null => (text.trim() === '' ? null : text.trim());
 
 const toExercise = (exercise: ExerciseFormValues): ExerciseContent => ({
@@ -82,8 +84,6 @@ export type WorkoutPath = `${BlockPath}.workouts.${number}`;
 export type ExercisePath = `${WorkoutPath}.exercises.${number}`;
 
 type ExerciseContent = PlanContent['blocks'][number]['workouts'][number]['exercises'][number];
-
-const numberText = (value: number | null): string => (value === null ? '' : String(value));
 
 const fromExercise = (exercise: ExerciseContent): ExerciseFormValues => ({
   key: exercise.key,

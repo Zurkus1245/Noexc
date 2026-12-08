@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   CLIENT_ID,
   problem,
@@ -69,6 +69,22 @@ describe('TodayScreen', () => {
       pathname: '/clients/[clientId]',
       params: { clientId: CLIENT_ID },
     });
+  });
+
+  it('opens the plan for a flagged client and clears the flag from the card', async () => {
+    const requests = stubFetch((request) => {
+      if (request.path.startsWith('/v1/coach/clients') && request.method === 'PUT') return { body: { flag: null } };
+      if (request.path.startsWith('/v1/coach/clients')) return { body: { items: [], nextCursor: null } };
+      return { body: { items: [{ clientId: CLIENT_ID, displayName: 'Ada', clientStatus: 'active', since: null, flag: 'Knee hurts' }] } };
+    });
+    await renderWithApi(<TodayScreen />);
+
+    await fireEvent.press(await screen.findByText('Open plan'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/clients/[clientId]/plan', params: { clientId: CLIENT_ID } });
+    await fireEvent.press(screen.getByText('Clear flag'));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
+    expect(requests.find((request) => request.method === 'PUT')?.body).toEqual({ text: null });
   });
 
   it('says all is under control when the queue is empty', async () => {

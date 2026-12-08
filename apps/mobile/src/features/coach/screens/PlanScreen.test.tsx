@@ -231,11 +231,11 @@ describe('PlanScreen', () => {
     await renderWithApi(<PlanScreen />);
 
     await screen.findByText('Version 3');
-    fireEvent.press(screen.getByRole('button', { name: 'Increase Sets' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Decrease Reps min' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Increase Weight kg (optional)' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Increase Sets' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Decrease Reps min' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Increase Weight kg (optional)' }));
     await waitFor(() => expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeEnabled());
-    fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
+    await fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
 
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
     const put = requests.find((request) => request.method === 'PUT');
@@ -243,5 +243,40 @@ describe('PlanScreen', () => {
       baseVersion: PLAN_VERSION,
       content: { blocks: [{ workouts: [{ exercises: [{ sets: 4, repsMin: 4, repsMax: 5, weightKg: 102.5, restSec: 120 }] }] }] },
     });
+  });
+
+  it('takes a typed weight with a comma and saves it as a number', async () => {
+    const requests = stubFetch((request) =>
+      request.method === 'PUT' ? { body: plan(PLAN_VERSION + 1) } : { body: plan(PLAN_VERSION) },
+    );
+    await renderWithApi(<PlanScreen />);
+
+    await screen.findByText('Version 3');
+    await fireEvent.changeText(screen.getByLabelText('Weight kg (optional)'), '112,5');
+    await waitFor(() => expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeEnabled());
+    await fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
+
+    await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
+    expect(requests.find((request) => request.method === 'PUT')?.body).toMatchObject({
+      content: { blocks: [{ workouts: [{ exercises: [{ weightKg: 112.5 }] }] }] },
+    });
+  });
+
+  it('brings a removed exercise back in its place with Undo', async () => {
+    stubFetch(() => ({ body: plan(PLAN_VERSION) }));
+    await renderWithApi(<PlanScreen />);
+
+    await screen.findByText('Version 3');
+    // The first Remove in the tree is the exercise's; its workout's and the block's follow.
+    const [removeExercise] = screen.getAllByRole('button', { name: 'Remove' });
+    if (removeExercise === undefined) throw new Error('No Remove button');
+    await fireEvent.press(removeExercise);
+
+    expect(await screen.findByText('Exercise removed')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Squat')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(await screen.findByDisplayValue('Squat')).toBeTruthy();
+    expect(screen.queryByText('Exercise removed')).toBeNull();
   });
 });

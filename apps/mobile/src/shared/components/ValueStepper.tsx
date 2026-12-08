@@ -11,10 +11,26 @@ export interface ValueStepperProps {
   readonly onDecrement: () => void;
   readonly onIncrement: () => void;
   readonly unit?: string;
+  // Given: the value can also be typed (see Stepper).
+  readonly onChangeText?: (text: string) => void;
+  readonly inputLabel?: string;
+  // Shown under the caption when the typed value is not valid.
+  readonly error?: string;
 }
 
 // Dense − value + cell with a caption under it; the caller owns the value, its step and its limits.
-export function ValueStepper({ value, caption, decrementLabel, incrementLabel, onDecrement, onIncrement, unit }: ValueStepperProps) {
+export function ValueStepper({
+  value,
+  caption,
+  decrementLabel,
+  incrementLabel,
+  onDecrement,
+  onIncrement,
+  unit,
+  onChangeText,
+  inputLabel,
+  error,
+}: ValueStepperProps) {
   return (
     <View style={styles.cell}>
       <Stepper
@@ -25,10 +41,17 @@ export function ValueStepper({ value, caption, decrementLabel, incrementLabel, o
         incrementLabel={incrementLabel}
         onDecrement={onDecrement}
         onIncrement={onIncrement}
+        onChangeText={onChangeText}
+        inputLabel={inputLabel}
       />
       <Text variant="micro" tone="muted">
         {caption}
       </Text>
+      {error === undefined ? null : (
+        <Text variant="micro" tone="danger">
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
