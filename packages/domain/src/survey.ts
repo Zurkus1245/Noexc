@@ -1,4 +1,5 @@
 import type { Goal, LocalDate, Sex } from '@noexcuse/contracts';
+import { KCAL_PER_G, macroKcal } from './nutrition';
 
 // Full years between birth and today, both local dates (YYYY-MM-DD): the birthday counts on its own day.
 export function ageOn(birthDate: LocalDate, today: LocalDate): number {
@@ -17,7 +18,6 @@ const PROTEIN_G_PER_KG: Record<Goal, number> = { cut: 2, bulk: 1.8, strength: 1.
 const FAT_G_PER_KG = 0.9;
 
 const KCAL_STEP = 10;
-const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const;
 // Mifflin–St Jeor: 10·kg + 6.25·cm − 5·years, plus a sex offset.
 const BMR_PER_KG = 10;
 const BMR_PER_CM = 6.25;
@@ -51,6 +51,7 @@ export function kcalNorm(input: KcalNormInput): KcalNorm {
   const kcal = Math.max(norm, input.minKcal ?? norm);
   const proteinG = Math.round(PROTEIN_G_PER_KG[input.goal] * input.weightKg);
   const fatG = Math.round(FAT_G_PER_KG * input.weightKg);
-  const carbsG = Math.max(0, Math.round((kcal - proteinG * KCAL_PER_G.protein - fatG * KCAL_PER_G.fat) / KCAL_PER_G.carbs));
-  return { kcal, proteinG, fatG, carbsG };
+  // Carbs round up, so the macros never give less than the norm; the norm's kcal is the macros' kcal (4P + 4C + 9F).
+  const carbsG = Math.max(0, Math.ceil((kcal - proteinG * KCAL_PER_G.protein - fatG * KCAL_PER_G.fat) / KCAL_PER_G.carbs));
+  return { kcal: macroKcal({ proteinG, fatG, carbsG }), proteinG, fatG, carbsG };
 }

@@ -128,25 +128,25 @@ describe('ClientDetailScreen', () => {
     expect(screen.queryByText(PAUSE_LABEL)).toBeNull();
   });
 
-  it('keeps the edited nutrition target on a conflict until the coach chooses', async () => {
-    const target = (version: number, kcal: number) => ({
+  it('derives the target kcal from typed grams and keeps the edit on a conflict until the coach chooses', async () => {
+    const target = (version: number, carbsG: number) => ({
       linkId: USER_ID,
       clientId: CLIENT_ID,
       version,
       updatedAt: CREATED_AT,
-      content: { kcal, proteinG: 150, fatG: 70, carbsG: 200, text: null },
+      content: { kcal: 150 * 4 + carbsG * 4 + 70 * 9, proteinG: 150, fatG: 70, carbsG, text: null },
       minKcalWarning: null,
     });
-    let stored = target(1, 2000);
+    let stored = target(1, 200);
     const requests = stubFetch((request) => {
       if (request.path === BODY_PATH) return { body: bodyPage(null) };
       if (request.method === 'PUT') {
-        const { baseVersion, content } = request.body as { baseVersion: number; content: { kcal: number } };
+        const { baseVersion, content } = request.body as { baseVersion: number; content: { carbsG: number } };
         if (baseVersion === 1) {
-          stored = target(2, 2200);
+          stored = target(2, 250);
           return { status: 409, body: problem(409, 'VERSION_CONFLICT') };
         }
-        stored = target(3, content.kcal);
+        stored = target(3, content.carbsG);
         return { body: stored };
       }
       if (request.path.endsWith('/nutrition')) return { body: { target: stored, days: [], entries: [] } };
@@ -155,18 +155,20 @@ describe('ClientDetailScreen', () => {
     await renderWithApi(<ClientDetailScreen />);
     fireEvent.press(await screen.findByText('Nutrition'));
 
-    fireEvent.changeText(await screen.findByDisplayValue('2000'), '2500');
-    await screen.findByDisplayValue('2500');
+    fireEvent.changeText(await screen.findByDisplayValue('200'), '225');
+    await screen.findByDisplayValue('225');
+    expect(screen.getByText(/^2.?130 kcal$/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('There is a newer version')).toBeTruthy();
-    expect(screen.getByDisplayValue('2500')).toBeTruthy();
-    expect(screen.getByText(/2200/)).toBeTruthy();
+    expect(screen.getByDisplayValue('225')).toBeTruthy();
+    expect(screen.getByText(/C 250 g/)).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: 'Save my version' }));
 
     await waitFor(() => expect(screen.queryByText('There is a newer version')).toBeNull());
-    expect(screen.getByDisplayValue('2500')).toBeTruthy();
+    expect(screen.getByDisplayValue('225')).toBeTruthy();
+    expect(requests.filter((request) => request.method === 'PUT').map((request) => (request.body as { content: { kcal: number } }).content.kcal)).toEqual([2130, 2130]);
     expect(requests.filter((request) => request.method === 'PUT').map((request) => (request.body as { baseVersion: number }).baseVersion)).toEqual([1, 2]);
   });
 

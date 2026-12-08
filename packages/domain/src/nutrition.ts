@@ -3,7 +3,7 @@ import { NUTRITION_LIMITS } from '@noexcuse/contracts';
 export type Macros = { proteinG: number; fatG: number; carbsG: number };
 
 // Atwater factors: kcal per gram of protein, carbohydrate and fat.
-const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const;
+export const KCAL_PER_G = { protein: 4, carbs: 4, fat: 9 } as const;
 const PERCENT = 100;
 
 export function macroKcal({ proteinG, fatG, carbsG }: Macros): number {

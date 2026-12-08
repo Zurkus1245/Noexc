@@ -129,7 +129,7 @@ Rules above stay binding; this section says what exists.
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
   set-by-set writes, completion with report RPE/wellbeing/comment; facts up to 72 h late with their own time and plan
   version, also after the coach moved or deleted the entry or the link ended, ADR 0016 §5; coach reads via `AccessPolicy`), activation events
-  (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (manual, versioned), client nutrition days and
+  (`ProductEvent`, ADR 0010, `docs/metrics.md`), coach nutrition target (grams typed, kcal = 4P + 4C + 9F checked by the server, versioned), client nutrition days and
   body entries (client-owned; coach reads from link start), client status + coach "Today" queue;
   food database (ADR 0011: USDA generic foods, Open Food Facts RU products, client-owned foods; trigram search; food log
   entries as snapshots; import tool `apps/api/src/tools/import-foods.ts`); client survey (health data, 18+ gate; any training time HH:MM in the client's zone, shown on the coach client detail only with health access), `adult` consent, automatic kcal norm (ADR 0014; a coach target wins);

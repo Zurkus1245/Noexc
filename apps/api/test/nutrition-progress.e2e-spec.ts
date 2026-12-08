@@ -13,7 +13,7 @@ const CLIENT_TIMEZONE = 'Europe/Berlin';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_KCAL = 1200;
 const DAY = { kcal: 1800, proteinG: 120.5, fatG: 60, carbsG: 200 };
-const TARGET = { kcal: 2000, proteinG: 150, fatG: 70, carbsG: 200, text: 'Овощи к каждому приёму пищи' };
+const TARGET = { kcal: 2030, proteinG: 150, fatG: 70, carbsG: 200, text: 'Овощи к каждому приёму пищи' };
 const BODY = { weightKg: 78.4, waistCm: 82.5, chestCm: null, hipsCm: null, bicepsCm: null };
 
 describe('nutrition, body progress and coach overview', () => {
@@ -87,10 +87,13 @@ describe('nutrition, body progress and coach overview', () => {
       const first = await putTarget(coach, client, 0).expect(200);
       expect(first.body).toMatchObject({ linkId, version: 1, content: TARGET, minKcalWarning: MIN_KCAL });
       await putTarget(coach, client, 0).expect(409).expect((res) => expect(res.body.code).toBe('VERSION_CONFLICT'));
-      await putTarget(coach, client, 1, { ...TARGET, kcal: 2100 }).expect(200);
+      await putTarget(coach, client, 1, { ...TARGET, kcal: 2000 })
+        .expect(400)
+        .expect((res) => expect(res.body.errors).toEqual([expect.objectContaining({ path: 'content.kcal' })]));
+      await putTarget(coach, client, 1, { ...TARGET, kcal: 2130, carbsG: 225 }).expect(200);
 
       const own = await api().get('/v1/client/nutrition').query({ from: today(), to: today() }).set(auth(client)).expect(200);
-      expect(own.body).toMatchObject({ minKcalWarning: MIN_KCAL, targets: [{ linkId, version: 2, content: { kcal: 2100 } }] });
+      expect(own.body).toMatchObject({ minKcalWarning: MIN_KCAL, targets: [{ linkId, version: 2, content: { kcal: 2130 } }] });
     });
 
     it('lets exactly one of two concurrent target saves on one base version win', async () => {

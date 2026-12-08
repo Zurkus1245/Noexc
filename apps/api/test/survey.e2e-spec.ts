@@ -23,7 +23,7 @@ const SURVEY: PutSurveyRequest = {
 };
 
 // Male, 80 kg, 180 cm, 30 years, 3 training days, keep: BMR 1780 × 1.375 → 2450 kcal; 1.8 g/kg protein, 0.9 g/kg fat.
-const AUTO_TARGET = { kcal: 2450, proteinG: 144, fatG: 72, carbsG: 307, text: null };
+const AUTO_TARGET = { kcal: 2452, proteinG: 144, fatG: 72, carbsG: 307, text: null };
 
 describe('onboarding survey and automatic norm (ADR 0014)', () => {
   let app: INestApplication;

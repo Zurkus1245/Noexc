@@ -11,7 +11,7 @@ import type {
   PutNutritionTargetRequest,
   User,
 } from '@noexcuse/contracts';
-import { linkWindowStart, todayInTimeZone } from '@noexcuse/domain';
+import { linkWindowStart, macroKcal, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { assertRole } from '../../common/request/assert-role';
@@ -28,6 +28,7 @@ import { NutritionRepository } from './nutrition.repository';
 
 const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
+const BAD_REQUEST_STATUS = 400;
 const EMPTY_VERSION = 0;
 
 // A link as the client sees it (from coaching): only open links carry a current target.
@@ -67,6 +68,8 @@ export class NutritionService {
 
   async putTarget(coach: User, clientId: string, body: PutNutritionTargetRequest): Promise<NutritionTarget> {
     assertRole(coach, 'coach');
+    // The target's kcal is derived from its macros (4P + 4C + 9F); a client that sends other kcal is rejected.
+    if (body.content.kcal !== macroKcal(body.content)) throw kcalNotFromMacros();
     try {
       return await this.repo.transaction(async (tx) => {
         const link = await this.access.assertClientAccessLocked(tx, { id: coach.id, role: 'coach' }, clientId, 'health');
@@ -139,4 +142,10 @@ function versionConflict(): ApiError {
 
 function notFound(): ApiError {
   return new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'Not found');
+}
+
+function kcalNotFromMacros(): ApiError {
+  return new ApiError(BAD_REQUEST_STATUS, 'VALIDATION_FAILED', 'Request validation failed', [
+    { path: 'content.kcal', message: 'must equal 4 × protein + 4 × carbs + 9 × fat' },
+  ]);
 }

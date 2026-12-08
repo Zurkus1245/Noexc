@@ -794,7 +794,7 @@ function stage3Rows(): Row[] {
 
 const NUTRITION_DAY = { kcal: 1800, proteinG: 120, fatG: 60, carbsG: 200 };
 const BODY_ENTRY = { weightKg: 78.4, waistCm: null, chestCm: null, hipsCm: null, bicepsCm: null };
-const NUTRITION_TARGET = { kcal: 2000, proteinG: 150, fatG: 70, carbsG: 200, text: null };
+const NUTRITION_TARGET = { kcal: 2030, proteinG: 150, fatG: 70, carbsG: 200, text: null };
 const SURVEY_BODY = { birthDate: '1996-06-01', sex: 'male', heightCm: 180, goal: 'keep', level: 'mid', trainingDays: [1, 3, 5], trainingTime: '18:00' };
 // Client-owned records: a client writes their own with valid health_data consent, with or without a coach; clientY has
 // never redeemed an invite, so holds no health consent and gets 404. Coaches are refused by role.

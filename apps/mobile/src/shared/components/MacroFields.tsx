@@ -9,6 +9,8 @@ interface MacroFieldsProps<T extends MacroFormValues> {
   readonly control: Control<T>;
   readonly limits: MacroLimits;
   readonly editable?: boolean;
+  // false where kcal is derived from the macros (the coach target), so only grams are typed.
+  readonly kcalField?: boolean;
 }
 
 const MACROS: readonly { name: 'proteinG' | 'fatG' | 'carbsG'; label: MessageKey }[] = [
@@ -17,25 +19,27 @@ const MACROS: readonly { name: 'proteinG' | 'fatG' | 'carbsG'; label: MessageKey
   { name: 'carbsG', label: 'nutrition.carbs' },
 ];
 
-// Calories plus protein, fat and carbs; invalid input shows the localized range, never schema text.
-export function MacroFields<T extends MacroFormValues>({ control, limits, editable = true }: MacroFieldsProps<T>) {
+// Calories (unless derived) plus protein, fat and carbs; invalid input shows the localized range, never schema text.
+export function MacroFields<T extends MacroFormValues>({ control, limits, editable = true, kcalField = true }: MacroFieldsProps<T>) {
   const macroError = t('nutrition.invalidMacro', { max: String(macroMaxOf(limits)) });
   return (
     <View style={styles.fields}>
-      <Controller
-        control={control}
-        name={fieldName<T>('kcal')}
-        render={({ field, fieldState }) => (
-          <TextField
-            label={t('nutrition.kcal')}
-            value={String(field.value)}
-            onChangeText={field.onChange}
-            keyboardType="number-pad"
-            editable={editable}
-            error={fieldState.error === undefined ? undefined : t(limits === 'food' ? 'food.invalidKcal' : 'nutrition.invalidKcal')}
-          />
-        )}
-      />
+      {kcalField ? (
+        <Controller
+          control={control}
+          name={fieldName<T>('kcal')}
+          render={({ field, fieldState }) => (
+            <TextField
+              label={t('nutrition.kcal')}
+              value={String(field.value)}
+              onChangeText={field.onChange}
+              keyboardType="number-pad"
+              editable={editable}
+              error={fieldState.error === undefined ? undefined : t(limits === 'food' ? 'food.invalidKcal' : 'nutrition.invalidKcal')}
+            />
+          )}
+        />
+      ) : null}
       <View style={styles.row}>
         {MACROS.map((macro) => (
           <View key={macro.name} style={styles.cell}>
