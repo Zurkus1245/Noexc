@@ -106,6 +106,7 @@ describe('suggestTemplate', () => {
 describe('isTimedExercise', () => {
   it('treats a name ending in ", сек" as a timed exercise, where reps are seconds', () => {
     expect(isTimedExercise('Планка, сек')).toBe(true);
+    expect(isTimedExercise('Планка, сек  ')).toBe(true);
     expect(isTimedExercise('Присед со штангой')).toBe(false);
   });
 });

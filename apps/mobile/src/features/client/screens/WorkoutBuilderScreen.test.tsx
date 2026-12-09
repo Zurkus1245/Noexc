@@ -278,6 +278,27 @@ describe('WorkoutBuilderScreen', () => {
     expect(screen.getByText('already added')).toBeTruthy();
   });
 
+  it('adds a typed exercise that is not in the library and resolves a typed library name to it', async () => {
+    stubFetch(backend({}));
+    await renderWithApi(<WorkoutBuilderScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Exercise' }));
+
+    await fireEvent.changeText(screen.getByLabelText('Exercise name'), `  ${SQUAT.toUpperCase()} `);
+    expect(screen.queryByText(/^Add “/)).toBeNull();
+    expect(screen.getByText(SQUAT)).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Exercise name'), '  Жим   Арнольда ');
+    await fireEvent.press(screen.getByText('Add “Жим Арнольда”'));
+    expect(screen.queryByText('Exercise name')).toBeNull();
+    expect(screen.getByText('Жим Арнольда')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercise' }));
+    await fireEvent.changeText(screen.getByLabelText('Exercise name'), 'жим арнольда');
+    expect(screen.getByText('already added')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Add “жим арнольда”'));
+    expect(screen.getAllByText(/^Жим Арнольда$/)).toHaveLength(1);
+  });
+
   it('asks before leaving with unsaved changes and stays or leaves on the answer', async () => {
     stubFetch(backend({ day: [ownEntry()] }));
     await renderWithApi(<WorkoutBuilderScreen />);

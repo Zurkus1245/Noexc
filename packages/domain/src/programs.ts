@@ -196,8 +196,9 @@ export function suggestTemplate(trainingDayCount: number): ProgramTemplate {
   return SL5;
 }
 
+// Typed names may carry spaces at the ends; the plan stores them trimmed.
 export function isTimedExercise(name: string): boolean {
-  return name.endsWith(TIMED_EXERCISE_SUFFIX);
+  return name.trim().endsWith(TIMED_EXERCISE_SUFFIX);
 }
 
 const roundToMinuteStep = (minutes: number): number => Math.round(minutes / MINUTE_STEP) * MINUTE_STEP;
