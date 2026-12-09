@@ -5,6 +5,7 @@ import { Button, Card, Icon, Sheet, Stepper, Text, TextField, borders, colors, s
 import { CreateFoodEntryRequestSchema, FOOD_LIMITS, type FoodItem, type LocalDate, type MealInput } from '@noexcuse/contracts';
 import { entryTotals } from '@noexcuse/domain';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
+import { parseDecimal } from '../../../shared/forms/number-input';
 import { formatNumber } from '../../../shared/format/number';
 import { mealTitle } from '../../../shared/food/meal-title';
 import { t } from '../../../shared/i18n';
@@ -76,7 +77,11 @@ interface GramsBodyProps {
 
 // Mounted per opened food: the entry id is created once per open and reused on retry, so the server dedupes it.
 function GramsBody({ date, meal, food, onDone }: GramsBodyProps) {
-  const [grams, setGrams] = useState(DEFAULT_GRAMS);
+  // The typed text is the source; steppers write it too. An unparsable or out-of-range text blocks the add button.
+  const [text, setText] = useState(String(DEFAULT_GRAMS));
+  const typed = parseDecimal(text);
+  const grams = Number.isFinite(typed) ? typed : 0;
+  const step = (delta: number) => setText(String(Math.min(FOOD_LIMITS.gramsMax, Math.max(GRAMS_MIN, Math.round(grams) + delta))));
   const [entryId] = useState(() => randomUUID());
   const add = useAddFoodEntry();
   const parsed = CreateFoodEntryRequestSchema.safeParse({ id: entryId, date, source: food.source, foodId: food.id, grams, meal });
@@ -95,13 +100,20 @@ function GramsBody({ date, meal, food, onDone }: GramsBodyProps) {
         ) : null}
       </View>
       <Stepper
-        value={formatNumber(grams, 0)}
+        value={text}
+        onChangeText={setText}
+        inputLabel={t('food.gramsInput')}
         unit={t('food.gramsUnit')}
         decrementLabel={t('food.gramsLess')}
         incrementLabel={t('food.gramsMore')}
-        onDecrement={() => setGrams(Math.max(GRAMS_MIN, grams - GRAMS_STEP))}
-        onIncrement={() => setGrams(Math.min(FOOD_LIMITS.gramsMax, grams + GRAMS_STEP))}
+        onDecrement={() => step(-GRAMS_STEP)}
+        onIncrement={() => step(GRAMS_STEP)}
       />
+      {parsed.success ? null : (
+        <Text variant="caption" tone="danger">
+          {t('food.gramsInvalid', { max: formatNumber(FOOD_LIMITS.gramsMax, 0) })}
+        </Text>
+      )}
       <Text tone="muted">
         {t('food.portionLine', {
           kcal: formatNumber(portion.kcal, 0),

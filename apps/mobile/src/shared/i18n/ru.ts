@@ -393,6 +393,8 @@ export const ru: Record<MessageKey, string> = {
   'food.resultMeta': "{kcal} ккал · Б {protein} на 100 г",
   'food.portionLine': "{kcal} ккал · Б {protein} · Ж {fat} · У {carbs}",
   'food.gramsLess': "Меньше граммов",
+  'food.gramsInput': "Граммы",
+  'food.gramsInvalid': "Введите граммы от 0,1 до {max}",
   'food.gramsMore': "Больше граммов",
   'food.gramsUnit': "г",
 

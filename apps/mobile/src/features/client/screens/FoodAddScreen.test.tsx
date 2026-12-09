@@ -55,7 +55,7 @@ describe('FoodAddScreen', () => {
     for (let press = 0; press < TEN_STEPS; press += 1) {
       await fireEvent.press(screen.getByRole('button', { name: 'More grams' }));
     }
-    expect(screen.getByText('200')).toBeTruthy();
+    expect(screen.getByDisplayValue('200')).toBeTruthy();
     expect(screen.getByText('686 kcal · P 26.6 · F 6.8 · C 143')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Add to “Lunch”' }));
 
@@ -63,5 +63,28 @@ describe('FoodAddScreen', () => {
     const post = requests.find((request) => request.method === 'POST');
     expect(post?.path).toBe('/v1/client/food-entries');
     expect(post?.body).toMatchObject({ date: TODAY, source: 'generic', foodId: buckwheat.id, grams: 200, meal: 'lunch' });
+  });
+
+  it('takes typed grams with a comma and blocks the add button for grams out of range', async () => {
+    const requests = stubFetch((request) => {
+      if (request.path === '/v1/me') return { body: profile };
+      if (request.path.startsWith('/v1/foods/search')) return { body: { items: [buckwheat] } };
+      const body = request.body as { id: string; grams: number };
+      return {
+        status: 201,
+        body: { ...body, date: TODAY, source: 'generic', foodId: buckwheat.id, name: 'Buckwheat', brand: null, per100: buckwheat.values, totals: buckwheat.values, meal: 'lunch', createdAt: NOW.toISOString() },
+      };
+    });
+    await renderWithApi(<FoodAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Find a food'), 'buck');
+    await fireEvent.press(await screen.findByText('Buckwheat'));
+
+    await fireEvent.changeText(screen.getByLabelText('Grams'), '6000');
+    expect(screen.getByText('Enter grams from 0.1 to 5,000')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add to “Lunch”' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+
+    await fireEvent.changeText(screen.getByLabelText('Grams'), '150,5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to “Lunch”' }));
+    await waitFor(() => expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({ grams: 150.5 }));
   });
 });

@@ -391,6 +391,8 @@ export const en = {
   'food.resultMeta': "{kcal} kcal · P {protein} per 100 g",
   'food.portionLine': "{kcal} kcal · P {protein} · F {fat} · C {carbs}",
   'food.gramsLess': "Fewer grams",
+  'food.gramsInput': "Grams",
+  'food.gramsInvalid': "Enter grams from 0.1 to {max}",
   'food.gramsMore': "More grams",
   'food.gramsUnit': "g",
 
