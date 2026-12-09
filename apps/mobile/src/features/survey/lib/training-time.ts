@@ -40,3 +40,17 @@ export const shiftMinutes = (time: string, direction: 1 | -1): string => {
 
 export const hoursOf = (time: string): string => time.slice(0, PAD);
 export const minutesOf = (time: string): string => time.slice(PAD + 1);
+
+const HOURS_MAX = 23;
+const MINUTES_MAX = MINUTES_PER_HOUR - 1;
+const TYPED_PART = /^\d{1,2}$/;
+
+// A typed hour (0–23) or minute (0–59) put into the time; anything else is not a time and gives null.
+export const withTypedPart = (time: string, part: 'hours' | 'minutes', text: string): string | null => {
+  const value = Number(text);
+  if (!TYPED_PART.test(text) || value > (part === 'hours' ? HOURS_MAX : MINUTES_MAX)) return null;
+  const total = toMinutes(time);
+  return part === 'hours'
+    ? fromMinutes(value * MINUTES_PER_HOUR + (total % MINUTES_PER_HOUR))
+    : fromMinutes(total - (total % MINUTES_PER_HOUR) + value);
+};

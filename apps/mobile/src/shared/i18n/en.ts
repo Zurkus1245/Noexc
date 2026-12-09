@@ -494,6 +494,8 @@ export const en = {
   'survey.timeOther': "Other",
   'survey.timeSheetTitle': "Training time",
   'survey.timeSpoken': "{hours} h {minutes} min",
+  'survey.hoursInput': "Hours",
+  'survey.minutesInput': "Minutes",
   'survey.hoursLess': "Fewer hours",
   'survey.hoursMore': "More hours",
   'survey.minutesLess': "Fewer minutes",

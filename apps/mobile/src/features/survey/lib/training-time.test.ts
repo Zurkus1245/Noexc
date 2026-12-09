@@ -1,4 +1,4 @@
-import { isPresetTime, shiftHour, shiftMinutes } from './training-time';
+import { isPresetTime, shiftHour, shiftMinutes, withTypedPart } from './training-time';
 
 describe('training time editing', () => {
   it('recognises the quick presets only', () => {
@@ -18,5 +18,18 @@ describe('training time editing', () => {
     expect(shiftMinutes('17:00', -1)).toBe('17:55');
     expect(shiftMinutes('17:03', 1)).toBe('17:05');
     expect(shiftMinutes('17:03', -1)).toBe('17:00');
+  });
+});
+
+describe('typed training time', () => {
+  it('puts a typed hour or minute into the time and keeps the other part', () => {
+    expect(withTypedPart('19:30', 'hours', '7')).toBe('07:30');
+    expect(withTypedPart('19:30', 'minutes', '45')).toBe('19:45');
+    expect(withTypedPart('19:30', 'minutes', '03')).toBe('19:03');
+  });
+
+  it('gives null for text that is not an hour or a minute', () => {
+    for (const text of ['', '24', '-1', '1,5', 'ab', '123']) expect(withTypedPart('19:30', 'hours', text)).toBeNull();
+    expect(withTypedPart('19:30', 'minutes', '60')).toBeNull();
   });
 });

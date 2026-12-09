@@ -496,6 +496,8 @@ export const ru: Record<MessageKey, string> = {
   'survey.timeOther': "Другое",
   'survey.timeSheetTitle': "Время тренировки",
   'survey.timeSpoken': "{hours} ч {minutes} мин",
+  'survey.hoursInput': "Часы",
+  'survey.minutesInput': "Минуты",
   'survey.hoursLess': "Часы меньше",
   'survey.hoursMore': "Часы больше",
   'survey.minutesLess': "Минуты меньше",

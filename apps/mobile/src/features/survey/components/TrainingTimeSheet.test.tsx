@@ -33,6 +33,20 @@ describe('TrainingTimeSheet', () => {
     expect(requests).toEqual([expect.objectContaining({ method: 'PUT', path: '/v1/me/survey', body: { ...SURVEY, trainingTime: '17:00' } })]);
   });
 
+  it('sends a typed time and ignores a typed hour out of range', async () => {
+    const requests = stubFetch(({ body }) => ({ body }));
+    const onClose = jest.fn();
+    await renderWithApi(<TrainingTimeSheet survey={SURVEY} onClose={onClose} />);
+
+    await fireEvent.changeText(screen.getByLabelText('Hours'), '25');
+    await fireEvent.changeText(screen.getByLabelText('Minutes'), '40');
+    await fireEvent.changeText(screen.getByLabelText('Hours'), '7');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(requests[0]?.body).toEqual({ ...SURVEY, trainingTime: '07:40' });
+  });
+
   it('stays open with the error when the save fails', async () => {
     stubFetch(() => ({ status: 503, body: problem(503, 'INTERNAL') }));
     const onClose = jest.fn();
