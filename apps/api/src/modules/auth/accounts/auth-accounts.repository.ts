@@ -4,7 +4,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 
 export type Db = Prisma.TransactionClient;
 
-export type NewSession = { id: string; subject: string; currentHash: string; lastUsedAt: Date };
+export type NewSession = { id: string; subject: string; currentHash: string; lastUsedAt: Date; secondFactor: boolean };
 
 // Owns EmailIdentity, SignInCode and AuthSession. No other module reads them.
 @Injectable()
@@ -68,6 +68,10 @@ export class AuthAccountsRepository {
 
   async deleteSessionByHash(id: string, hash: string): Promise<void> {
     await this.prisma.authSession.deleteMany({ where: { id, OR: [{ currentHash: hash }, { previousHash: hash }] } });
+  }
+
+  async deleteSessionsOf(tx: Db, subject: string): Promise<void> {
+    await tx.authSession.deleteMany({ where: { subject } });
   }
 
   // Part of account deletion: the address and every session of the subject go in the caller's transaction.

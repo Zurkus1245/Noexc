@@ -1,5 +1,6 @@
 import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
 import { calculateJwkThumbprint, exportJWK, SignJWT, type JWK } from 'jose';
+import { MFA_CLAIM } from './auth.provider';
 import { JWT_ALGORITHM } from './jwks-auth.provider';
 
 const JWK_USE_SIGNATURE = 'sig';
@@ -14,10 +15,11 @@ export async function loadSigningKey(pem: string): Promise<SigningKey> {
   return { privateKey, publicJwk: { ...jwk, kid, alg: JWT_ALGORITHM, use: JWK_USE_SIGNATURE } };
 }
 
-export type AccessTokenClaims = { issuer: string; audience: string; subject: string; expiresIn: string };
+// secondFactor: the session was opened with an authenticator code too (ADR 0020); the token says so in the mfa claim.
+export type AccessTokenClaims = { issuer: string; audience: string; subject: string; expiresIn: string; secondFactor?: boolean };
 
 export function signAccessToken({ privateKey, publicJwk }: SigningKey, claims: AccessTokenClaims): Promise<string> {
-  return new SignJWT({})
+  return new SignJWT(claims.secondFactor === true ? { [MFA_CLAIM]: true } : {})
     .setProtectedHeader({ alg: JWT_ALGORITHM, kid: publicJwk.kid })
     .setIssuer(claims.issuer)
     .setAudience(claims.audience)

@@ -16,6 +16,9 @@ const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
 const CODE_ATTEMPTS_MAX = 5;
 const ACCESS_TOKEN_TTL = '15m';
 const SESSION_IDLE_DAYS = 90;
+// An admin session (ADR 0020) ends after a working day without use.
+const ADMIN_SESSION_IDLE_HOURS = 12;
+const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 // One lost race between two refreshes of the same session is retried once with what the winner left.
 const REFRESH_ATTEMPTS = 2;
 const CODE_UPPER_BOUND = 10 ** SIGN_IN_CODE_LENGTH;
@@ -28,6 +31,9 @@ const SERVICE_UNAVAILABLE_STATUS = 503;
 const MAIL_SUBJECT = 'Код для входа в NoExcuse';
 const mailText = (code: string): string =>
   `Ваш код для входа: ${code}\n\nОн действует ${SIGN_IN_CODE_TTL_MINUTES} минут. Если вы не запрашивали код, просто удалите это письмо.`;
+
+// Checks the second code of an admin sign-in for the subject behind the address (ADR 0020); false refuses the session.
+export type SecondFactorCheck = (subject: string) => Promise<boolean>;
 
 // Sign-in by a code sent to the address, and the sessions it opens (ADR 0017). Every address gets a code, known or not,
 // so the answer never tells whether an account exists.
@@ -67,8 +73,8 @@ export class EmailAuthService {
     }
   }
 
-  // A wrong, expired, used or exhausted code all answer the same.
-  async openSession(email: string, code: string, ip: string): Promise<SessionTokens> {
+  // A wrong, expired, used or exhausted code all answer the same; so does a refused second factor.
+  async openSession(email: string, code: string, ip: string, secondFactor?: SecondFactorCheck): Promise<SessionTokens> {
     await this.rateLimiter.consume(`auth:sign-in:ip:${ip}`, RATE_LIMITS.signInAttemptPerIp);
     const addressKey = this.hmac(email);
     const stored = await this.repo.takeAttempt(addressKey, CODE_ATTEMPTS_MAX, this.clock.now());
@@ -76,10 +82,12 @@ export class EmailAuthService {
     if (!(await this.repo.consumeCode(addressKey, stored))) throw codeInvalid();
 
     const subject = await this.repo.subjectOf(email, randomUUID());
+    if (secondFactor !== undefined && !(await secondFactor(subject))) throw codeInvalid();
     const id = randomUUID();
     const secret = newSecret();
-    await this.repo.createSession({ id, subject, currentHash: hashSecret(secret), lastUsedAt: this.clock.now() });
-    return this.tokens(subject, id, secret);
+    const isAdmin = secondFactor !== undefined;
+    await this.repo.createSession({ id, subject, currentHash: hashSecret(secret), lastUsedAt: this.clock.now(), secondFactor: isAdmin });
+    return this.tokens(subject, id, secret, isAdmin);
   }
 
   // Rotation with replay detection (RFC 9700 §4.14): a token that is neither the current nor the previous one is a copy
@@ -99,14 +107,14 @@ export class EmailAuthService {
         await this.repo.deleteSession(session.id);
         throw sessionInvalid();
       }
-      if (now.getTime() - session.lastUsedAt.getTime() > SESSION_IDLE_DAYS * MS_PER_DAY) {
+      if (now.getTime() - session.lastUsedAt.getTime() > idleLimitMs(session.secondFactor)) {
         await this.repo.deleteSession(session.id);
         throw sessionInvalid();
       }
       const secret = newSecret();
       const seen = { currentHash: session.currentHash, previousHash: session.previousHash };
       if (await this.repo.rotateSession(session.id, seen, { currentHash: hashSecret(secret), previousHash: hash, lastUsedAt: now })) {
-        return this.tokens(session.subject, session.id, secret);
+        return this.tokens(session.subject, session.id, secret, session.secondFactor);
       }
     }
     throw sessionInvalid();
@@ -118,9 +126,9 @@ export class EmailAuthService {
     if (parsed !== null) await this.repo.deleteSessionByHash(parsed.sessionId, hashSecret(parsed.secret));
   }
 
-  private async tokens(subject: string, sessionId: string, secret: string): Promise<SessionTokens> {
+  private async tokens(subject: string, sessionId: string, secret: string, secondFactor: boolean): Promise<SessionTokens> {
     const { issuer, audience } = this.config.auth;
-    const accessToken = await signAccessToken(await this.key, { issuer, audience, subject, expiresIn: ACCESS_TOKEN_TTL });
+    const accessToken = await signAccessToken(await this.key, { issuer, audience, subject, expiresIn: ACCESS_TOKEN_TTL, secondFactor });
     return { accessToken, refreshToken: formatRefreshToken(sessionId, secret) };
   }
 
@@ -132,6 +140,9 @@ export class EmailAuthService {
     return createHmac('sha256', this.codeSecret).update(value).digest('hex');
   }
 }
+
+const idleLimitMs = (secondFactor: boolean): number =>
+  secondFactor ? ADMIN_SESSION_IDLE_HOURS * MS_PER_HOUR : SESSION_IDLE_DAYS * MS_PER_DAY;
 
 function sameHash(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));

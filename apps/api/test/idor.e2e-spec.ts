@@ -19,6 +19,8 @@ type LinkState = (typeof STATES)[number];
 type CallerName = 'anon' | 'noProfile' | 'coachA' | 'coachB' | 'clientX' | 'clientY';
 
 const EXPECTED_ROUTES = [
+  'GET /v1/health',
+  'GET /v1/ready',
   'GET /v1/auth/local/jwks',
   'POST /v1/auth/local/token',
   'POST /v1/me',
@@ -451,6 +453,8 @@ const authRows: Row[] = [
   ...rowsOf('issue local token', () => ({ method: 'post', path: '/v1/auth/local/token', body: { subject: 'matrix' } }), { anon: CREATED, noProfile: CREATED, coachA: CREATED, coachB: CREATED, clientX: CREATED, clientY: CREATED }),
   ...rowsOf('issue local token without subject', () => ({ method: 'post', path: '/v1/auth/local/token', body: {} }), { anon: VALIDATION_FAILED, noProfile: VALIDATION_FAILED, coachA: VALIDATION_FAILED, coachB: VALIDATION_FAILED, clientX: VALIDATION_FAILED, clientY: VALIDATION_FAILED }),
   ...rowsOf('read local jwks', () => ({ method: 'get', path: '/v1/auth/local/jwks' }), { anon: OK, noProfile: OK, coachA: OK, coachB: OK, clientX: OK, clientY: OK }),
+  ...rowsOf('health probe', () => ({ method: 'get', path: '/v1/health' }), { anon: OK, noProfile: OK, coachA: OK, coachB: OK, clientX: OK, clientY: OK }),
+  ...rowsOf('readiness probe', () => ({ method: 'get', path: '/v1/ready' }), { anon: OK, noProfile: OK, coachA: OK, coachB: OK, clientX: OK, clientY: OK }),
 ];
 
 // Coach-side reads and link actions depend on the link state of coachA <-> clientX.

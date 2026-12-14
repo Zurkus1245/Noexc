@@ -1,3 +1,407 @@
+// admin.d.ts
+import { z } from 'zod';
+export declare const TOTP_CODE_LENGTH = 6;
+export declare const TotpCodeSchema: z.ZodString;
+export declare const BACKUP_CODE_COUNT = 10;
+export declare const BackupCodeSchema: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+export declare const AdminSessionRequestSchema: z.ZodObject<{
+    email: z.ZodPipe<z.ZodString, z.ZodEmail>;
+    code: z.ZodString;
+    totp: z.ZodOptional<z.ZodString>;
+    backupCode: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+}, z.core.$strip>;
+export type AdminSessionRequest = z.infer<typeof AdminSessionRequestSchema>;
+export declare const AdminLocalSessionRequestSchema: z.ZodObject<{
+    email: z.ZodPipe<z.ZodString, z.ZodEmail>;
+    totp: z.ZodOptional<z.ZodString>;
+    backupCode: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+}, z.core.$strip>;
+export type AdminLocalSessionRequest = z.infer<typeof AdminLocalSessionRequestSchema>;
+export declare const AdminLocalSessionResponseSchema: z.ZodObject<{
+    accessToken: z.ZodString;
+}, z.core.$strip>;
+export type AdminLocalSessionResponse = z.infer<typeof AdminLocalSessionResponseSchema>;
+export declare const AdminMeSchema: z.ZodObject<{
+    email: z.ZodString;
+}, z.core.$strip>;
+export type AdminMe = z.infer<typeof AdminMeSchema>;
+export declare const AdminCoachesQuerySchema: z.ZodObject<{
+    approval: z.ZodDefault<z.ZodEnum<{
+        pending: "pending";
+        approved: "approved";
+        rejected: "rejected";
+    }>>;
+}, z.core.$strip>;
+export type AdminCoachesQuery = z.infer<typeof AdminCoachesQuerySchema>;
+export declare const AdminCoachSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    displayName: z.ZodString;
+    email: z.ZodNullable<z.ZodString>;
+    approval: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        pending: "pending";
+        approved: "approved";
+        rejected: "rejected";
+    }>, z.ZodLiteral<"unknown">]>>;
+    profile: z.ZodNullable<z.ZodObject<{
+        specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            strength: "strength";
+            weight_loss: "weight_loss";
+            muscle_gain: "muscle_gain";
+            rehab: "rehab";
+            functional: "functional";
+            nutrition: "nutrition";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        experienceYears: z.ZodNumber;
+    }, z.core.$strip>>;
+    createdAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type AdminCoach = z.infer<typeof AdminCoachSchema>;
+export declare const AdminCoachesResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        displayName: z.ZodString;
+        email: z.ZodNullable<z.ZodString>;
+        approval: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            pending: "pending";
+            approved: "approved";
+            rejected: "rejected";
+        }>, z.ZodLiteral<"unknown">]>>;
+        profile: z.ZodNullable<z.ZodObject<{
+            specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+                strength: "strength";
+                weight_loss: "weight_loss";
+                muscle_gain: "muscle_gain";
+                rehab: "rehab";
+                functional: "functional";
+                nutrition: "nutrition";
+            }>, z.ZodLiteral<"unknown">]>>>;
+            experienceYears: z.ZodNumber;
+        }, z.core.$strip>>;
+        createdAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type AdminCoachesResponse = z.infer<typeof AdminCoachesResponseSchema>;
+export declare const COACH_DECISIONS: readonly ["approved", "rejected"];
+export type CoachDecision = (typeof COACH_DECISIONS)[number];
+export declare const CoachDecisionRequestSchema: z.ZodObject<{
+    decision: z.ZodEnum<{
+        approved: "approved";
+        rejected: "rejected";
+    }>;
+}, z.core.$strip>;
+export type CoachDecisionRequest = z.infer<typeof CoachDecisionRequestSchema>;
+export declare const ADMIN_USER_QUERY_MAX_LENGTH = 80;
+export declare const AdminUsersQuerySchema: z.ZodObject<{
+    limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    cursor: z.ZodOptional<z.ZodString>;
+    query: z.ZodOptional<z.ZodString>;
+    role: z.ZodOptional<z.ZodEnum<{
+        coach: "coach";
+        client: "client";
+    }>>;
+}, z.core.$strip>;
+export type AdminUsersQuery = z.infer<typeof AdminUsersQuerySchema>;
+export declare const AdminUserSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    role: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        coach: "coach";
+        client: "client";
+    }>, z.ZodLiteral<"unknown">]>>;
+    displayName: z.ZodString;
+    email: z.ZodNullable<z.ZodString>;
+    coachApproval: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        pending: "pending";
+        approved: "approved";
+        rejected: "rejected";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    consents: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        tos: "tos";
+        health_data: "health_data";
+        coach_access: "coach_access";
+        marketing: "marketing";
+        adult: "adult";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    createdAt: z.ZodISODateTime;
+    blockedAt: z.ZodNullable<z.ZodISODateTime>;
+}, z.core.$strip>;
+export type AdminUser = z.infer<typeof AdminUserSchema>;
+export declare const AdminUsersPageSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        role: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            coach: "coach";
+            client: "client";
+        }>, z.ZodLiteral<"unknown">]>>;
+        displayName: z.ZodString;
+        email: z.ZodNullable<z.ZodString>;
+        coachApproval: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            pending: "pending";
+            approved: "approved";
+            rejected: "rejected";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        consents: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            tos: "tos";
+            health_data: "health_data";
+            coach_access: "coach_access";
+            marketing: "marketing";
+            adult: "adult";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        createdAt: z.ZodISODateTime;
+        blockedAt: z.ZodNullable<z.ZodISODateTime>;
+    }, z.core.$strip>>;
+    nextCursor: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+export type AdminUsersPage = z.infer<typeof AdminUsersPageSchema>;
+export declare const BLOCK_REASON_MAX_LENGTH = 200;
+export declare const BlockUserRequestSchema: z.ZodObject<{
+    reason: z.ZodString;
+}, z.core.$strip>;
+export type BlockUserRequest = z.infer<typeof BlockUserRequestSchema>;
+export declare const ADMIN_AUDIT_ACTIONS: readonly ["sign_in", "coach_approved", "coach_rejected", "users_searched", "user_viewed", "user_blocked", "user_unblocked", "case_created", "case_updated", "backup_codes_regenerated", "session_ended", "operator_reset"];
+export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
+export declare const AdminUserDetailSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    role: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        coach: "coach";
+        client: "client";
+    }>, z.ZodLiteral<"unknown">]>>;
+    displayName: z.ZodString;
+    email: z.ZodNullable<z.ZodString>;
+    coachApproval: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        pending: "pending";
+        approved: "approved";
+        rejected: "rejected";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    consents: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        tos: "tos";
+        health_data: "health_data";
+        coach_access: "coach_access";
+        marketing: "marketing";
+        adult: "adult";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    createdAt: z.ZodISODateTime;
+    blockedAt: z.ZodNullable<z.ZodISODateTime>;
+    blockReason: z.ZodNullable<z.ZodString>;
+    coachProfile: z.ZodNullable<z.ZodObject<{
+        specializations: z.ZodArray<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            strength: "strength";
+            weight_loss: "weight_loss";
+            muscle_gain: "muscle_gain";
+            rehab: "rehab";
+            functional: "functional";
+            nutrition: "nutrition";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        experienceYears: z.ZodNumber;
+    }, z.core.$strip>>;
+    activeLinks: z.ZodNumber;
+    completedWorkouts30Days: z.ZodNumber;
+    adminActions: z.ZodArray<z.ZodObject<{
+        action: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            sign_in: "sign_in";
+            coach_approved: "coach_approved";
+            coach_rejected: "coach_rejected";
+            users_searched: "users_searched";
+            user_viewed: "user_viewed";
+            user_blocked: "user_blocked";
+            user_unblocked: "user_unblocked";
+            case_created: "case_created";
+            case_updated: "case_updated";
+            backup_codes_regenerated: "backup_codes_regenerated";
+            session_ended: "session_ended";
+            operator_reset: "operator_reset";
+        }>, z.ZodLiteral<"unknown">]>>;
+        operatorEmail: z.ZodNullable<z.ZodString>;
+        at: z.ZodISODateTime;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type AdminUserDetail = z.infer<typeof AdminUserDetailSchema>;
+export declare const ADMIN_METRIC_MIN_GROUP = 5;
+export declare const AdminMetricsSchema: z.ZodObject<{
+    users: z.ZodObject<{
+        coaches: z.ZodNumber;
+        clients: z.ZodNumber;
+        pendingCoaches: z.ZodNumber;
+    }, z.core.$strip>;
+    cases: z.ZodObject<{
+        open: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        overdue: z.ZodNumber;
+    }, z.core.$strip>;
+    signUps: z.ZodObject<{
+        last7Days: z.ZodNumber;
+        last30Days: z.ZodNumber;
+    }, z.core.$strip>;
+    beta: z.ZodObject<{
+        weeklyActiveClients: z.ZodNumber;
+        medianHoursToFirstWorkout: z.ZodNullable<z.ZodNumber>;
+        week1Retention: z.ZodNullable<z.ZodNumber>;
+        activeCoachShare: z.ZodNullable<z.ZodNumber>;
+        medianActiveClientsPerCoach: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+    events30Days: z.ZodRecord<z.ZodString, z.ZodNumber>;
+}, z.core.$strip>;
+export type AdminMetrics = z.infer<typeof AdminMetricsSchema>;
+export declare const CASE_KINDS: readonly ["complaint", "subject_request", "incident"];
+export declare const CaseKindSchema: z.ZodEnum<{
+    complaint: "complaint";
+    subject_request: "subject_request";
+    incident: "incident";
+}>;
+export type CaseKind = z.infer<typeof CaseKindSchema>;
+export declare const CASE_STATUSES: readonly ["open", "in_progress", "closed"];
+export declare const CaseStatusSchema: z.ZodEnum<{
+    open: "open";
+    in_progress: "in_progress";
+    closed: "closed";
+}>;
+export type CaseStatus = z.infer<typeof CaseStatusSchema>;
+export declare const SUBJECT_REQUEST_TYPES: readonly ["access", "rectify", "withdraw_consent", "delete", "other"];
+export declare const SUBJECT_REQUEST_DEADLINE_DAYS = 30;
+export declare const INCIDENT_FIRST_NOTICE_HOURS = 24;
+export declare const INCIDENT_FINAL_NOTICE_HOURS = 72;
+export declare const CASE_TITLE_MAX_LENGTH = 120;
+export declare const CASE_NOTE_MAX_LENGTH = 2000;
+export declare const CreateCaseRequestSchema: z.ZodObject<{
+    kind: z.ZodEnum<{
+        complaint: "complaint";
+        subject_request: "subject_request";
+        incident: "incident";
+    }>;
+    title: z.ZodString;
+    note: z.ZodDefault<z.ZodString>;
+    userId: z.ZodDefault<z.ZodNullable<z.ZodUUID>>;
+    requestType: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        access: "access";
+        rectify: "rectify";
+        withdraw_consent: "withdraw_consent";
+        delete: "delete";
+        other: "other";
+    }>>>;
+    openedAt: z.ZodISODateTime;
+}, z.core.$strip>;
+export type CreateCaseRequest = z.infer<typeof CreateCaseRequestSchema>;
+export declare const UpdateCaseRequestSchema: z.ZodObject<{
+    status: z.ZodOptional<z.ZodEnum<{
+        open: "open";
+        in_progress: "in_progress";
+        closed: "closed";
+    }>>;
+    note: z.ZodOptional<z.ZodString>;
+    firstNoticeSent: z.ZodOptional<z.ZodLiteral<true>>;
+    finalNoticeSent: z.ZodOptional<z.ZodLiteral<true>>;
+}, z.core.$strip>;
+export type UpdateCaseRequest = z.infer<typeof UpdateCaseRequestSchema>;
+export declare const AdminCasesQuerySchema: z.ZodObject<{
+    kind: z.ZodEnum<{
+        complaint: "complaint";
+        subject_request: "subject_request";
+        incident: "incident";
+    }>;
+    status: z.ZodOptional<z.ZodEnum<{
+        open: "open";
+        in_progress: "in_progress";
+        closed: "closed";
+    }>>;
+}, z.core.$strip>;
+export type AdminCasesQuery = z.infer<typeof AdminCasesQuerySchema>;
+export declare const AdminCaseSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    kind: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        complaint: "complaint";
+        subject_request: "subject_request";
+        incident: "incident";
+    }>, z.ZodLiteral<"unknown">]>>;
+    status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        open: "open";
+        in_progress: "in_progress";
+        closed: "closed";
+    }>, z.ZodLiteral<"unknown">]>>;
+    title: z.ZodString;
+    note: z.ZodString;
+    user: z.ZodNullable<z.ZodObject<{
+        id: z.ZodUUID;
+        displayName: z.ZodString;
+    }, z.core.$strip>>;
+    requestType: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        access: "access";
+        rectify: "rectify";
+        withdraw_consent: "withdraw_consent";
+        delete: "delete";
+        other: "other";
+    }>, z.ZodLiteral<"unknown">]>>>;
+    openedAt: z.ZodISODateTime;
+    dueAt: z.ZodNullable<z.ZodISODateTime>;
+    finalDueAt: z.ZodNullable<z.ZodISODateTime>;
+    firstNoticeAt: z.ZodNullable<z.ZodISODateTime>;
+    finalNoticeAt: z.ZodNullable<z.ZodISODateTime>;
+    createdByEmail: z.ZodNullable<z.ZodString>;
+    closedAt: z.ZodNullable<z.ZodISODateTime>;
+}, z.core.$strip>;
+export type AdminCase = z.infer<typeof AdminCaseSchema>;
+export declare const AdminCasesResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        kind: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            complaint: "complaint";
+            subject_request: "subject_request";
+            incident: "incident";
+        }>, z.ZodLiteral<"unknown">]>>;
+        status: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            open: "open";
+            in_progress: "in_progress";
+            closed: "closed";
+        }>, z.ZodLiteral<"unknown">]>>;
+        title: z.ZodString;
+        note: z.ZodString;
+        user: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            displayName: z.ZodString;
+        }, z.core.$strip>>;
+        requestType: z.ZodNullable<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            access: "access";
+            rectify: "rectify";
+            withdraw_consent: "withdraw_consent";
+            delete: "delete";
+            other: "other";
+        }>, z.ZodLiteral<"unknown">]>>>;
+        openedAt: z.ZodISODateTime;
+        dueAt: z.ZodNullable<z.ZodISODateTime>;
+        finalDueAt: z.ZodNullable<z.ZodISODateTime>;
+        firstNoticeAt: z.ZodNullable<z.ZodISODateTime>;
+        finalNoticeAt: z.ZodNullable<z.ZodISODateTime>;
+        createdByEmail: z.ZodNullable<z.ZodString>;
+        closedAt: z.ZodNullable<z.ZodISODateTime>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type AdminCasesResponse = z.infer<typeof AdminCasesResponseSchema>;
+export declare const BackupCodesResponseSchema: z.ZodObject<{
+    backupCodes: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+export type BackupCodesResponse = z.infer<typeof BackupCodesResponseSchema>;
+export declare const AdminSessionsResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        createdAt: z.ZodISODateTime;
+        lastUsedAt: z.ZodISODateTime;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type AdminSessionsResponse = z.infer<typeof AdminSessionsResponseSchema>;
+export declare const AdminOperatorsResponseSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        email: z.ZodNullable<z.ZodString>;
+        createdAt: z.ZodISODateTime;
+        isMe: z.ZodBoolean;
+        backupCodesLeft: z.ZodNumber;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type AdminOperatorsResponse = z.infer<typeof AdminOperatorsResponseSchema>;
+export declare const OperatorResetResponseSchema: z.ZodObject<{
+    secret: z.ZodString;
+    otpauth: z.ZodString;
+    backupCodes: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+export type OperatorResetResponse = z.infer<typeof OperatorResetResponseSchema>;
+
 // auth.d.ts
 import { z } from 'zod';
 export declare const AUTH_SUBJECT_MAX_LENGTH = 255;
@@ -533,7 +937,7 @@ export type GrantConsentRequest = z.infer<typeof GrantConsentRequestSchema>;
 
 // errors.d.ts
 import { z } from 'zod';
-export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "FACT_TOO_LATE", "AGE_OUT_OF_RANGE", "SIGN_IN_CODE_INVALID", "EMAIL_NOT_SENT", "INTERNAL"];
+export declare const ERROR_CODES: readonly ["VALIDATION_FAILED", "UNAUTHENTICATED", "PROFILE_REQUIRED", "PROFILE_EXISTS", "FORBIDDEN_ROLE", "NOT_FOUND", "INVITE_INVALID", "LINK_EXISTS", "INVALID_TRANSITION", "CONSENT_REQUIRED", "RATE_LIMITED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT", "WORKOUT_SCHEDULED", "WORKOUT_NOT_IN_PLAN", "ENTRY_ID_CONFLICT", "ENTRY_IN_PAST", "ENTRY_LOGGED", "DAY_OCCUPIED", "ENTRY_NOT_TODAY", "WORKOUT_ALREADY_LOGGED", "LOG_EMPTY", "FACT_TOO_LATE", "AGE_OUT_OF_RANGE", "SIGN_IN_CODE_INVALID", "EMAIL_NOT_SENT", "NOT_READY", "COACH_NOT_APPROVED", "ACCOUNT_BLOCKED", "INTERNAL"];
 export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
     VALIDATION_FAILED: "VALIDATION_FAILED";
     UNAUTHENTICATED: "UNAUTHENTICATED";
@@ -561,6 +965,9 @@ export declare const ErrorCodeSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<
     AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
     SIGN_IN_CODE_INVALID: "SIGN_IN_CODE_INVALID";
     EMAIL_NOT_SENT: "EMAIL_NOT_SENT";
+    NOT_READY: "NOT_READY";
+    COACH_NOT_APPROVED: "COACH_NOT_APPROVED";
+    ACCOUNT_BLOCKED: "ACCOUNT_BLOCKED";
     INTERNAL: "INTERNAL";
 }>, z.ZodLiteral<"unknown">]>>;
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
@@ -600,6 +1007,9 @@ export declare const ProblemDetailsSchema: z.ZodObject<{
         AGE_OUT_OF_RANGE: "AGE_OUT_OF_RANGE";
         SIGN_IN_CODE_INVALID: "SIGN_IN_CODE_INVALID";
         EMAIL_NOT_SENT: "EMAIL_NOT_SENT";
+        NOT_READY: "NOT_READY";
+        COACH_NOT_APPROVED: "COACH_NOT_APPROVED";
+        ACCOUNT_BLOCKED: "ACCOUNT_BLOCKED";
         INTERNAL: "INTERNAL";
     }>, z.ZodLiteral<"unknown">]>>;
     detail: z.ZodString;
@@ -635,6 +1045,11 @@ export declare const AccountExportSchema: z.ZodObject<{
             }>, z.ZodLiteral<"unknown">]>>>;
             experienceYears: z.ZodNumber;
         }, z.core.$strip>>>;
+        coachApproval: z.ZodOptional<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            pending: "pending";
+            approved: "approved";
+            rejected: "rejected";
+        }>, z.ZodLiteral<"unknown">]>>>;
         showStreak: z.ZodOptional<z.ZodBoolean>;
         reminderEnabled: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
@@ -799,6 +1214,14 @@ export declare const AccountExportSchema: z.ZodObject<{
             exerciseKey: z.ZodUUID;
             oneRepMaxKg: z.ZodNumber;
         }, z.core.$strip>>;
+        previous: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            exerciseKey: z.ZodUUID;
+            date: z.ZodString;
+            sets: z.ZodArray<z.ZodObject<{
+                reps: z.ZodNumber;
+                weightKg: z.ZodNullable<z.ZodNumber>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>>;
     }, z.core.$strip>>;
     nutritionTargets: z.ZodArray<z.ZodObject<{
         linkId: z.ZodUUID;
@@ -813,6 +1236,13 @@ export declare const AccountExportSchema: z.ZodObject<{
         }, z.core.$strip>>;
         updatedAt: z.ZodNullable<z.ZodISODateTime>;
         minKcalWarning: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+    ownNutritionTarget: z.ZodNullable<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
     nutritionDays: z.ZodArray<z.ZodObject<{
         kcal: z.ZodNumber;
@@ -837,9 +1267,9 @@ export declare const AccountExportSchema: z.ZodObject<{
             male: "male";
         }>, z.ZodLiteral<"unknown">]>>;
         goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            strength: "strength";
             cut: "cut";
             bulk: "bulk";
-            strength: "strength";
             keep: "keep";
         }>, z.ZodLiteral<"unknown">]>>;
         level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -854,9 +1284,9 @@ export declare const AccountExportSchema: z.ZodObject<{
     }, z.core.$strip>>;
     userFoods: z.ZodArray<z.ZodObject<{
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         id: z.ZodString;
         name: z.ZodString;
@@ -873,9 +1303,9 @@ export declare const AccountExportSchema: z.ZodObject<{
         id: z.ZodUUID;
         date: z.ZodString;
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         foodId: z.ZodString;
         name: z.ZodString;
@@ -922,9 +1352,9 @@ export declare const FOOD_LIMITS: {
 };
 export declare const FOOD_SOURCES: readonly ["generic", "off", "user"];
 export declare const FoodSourceSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    user: "user";
     generic: "generic";
     off: "off";
-    user: "user";
 }>, z.ZodLiteral<"unknown">]>>;
 export type FoodSource = z.infer<typeof FoodSourceSchema>;
 export declare const MEALS: readonly ["breakfast", "lunch", "snack", "dinner"];
@@ -958,9 +1388,9 @@ export declare const FoodTotalsSchema: z.ZodObject<{
 export type FoodTotals = z.infer<typeof FoodTotalsSchema>;
 export declare const FoodItemSchema: z.ZodObject<{
     source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        user: "user";
         generic: "generic";
         off: "off";
-        user: "user";
     }>, z.ZodLiteral<"unknown">]>>;
     id: z.ZodString;
     name: z.ZodString;
@@ -982,9 +1412,9 @@ export type FoodSearchQuery = z.infer<typeof FoodSearchQuerySchema>;
 export declare const FoodSearchResponseSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         id: z.ZodString;
         name: z.ZodString;
@@ -1015,9 +1445,9 @@ export declare const CreateFoodEntryRequestSchema: z.ZodObject<{
     id: z.ZodUUID;
     date: z.ZodString;
     source: z.ZodEnum<{
+        user: "user";
         generic: "generic";
         off: "off";
-        user: "user";
     }>;
     foodId: z.ZodString;
     grams: z.ZodNumber;
@@ -1033,9 +1463,9 @@ export declare const FoodEntrySchema: z.ZodObject<{
     id: z.ZodUUID;
     date: z.ZodString;
     source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        user: "user";
         generic: "generic";
         off: "off";
-        user: "user";
     }>, z.ZodLiteral<"unknown">]>>;
     foodId: z.ZodString;
     name: z.ZodString;
@@ -1065,9 +1495,9 @@ export type FoodEntry = z.infer<typeof FoodEntrySchema>;
 export declare const UserFoodsResponseSchema: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         id: z.ZodString;
         name: z.ZodString;
@@ -1084,6 +1514,7 @@ export declare const UserFoodsResponseSchema: z.ZodObject<{
 export type UserFoodsResponse = z.infer<typeof UserFoodsResponseSchema>;
 
 // index.d.ts
+export * from './admin';
 export * from './auth';
 export * from './calendar';
 export * from './coaching';
@@ -1208,6 +1639,16 @@ export declare const NutritionDaySchema: z.ZodObject<{
     updatedAt: z.ZodISODateTime;
 }, z.core.$strip>;
 export type NutritionDay = z.infer<typeof NutritionDaySchema>;
+export declare const PutOwnNutritionTargetRequestSchema: z.ZodObject<{
+    content: z.ZodNullable<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type PutOwnNutritionTargetRequest = z.infer<typeof PutOwnNutritionTargetRequestSchema>;
 export declare const ClientNutritionResponseSchema: z.ZodObject<{
     targets: z.ZodArray<z.ZodObject<{
         linkId: z.ZodUUID;
@@ -1230,6 +1671,13 @@ export declare const ClientNutritionResponseSchema: z.ZodObject<{
         carbsG: z.ZodNumber;
         text: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
+    ownTarget: z.ZodNullable<z.ZodObject<{
+        kcal: z.ZodNumber;
+        proteinG: z.ZodNumber;
+        fatG: z.ZodNumber;
+        carbsG: z.ZodNumber;
+        text: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
     days: z.ZodArray<z.ZodObject<{
         kcal: z.ZodNumber;
         proteinG: z.ZodNumber;
@@ -1242,9 +1690,9 @@ export declare const ClientNutritionResponseSchema: z.ZodObject<{
         id: z.ZodUUID;
         date: z.ZodString;
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         foodId: z.ZodString;
         name: z.ZodString;
@@ -1300,9 +1748,9 @@ export declare const CoachNutritionResponseSchema: z.ZodObject<{
         id: z.ZodUUID;
         date: z.ZodString;
         source: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+            user: "user";
             generic: "generic";
             off: "off";
-            user: "user";
         }>, z.ZodLiteral<"unknown">]>>;
         foodId: z.ZodString;
         name: z.ZodString;
@@ -1634,6 +2082,10 @@ export declare const RATE_LIMITS: {
         readonly limit: 60;
         readonly windowSeconds: 60;
     };
+    readonly adminSignInPerIp: {
+        readonly limit: 10;
+        readonly windowSeconds: number;
+    };
 };
 
 // survey.d.ts
@@ -1665,9 +2117,9 @@ export declare const PutSurveyRequestSchema: z.ZodObject<{
     }>;
     heightCm: z.ZodNumber;
     goal: z.ZodEnum<{
+        strength: "strength";
         cut: "cut";
         bulk: "bulk";
-        strength: "strength";
         keep: "keep";
     }>;
     level: z.ZodEnum<{
@@ -1685,9 +2137,9 @@ export declare const ClientSurveySchema: z.ZodObject<{
         male: "male";
     }>, z.ZodLiteral<"unknown">]>>;
     goal: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        strength: "strength";
         cut: "cut";
         bulk: "bulk";
-        strength: "strength";
         keep: "keep";
     }>, z.ZodLiteral<"unknown">]>>;
     level: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -1758,6 +2210,13 @@ export declare const CoachProfileViewSchema: z.ZodObject<{
     experienceYears: z.ZodNumber;
 }, z.core.$strip>;
 export type CoachProfileView = z.infer<typeof CoachProfileViewSchema>;
+export declare const COACH_APPROVALS: readonly ["pending", "approved", "rejected"];
+export declare const CoachApprovalSchema: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+    pending: "pending";
+    approved: "approved";
+    rejected: "rejected";
+}>, z.ZodLiteral<"unknown">]>>;
+export type CoachApproval = z.infer<typeof CoachApprovalSchema>;
 export declare const UserSchema: z.ZodObject<{
     id: z.ZodUUID;
     role: z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
@@ -1778,6 +2237,11 @@ export declare const UserSchema: z.ZodObject<{
         }>, z.ZodLiteral<"unknown">]>>>;
         experienceYears: z.ZodNumber;
     }, z.core.$strip>>>;
+    coachApproval: z.ZodOptional<z.ZodCatch<z.ZodUnion<readonly [z.ZodEnum<{
+        pending: "pending";
+        approved: "approved";
+        rejected: "rejected";
+    }>, z.ZodLiteral<"unknown">]>>>;
     showStreak: z.ZodOptional<z.ZodBoolean>;
     reminderEnabled: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
@@ -1912,6 +2376,15 @@ export declare const WorkoutRecordSchema: z.ZodObject<{
     oneRepMaxKg: z.ZodNumber;
 }, z.core.$strip>;
 export type WorkoutRecord = z.infer<typeof WorkoutRecordSchema>;
+export declare const PreviousExerciseSchema: z.ZodObject<{
+    exerciseKey: z.ZodUUID;
+    date: z.ZodString;
+    sets: z.ZodArray<z.ZodObject<{
+        reps: z.ZodNumber;
+        weightKg: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type PreviousExercise = z.infer<typeof PreviousExerciseSchema>;
 export declare const WorkoutLogSchema: z.ZodObject<{
     id: z.ZodUUID;
     linkId: z.ZodNullable<z.ZodUUID>;
@@ -1970,6 +2443,14 @@ export declare const WorkoutLogSchema: z.ZodObject<{
         exerciseKey: z.ZodUUID;
         oneRepMaxKg: z.ZodNumber;
     }, z.core.$strip>>;
+    previous: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        exerciseKey: z.ZodUUID;
+        date: z.ZodString;
+        sets: z.ZodArray<z.ZodObject<{
+            reps: z.ZodNumber;
+            weightKg: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>>;
 }, z.core.$strip>;
 export type WorkoutLog = z.infer<typeof WorkoutLogSchema>;
 export declare const WorkoutLogRefSchema: z.ZodObject<{

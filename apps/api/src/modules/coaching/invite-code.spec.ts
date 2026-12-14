@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import { INVITE_CODE_LENGTH, InviteCodeSchema } from '@noexcuse/contracts';
 import { describe, expect, it } from 'vitest';
-import { RandomInviteCodeGenerator, hashInviteCode } from './invite-code';
+import { RandomInviteCodeGenerator } from './invite-code';
 
 const SAMPLES = 1000;
 
@@ -19,14 +18,5 @@ describe('RandomInviteCodeGenerator', () => {
     const codes = new Set(Array.from({ length: SAMPLES }, () => generator.generate()));
 
     expect(codes.size).toBe(SAMPLES);
-  });
-});
-
-describe('hashInviteCode', () => {
-  it('stores the sha256 hex digest, never the code itself', () => {
-    const code = '7K2QM9XA';
-
-    expect(hashInviteCode(code)).toBe(createHash('sha256').update(code).digest('hex'));
-    expect(hashInviteCode(code)).toHaveLength(64);
   });
 });

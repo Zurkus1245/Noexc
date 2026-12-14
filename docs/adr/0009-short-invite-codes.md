@@ -24,3 +24,9 @@ If metrics ever show many accounts guessing, add a global redeem limit; the code
 ## Consequences
 - Invites created before this change (26 characters) no longer pass the schema. There is no production data yet.
 - `docs/contracts/api.d.ts` gains `normalizeInviteCode` and `formatInviteCode`.
+
+## Amendment 2026-12-09: keyed hash
+A plain SHA-256 of a 40-bit code is reversed from a leaked table in minutes, so the stored digest is now
+HMAC-SHA-256 keyed with `DATA_HASH_SECRET` (env, per environment, never in the database). The idempotency request
+hash, whose body carries the code on redeem, is keyed the same way. Invites created before this change no longer
+redeem; there is no production data. Online guessing limits above are unchanged.

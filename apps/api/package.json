@@ -16,6 +16,10 @@
     "auth:keygen": "node scripts/auth-keygen.mjs",
     "foods:build": "vite build --ssr src/tools/import-foods.ts --outDir dist-tools",
     "foods:import": "node --env-file-if-exists=../../.env dist-tools/main.js",
+    "coaches:build": "vite build --ssr src/tools/coach-approval.ts --outDir dist-tools/coaches",
+    "coaches": "node --env-file-if-exists=../../.env dist-tools/coaches/main.js",
+    "admins:build": "vite build --ssr src/tools/admins.ts --outDir dist-tools/admins",
+    "admins": "node --env-file-if-exists=../../.env dist-tools/admins/main.js",
     "postinstall": "node ./node_modules/prisma/build/index.js generate"
   },
   "dependencies": {

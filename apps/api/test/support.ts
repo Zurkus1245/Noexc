@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { createLocalJWKSet } from 'jose';
 import request from 'supertest';
@@ -38,7 +39,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<INest
   if (options.clock !== undefined) {
     builder = builder.overrideProvider(CLOCK).useValue(options.clock);
   }
-  const app = (await builder.compile()).createNestApplication();
+  const app = (await builder.compile()).createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
   // Listening once lets supertest reuse this address; an idle server per request exhausts ephemeral ports on Windows.
@@ -63,7 +64,7 @@ export async function tokenFor(app: INestApplication, subject: string): Promise<
 export async function resetDatabase(app: INestApplication): Promise<void> {
   const prisma = await testPrisma(app);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User", "EmailIdentity", "SignInCode", "AuthSession" RESTART IDENTITY CASCADE`,
+    `TRUNCATE TABLE "IdempotencyRecord", "RateLimitHit", "ProductEvent", "NutritionTargetVersion", "NutritionDay", "BodyEntry", "FoodEntry", "UserFood", "GenericFood", "OffProduct", "SetLog", "WorkoutLog", "Consent", "Invite", "CalendarEntry", "PlanVersion", "CoachClient", "User", "EmailIdentity", "SignInCode", "AuthSession", "Operator", "AdminAuditEntry", "AdminCase", "OperatorBackupCode" RESTART IDENTITY CASCADE`,
   );
 }
 

@@ -14,6 +14,7 @@ const BASE_ENV = {
   AUTH_ISSUER: 'noexcuse-local',
   AUTH_AUDIENCE: 'noexcuse-api',
   AUTH_JWKS_URL: 'http://localhost:3000/v1/auth/local/jwks',
+  DATA_HASH_SECRET: 'd'.repeat(32),
 };
 
 describe('loadConfig', () => {

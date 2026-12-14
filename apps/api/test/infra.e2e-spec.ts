@@ -7,10 +7,11 @@ import type { Clock } from '../src/common/clock/clock';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { IdempotencyRepository } from '../src/infra/idempotency/idempotency.repository';
 import { RateLimiter } from '../src/infra/rate-limit/rate-limiter.service';
+import { approveCoach } from './coaching-helpers';
 import { createTestApp, resetDatabase, tokenFor } from './support';
 
 const PROFILE = { role: 'client', displayName: 'Alex', timezone: 'Europe/Berlin' };
-const COACH = { role: 'coach', displayName: 'Coach', timezone: 'Europe/Berlin' };
+const COACH = { role: 'coach', coachApproval: 'approved', displayName: 'Coach', timezone: 'Europe/Berlin' };
 const TOS_CONSENT = { type: 'tos', granted: true, version: CONSENT_VERSIONS.tos };
 const HOUR_MS = 60 * 60 * 1000;
 const START = new Date('2026-11-21T10:00:30.000Z');
@@ -100,7 +101,8 @@ describe('idempotency', () => {
 
   it('never stores an invite code: a repeated invite key is a conflict and no record holds the code', async () => {
     const header = await auth();
-    await api().post('/v1/me').set('Authorization', header).send(COACH).expect(201);
+    const coach = await api().post('/v1/me').set('Authorization', header).send(COACH).expect(201);
+    await approveCoach(app, coach.body.id as string);
     const key = randomUUID();
 
     const created = await api().post('/v1/invites').set('Authorization', header).set('Idempotency-Key', key).expect(201);
@@ -189,7 +191,7 @@ describe('database constraints', () => {
 
   it('allows one open link per coach and client, and a new one once the previous link ended', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-c', role: 'coach', displayName: 'C', searchName: 'c', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-c', role: 'coach', coachApproval: 'approved', displayName: 'C', searchName: 'c', timezone: 'UTC' } })).id;
     const clientId = (await prisma.user.create({ data: { authSubject: 'client-c', role: 'client', displayName: 'K', searchName: 'k', timezone: 'UTC' } })).id;
     await prisma.coachClient.create({ data: { coachId, clientId, status: 'active' } });
 
@@ -204,7 +206,7 @@ describe('database constraints', () => {
 
   it('keeps a party only on ended links: an open link cannot lose its coach or client', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-p', role: 'coach', displayName: 'P', searchName: 'p', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-p', role: 'coach', coachApproval: 'approved', displayName: 'P', searchName: 'p', timezone: 'UTC' } })).id;
 
     // The pg adapter reports CHECK violations as the generic database error P2039 (not a unique violation).
     await expect(prisma.coachClient.create({ data: { coachId, clientId: null, status: 'active' } })).rejects.toMatchObject({
@@ -227,7 +229,7 @@ describe('database constraints', () => {
 
   it('never stores two invites with the same code hash', async () => {
     const prisma = app.get(PrismaService);
-    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-i', role: 'coach', displayName: 'I', searchName: 'i', timezone: 'UTC' } })).id;
+    const coachId = (await prisma.user.create({ data: { authSubject: 'coach-i', role: 'coach', coachApproval: 'approved', displayName: 'I', searchName: 'i', timezone: 'UTC' } })).id;
     const data = { coachId, codeHash: 'c'.repeat(64), expiresAt: new Date(Date.now() + HOUR_MS) };
     await prisma.invite.create({ data });
 

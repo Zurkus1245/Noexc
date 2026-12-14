@@ -10,5 +10,6 @@ import { MAIL_PROVIDER, SmtpMailProvider } from './mail-provider';
   imports: [InfraModule, AuthAccountsModule],
   controllers: [EmailAuthController],
   providers: [EmailAuthService, { provide: MAIL_PROVIDER, useClass: SmtpMailProvider }],
+  exports: [EmailAuthService, MAIL_PROVIDER],
 })
 export class EmailAuthModule {}

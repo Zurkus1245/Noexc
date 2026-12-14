@@ -6,11 +6,11 @@ import {
   type NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { createHash } from 'node:crypto';
 import type { Response } from 'express';
 import { type Observable, catchError, from, of, switchMap, throwError } from 'rxjs';
 import { UuidSchema } from '@noexcuse/contracts';
 import { ApiError } from '../../common/errors/api-error';
+import { KeyedHasher } from '../../common/hashing/keyed-hasher';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { type RequestWithContext, requireSubject } from '../../common/request/request-context';
 import { isUniqueViolation } from '../../common/prisma/prisma-errors';
@@ -32,6 +32,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     private readonly records: IdempotencyRepository,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly reflector: Reflector,
+    private readonly hasher: KeyedHasher,
   ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
@@ -47,7 +48,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
       ]);
     }
     const recordKey: RecordKey = { subject: requireSubject(request), key: parsedKey.data };
-    const requestHash = hashRequest(request);
+    const requestHash = this.hashRequest(request);
     const now = this.clock.now();
     const withoutReplay = this.isWithoutReplay(context);
 
@@ -75,6 +76,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
         from(this.records.release(recordKey)).pipe(switchMap(() => throwError(() => error))),
       ),
     );
+  }
+
+  // Keyed: a body can carry a short secret (an invite code), and a plain digest of it would be brute-forced from the table.
+  private hashRequest(request: RequestWithContext): string {
+    return this.hasher.hash('idempotency-request', `${request.method} ${request.path}\n${JSON.stringify(request.body ?? null)}`);
   }
 
   private isWithoutReplay(context: ExecutionContext): boolean {
@@ -114,11 +120,6 @@ export class IdempotencyInterceptor implements NestInterceptor {
   }
 }
 
-function hashRequest(request: RequestWithContext): string {
-  return createHash('sha256')
-    .update(`${request.method} ${request.path}\n${JSON.stringify(request.body ?? null)}`)
-    .digest('hex');
-}
 
 function toJson(body: unknown): Prisma.InputJsonValue | null {
   if (body === undefined) return null;

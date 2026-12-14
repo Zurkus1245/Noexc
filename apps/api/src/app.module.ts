@@ -4,6 +4,7 @@ import { CommonModule } from './common/common.module';
 import { type AppConfig } from './config/config';
 import { ConfigModule } from './config/config.module';
 import { InfraModule } from './infra/infra.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CoachingModule } from './modules/coaching/coaching.module';
 import { LocalAuthModule } from './modules/auth/local/local-auth.module';
@@ -24,7 +25,7 @@ export class AppModule {
     const signIn = { local: [LocalAuthModule], email: [EmailAuthModule], oidc: [] }[config.auth.mode];
     return {
       module: AppModule,
-      imports: [ConfigModule.forRoot(config), ...signIn],
+      imports: [ConfigModule.forRoot(config), ...signIn, ...AdminModule.register(config)],
     };
   }
 }

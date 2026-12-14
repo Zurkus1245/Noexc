@@ -12,5 +12,7 @@ import { CONFIG } from '../../config/config';
     { provide: AUTH_PROVIDER, useClass: JwksAuthProvider },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
+  // The admin guard verifies tokens itself to answer 404 instead of 401 (ADR 0020).
+  exports: [AUTH_PROVIDER],
 })
 export class AuthModule {}

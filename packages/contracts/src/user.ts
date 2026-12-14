@@ -36,6 +36,11 @@ export const CoachProfileViewSchema = z.object({
 });
 export type CoachProfileView = z.infer<typeof CoachProfileViewSchema>;
 
+// ADR 0019: a new coach is pending until the operator approves; only an approved coach creates invites.
+export const COACH_APPROVALS = ['pending', 'approved', 'rejected'] as const;
+export const CoachApprovalSchema = tolerantEnum(COACH_APPROVALS);
+export type CoachApproval = z.infer<typeof CoachApprovalSchema>;
+
 export const UserSchema = z.object({
   id: UuidSchema,
   role: tolerantEnum(ROLES),
@@ -44,6 +49,8 @@ export const UserSchema = z.object({
   createdAt: IsoDateTimeSchema,
   // Coaches only: null until the profile is set. Absent for clients.
   coachProfile: CoachProfileViewSchema.nullable().optional(),
+  // Coaches only. Absent for clients.
+  coachApproval: CoachApprovalSchema.optional(),
   // Clients only: whether the app shows the workout streak. Absent for coaches.
   showStreak: z.boolean().optional(),
   // Clients only: whether the phone reminds one hour before a planned workout (ADR 0018). Absent for coaches.

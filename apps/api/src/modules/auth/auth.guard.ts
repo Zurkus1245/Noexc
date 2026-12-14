@@ -30,7 +30,7 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-function bearerToken(header: string | undefined): string {
+export function bearerToken(header: string | undefined): string {
   const [scheme, token, ...rest] = (header ?? '').split(' ');
   if (scheme?.toLowerCase() !== BEARER_SCHEME || !token || rest.length > 0) {
     throw new ApiError(UNAUTHORIZED_STATUS, 'UNAUTHENTICATED', 'Missing bearer token');

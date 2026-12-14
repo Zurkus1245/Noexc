@@ -13,6 +13,15 @@ export class ResolveCurrentUserPipe implements PipeTransform<string, Promise<Use
   }
 }
 
+@Injectable()
+export class ResolveCurrentUserEvenBlockedPipe implements PipeTransform<string, Promise<User>> {
+  constructor(private readonly session: SessionService) {}
+
+  transform(subject: string): Promise<User> {
+    return this.session.requireProfileEvenBlocked(subject);
+  }
+}
+
 const SubjectParam = createParamDecorator((_data: unknown, context: ExecutionContext): string =>
   requireSubject(context.switchToHttp().getRequest<RequestWithContext>()),
 );
@@ -21,3 +30,6 @@ const SubjectParam = createParamDecorator((_data: unknown, context: ExecutionCon
 export const CurrentSubject = () => SubjectParam();
 
 export const CurrentUser = () => SubjectParam(undefined, ResolveCurrentUserPipe);
+
+// Export and deletion of the account only (ADR 0021).
+export const CurrentUserEvenBlocked = () => SubjectParam(undefined, ResolveCurrentUserEvenBlockedPipe);

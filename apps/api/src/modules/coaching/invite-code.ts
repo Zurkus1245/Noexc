@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { INVITE_CODE_LENGTH } from '@noexcuse/contracts';
 
 export interface InviteCodeGenerator {
@@ -28,6 +28,3 @@ export class RandomInviteCodeGenerator implements InviteCodeGenerator {
     return code;
   }
 }
-
-// Only the hash is stored: a leaked database must not yield usable invite codes.
-export const hashInviteCode = (code: string): string => createHash('sha256').update(code).digest('hex');

@@ -13,7 +13,7 @@ import {
 } from '@noexcuse/contracts';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { IdempotencyInterceptor } from '../../infra/idempotency/idempotency.interceptor';
-import { CurrentSubject, CurrentUser } from '../auth/session/current-user.decorator';
+import { CurrentSubject, CurrentUser, CurrentUserEvenBlocked } from '../auth/session/current-user.decorator';
 import { IdentityService } from './identity.service';
 
 @Controller('me')
@@ -59,13 +59,13 @@ export class IdentityController {
   }
 
   @Get('export')
-  exportAccount(@CurrentUser() user: User): Promise<AccountExport> {
+  exportAccount(@CurrentUserEvenBlocked() user: User): Promise<AccountExport> {
     return this.identity.exportAccount(user);
   }
 
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteAccount(@CurrentUser() user: User, @CurrentSubject() subject: string): Promise<void> {
+  async deleteAccount(@CurrentUserEvenBlocked() user: User, @CurrentSubject() subject: string): Promise<void> {
     await this.identity.deleteAccount(user.id, subject);
   }
 }

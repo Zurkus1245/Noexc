@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { KeyedHasher } from '../src/common/hashing/keyed-hasher';
 import type { INestApplication } from '@nestjs/common';
 import {
   CONSENT_VERSIONS,
@@ -27,11 +28,12 @@ const withoutRequestId = (body: Record<string, unknown>) => {
   return copy;
 };
 
-const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 describe('coaching invites', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let hasher: KeyedHasher;
+  const codeHash = (code: string) => hasher.hash('invite-code', code);
   let now: Date;
   const clock: Clock = { now: () => now };
 
@@ -39,6 +41,7 @@ describe('coaching invites', () => {
     now = START;
     app = await createTestApp({ clock });
     prisma = app.get(PrismaService);
+    hasher = app.get(KeyedHasher);
   });
 
   afterAll(async () => {
@@ -151,14 +154,15 @@ describe('coaching invites', () => {
     expect(ProblemDetailsSchema.parse(response.body)).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
-  it('stores only the sha256 of the code', async () => {
+  it('stores only a keyed hash of the code, never a plain digest that a leaked table would give away', async () => {
     const coach = await signIn(app, 'coach');
     const invite = await createInvite(app, coach);
 
     const rows = await prisma.invite.findMany();
 
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.codeHash).toBe(sha256(invite.code));
+    expect(rows[0]?.codeHash).toBe(codeHash(invite.code));
+    expect(rows[0]?.codeHash).not.toBe(createHash('sha256').update(invite.code).digest('hex'));
     expect(JSON.stringify(rows)).not.toContain(invite.code);
   });
 
@@ -207,7 +211,7 @@ describe('coaching invites', () => {
 
       await redeem(app, client, invite.code, ALL_REQUIRED_CONSENTS.slice(0, 2)).expect(400);
 
-      const row = await prisma.invite.findFirstOrThrow({ where: { codeHash: sha256(invite.code) } });
+      const row = await prisma.invite.findFirstOrThrow({ where: { codeHash: codeHash(invite.code) } });
       expect(row.usedAt).toBeNull();
       await redeem(app, client, invite.code).expect(201);
     });
@@ -306,7 +310,7 @@ describe('coaching invites', () => {
       const response = await redeem(app, client, second.code).expect(409);
 
       expect(response.body).toMatchObject({ code: 'LINK_EXISTS' });
-      const row = await prisma.invite.findFirstOrThrow({ where: { codeHash: sha256(second.code) } });
+      const row = await prisma.invite.findFirstOrThrow({ where: { codeHash: codeHash(second.code) } });
       expect(row.usedAt).toBeNull();
     });
 

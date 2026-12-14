@@ -17,9 +17,10 @@ export class LocalTokenIssuer {
     this.key = loadSigningKey(config.localAuthPrivateKeyPem);
   }
 
-  async issue(subject: string): Promise<string> {
+  // secondFactor only for the development admin sign-in (ADR 0020), after its authenticator code was checked.
+  async issue(subject: string, secondFactor = false): Promise<string> {
     const { issuer, audience } = this.config.auth;
-    return signAccessToken(await this.key, { issuer, audience, subject, expiresIn: LOCAL_TOKEN_TTL });
+    return signAccessToken(await this.key, { issuer, audience, subject, expiresIn: LOCAL_TOKEN_TTL, secondFactor });
   }
 
   async jwks(): Promise<{ keys: JWK[] }> {

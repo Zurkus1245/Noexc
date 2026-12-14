@@ -28,6 +28,9 @@ export const ERROR_CODES = [
   'AGE_OUT_OF_RANGE',
   'SIGN_IN_CODE_INVALID',
   'EMAIL_NOT_SENT',
+  'NOT_READY',
+  'COACH_NOT_APPROVED',
+  'ACCOUNT_BLOCKED',
   'INTERNAL',
 ] as const;
 

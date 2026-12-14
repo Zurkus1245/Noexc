@@ -14,6 +14,13 @@ enum UserRole {
   client
 }
 
+// ADR 0019: a coach applies and the operator decides; null for clients (CHECK in the migration).
+enum CoachApproval {
+  pending
+  approved
+  rejected
+}
+
 enum ConsentType {
   tos
   health_data
@@ -104,6 +111,10 @@ model User {
   // Coach profile; null/empty for clients. Specializations 1–3 and experience 0–40 are checked in the API contract.
   specializations CoachSpecialization[] @default([])
   experienceYears Int?                  @db.SmallInt
+  coachApproval   CoachApproval?
+  // ADR 0021: blocked by an operator; the reason is the operator's note and is never shown to the person.
+  blockedAt       DateTime?             @db.Timestamptz(3)
+  blockReason     String?               @db.VarChar(200)
 
   consents                 Consent[]
   invites                  Invite[]
@@ -121,6 +132,7 @@ model User {
   bodyEntries              BodyEntry[]
   userFoods                UserFood[]
   foodEntries              FoodEntry[]
+  adminCases               AdminCase[]
 
   @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_searchName_trgm")
 }
@@ -450,7 +462,82 @@ model AuthSession {
   currentHash  String   @db.Char(64)
   previousHash String?  @db.Char(64)
   lastUsedAt   DateTime @db.Timestamptz(3)
+  // Admin session (ADR 0020): opened with an authenticator code too; its tokens carry mfa, it ends sooner.
+  secondFactor Boolean  @default(false)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([subject])
+}
+
+// ADR 0020: an operator of the admin app, by the sign-in subject of an email address. Added only by a server command.
+model Operator {
+  subject      String   @id @db.VarChar(255)
+  // Public handle of the operator in the admin API; the subject never leaves the server.
+  id           String   @unique @default(uuid()) @db.Uuid
+  // AES-256-GCM under ADMIN_TOTP_KEY: iv.tag.ciphertext, base64url.
+  totpSecret   String   @db.VarChar(200)
+  // The last accepted 30-second step: a code is never accepted twice.
+  totpLastStep BigInt?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// ADR 0020: what an operator did. The target is a user id, never a name or address.
+model AdminAuditEntry {
+  id              String   @id @default(uuid()) @db.Uuid
+  operatorSubject String   @db.VarChar(255)
+  action          String   @db.VarChar(48)
+  targetId        String?  @db.Uuid
+  at              DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at])
+}
+
+enum CaseKind {
+  complaint
+  subject_request
+  incident
+}
+
+enum CaseStatus {
+  open
+  in_progress
+  closed
+}
+
+enum SubjectRequestType {
+  access
+  rectify
+  withdraw_consent
+  delete
+  other
+}
+
+// ADR 0022: a complaint, a data-subject request or a personal-data incident, entered by an operator.
+model AdminCase {
+  id              String              @id @default(uuid()) @db.Uuid
+  kind            CaseKind
+  status          CaseStatus          @default(open)
+  title           String              @db.VarChar(120)
+  note            String              @default("") @db.VarChar(2000)
+  userId          String?             @db.Uuid
+  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  requestType     SubjectRequestType?
+  openedAt        DateTime            @db.Timestamptz(3)
+  firstNoticeAt   DateTime?           @db.Timestamptz(3)
+  finalNoticeAt   DateTime?           @db.Timestamptz(3)
+  createdBy       String              @db.VarChar(255)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  closedAt        DateTime?           @db.Timestamptz(3)
+
+  @@index([kind, status, openedAt])
+}
+
+// ADR 0023: one-time backup codes of an operator, as HMAC; a used code is kept with usedAt so it never works again.
+model OperatorBackupCode {
+  id              String    @id @default(uuid()) @db.Uuid
+  operatorSubject String    @db.VarChar(255)
+  codeHash        String    @db.Char(64)
+  usedAt          DateTime? @db.Timestamptz(3)
+
+  @@unique([operatorSubject, codeHash])
 }

@@ -41,7 +41,7 @@ Target stack. What is built today is listed in §15; never assume a listed piece
 
 ## 4. Repository layout
 ```
-apps/mobile  apps/api  apps/worker  apps/admin(later)
+apps/mobile  apps/api  apps/worker  apps/admin
 packages/contracts   # zod schemas = single source of truth for API types
 packages/api-client  # typed client generated/derived from contracts
 packages/ui          # design tokens + shared RN components
@@ -123,7 +123,7 @@ no unrelated changes; no hardcode/hacks; verification reported honestly.
 As of 2026-12-07, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b, 4c sign-in; specs: `docs/stage3*-spec.md`,
 `docs/stage4-spec.md`, `docs/stage4b-spec.md`, `docs/stage4b-wave2-spec.md`). Next: backlog `docs/backlog.md` (A1 mail delivery, O7 outbox).
 Rules above stay binding; this section says what exists.
-- Built: `apps/api`, `apps/mobile`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
+- Built: `apps/api`, `apps/mobile`, `apps/admin`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
 - API `/v1`: auth (local issuer for development; sign-in by email code with rotating refresh sessions, ADR 0017, `AUTH_MODE=email`;
   JWKS verify), identity (profile, export, delete), consent, invites, coach–client
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
@@ -137,8 +137,11 @@ Rules above stay binding; this section says what exists.
   (specializations, experience), coach flag on a client (health data: consent-gated, erased when the link ends),
   client search and status filters; a missed day of the current week moves forward only, by the coach or by the client (also a coach's entry; the coach sees it); client-owned plans, calendar and workouts without a coach (ADR 0014: `linkId` null,
   never visible to a coach; `PlanOwner` in the plans module), workout streak and its preference, reminder preference (ADR 0018); idempotency, rate limit,
-  problem+json, security headers. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
-  Prisma + Postgres 17, 18 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
+  problem+json, security headers; coach approval (ADR 0019: a new coach is `pending`, invites need `approved`, operator
+  command `pnpm coaches`); admin API `/v1/admin` (ADR 0020: operators added by `pnpm admins`, sign-in by email code + TOTP,
+  sessions with `mfa`, 404 to everyone else; coach decisions, users without health data, metrics, audit log; on only with `ADMIN_TOTP_KEY`); account blocking and the support card, beta metrics (ADR 0021 stage 1: a blocked account gets `ACCOUNT_BLOCKED` everywhere but export and deletion); register of complaints, 152-FZ requests and incidents with deadlines (ADR 0022, entered by operators); admin backup codes, own admin sessions, reset by another operator, security alerts by mail (ADR 0023); `/v1/health` + `/v1/ready`; `TRUST_PROXY_HOPS` for client IPs behind proxies;
+  `DATA_HASH_SECRET` keys the stored hash of invite codes and idempotency request bodies. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
+  Prisma + Postgres 17, 23 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report, last time and a +2.5 kg double-progression hint),
   coach plan-vs-fact screen, weekly adherence and client progress (strength, records, history); client Nutrition (meals; own macros without a coach) and Progress (weight, strength, records, history) tabs;
   local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
@@ -151,8 +154,9 @@ Rules above stay binding; this section says what exists.
   loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015);
   a client opens Today, the program and the calendar without network from an encrypted SQLite cache (ADR 0016 T1:
   `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`).
+- Admin page `apps/admin` (ADR 0020): Vite + React static page, `noindex`; metrics (beta metrics of ADR 0021), coach applications, users with the support card and blocking. No CI workflow or hosting yet. Cases register (ADR 0022), security tab (ADR 0023). Business alerts (new applications, overdue cases) wait for `apps/worker`.
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
-- Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, `apps/admin`, S3 presigned URLs,
+- Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, admin CI and hosting, S3 presigned URLs,
   server push (FCM/APNs), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   SMTP provider for sign-in mail (Russia, not chosen), coach second factor,
   auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a

@@ -9,7 +9,7 @@ const UNAUTHORIZED_STATUS = 401;
 
 export type RequestWithContext = Request & {
   requestId?: string;
-  auth?: { subject: string };
+  auth?: { subject: string; secondFactor: boolean };
 };
 
 // The auth guard sets the subject on every protected route; reaching this without it is a wiring defect.

@@ -46,9 +46,11 @@ import { CLIENT_ACTIVITY_READER, type ClientActivityReader } from './client-acti
 import { CLIENT_TRAINING_TIME_READER, type ClientTrainingTimeReader } from './client-training-time';
 import { toClientLinkSummary, toClientSummary, toCoachClient, toExportedLink, toOwnInvite } from './coaching.mapper';
 import { type LinkCursor, decodeCursor, encodeCursor } from './pagination';
-import { type InviteCodeGenerator, INVITE_CODE_GENERATOR, hashInviteCode } from './invite-code';
+import { KeyedHasher } from '../../common/hashing/keyed-hasher';
+import { type InviteCodeGenerator, INVITE_CODE_GENERATOR } from './invite-code';
 
 const BAD_REQUEST_STATUS = 400;
+const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
 // Upper bound on batches one list request reads while skipping clients who withdrew coach_access.
@@ -77,6 +79,7 @@ export class CoachingService {
     private readonly rateLimiter: RateLimiter,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(INVITE_CODE_GENERATOR) private readonly codes: InviteCodeGenerator,
+    private readonly hasher: KeyedHasher,
     @Inject(LINK_LIFECYCLE_HOOK) private readonly lifecycle: LinkLifecycleHook,
     private readonly events: ProductEvents,
     @Inject(CLIENT_ACTIVITY_READER) private readonly activity: ClientActivityReader,
@@ -85,6 +88,8 @@ export class CoachingService {
 
   async createInvite(coach: User): Promise<CreateInviteResponse> {
     assertRole(coach, 'coach');
+    // ADR 0019: every coach access to client data starts from an invite, so this one gate covers all of it.
+    if (coach.coachApproval !== 'approved') throw coachNotApproved();
     await this.rateLimiter.consume(`invite:create:${coach.id}`, RATE_LIMITS.createInvite);
 
     const code = this.codes.generate();
@@ -93,7 +98,8 @@ export class CoachingService {
       const invite = await this.repo.transaction(async (tx) => {
         const created = await this.repo.createInvite(tx, {
           coachId: coach.id,
-          codeHash: hashInviteCode(code),
+          // Only the keyed hash is stored: a leaked database must not yield usable invite codes.
+          codeHash: this.hasher.hash('invite-code', code),
           createdAt,
           expiresAt: inviteExpiresAt(createdAt),
         });
@@ -126,7 +132,7 @@ export class CoachingService {
 
     try {
       return await this.repo.transaction(async (tx) => {
-        const invite = await this.repo.lockInviteByCodeHash(tx, hashInviteCode(code));
+        const invite = await this.repo.lockInviteByCodeHash(tx, this.hasher.hash('invite-code', code));
         if (invite === null || inviteState(invite, now) !== 'valid') throw inviteInvalid();
         if ((await this.repo.findOpenLink(invite.coachId, client.id, tx)) !== null) throw linkExists();
 
@@ -360,6 +366,10 @@ function timezoneOfClient(clientId: string | null, profiles: ReadonlyMap<string,
 }
 
 // Same answer for every failure reason (unknown, expired, used, revoked): the code is an oracle otherwise.
+function coachNotApproved(): ApiError {
+  return new ApiError(FORBIDDEN_STATUS, 'COACH_NOT_APPROVED', 'The coach application is not approved yet');
+}
+
 function inviteInvalid(): ApiError {
   return new ApiError(BAD_REQUEST_STATUS, 'INVITE_INVALID', 'Invite code is not valid');
 }

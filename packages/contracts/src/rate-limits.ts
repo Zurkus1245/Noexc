@@ -13,4 +13,6 @@ export const RATE_LIMITS = {
   // Each code also allows only a few attempts; this bounds guessing across many addresses from one sender.
   signInAttemptPerIp: { limit: 30, windowSeconds: 10 * SECONDS_PER_MINUTE },
   sessionRefresh: { limit: 60, windowSeconds: SECONDS_PER_MINUTE },
+  // Admin sign-in (ADR 0020): a 6-digit authenticator code allows few guesses.
+  adminSignInPerIp: { limit: 10, windowSeconds: 10 * SECONDS_PER_MINUTE },
 } as const;

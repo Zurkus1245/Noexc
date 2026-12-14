@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { CONSENT_VERSIONS, REQUIRED_CONSENT_TYPES, type CreateInviteResponse } from '@noexcuse/contracts';
 import request from 'supertest';
+import { PrismaService } from '../src/common/prisma/prisma.service';
 import { tokenFor } from './support';
 
 export type Actor = { auth: string; id: string };
@@ -12,15 +13,28 @@ export const ALL_REQUIRED_CONSENTS = REQUIRED_CONSENT_TYPES.map((type) => ({
   granted: true,
 }));
 
-// Creates a fresh account with a profile; the subject is unique per call.
-export async function signIn(app: INestApplication, role: 'coach' | 'client', displayName?: string): Promise<Actor> {
+// Creates a fresh account with a profile; the subject is unique per call. A coach comes out approved, as the operator
+// would leave them (ADR 0019); pass approved: false to keep the application pending.
+export async function signIn(
+  app: INestApplication,
+  role: 'coach' | 'client',
+  displayName?: string,
+  { approved = true }: { approved?: boolean } = {},
+): Promise<Actor> {
   const auth = `Bearer ${await tokenFor(app, `subject-${randomUUID()}`)}`;
   const response = await request(app.getHttpServer())
     .post('/v1/me')
     .set('Authorization', auth)
     .send({ role, displayName: displayName ?? role, timezone: 'Europe/Berlin' })
     .expect(201);
-  return { auth, id: response.body.id as string };
+  const id = response.body.id as string;
+  if (role === 'coach' && approved) await approveCoach(app, id);
+  return { auth, id };
+}
+
+// What the operator command does (src/tools/coach-approval.ts).
+export async function approveCoach(app: INestApplication, coachId: string): Promise<void> {
+  await app.get(PrismaService).user.update({ where: { id: coachId }, data: { coachApproval: 'approved' } });
 }
 
 export async function createInvite(app: INestApplication, coach: Actor): Promise<CreateInviteResponse> {

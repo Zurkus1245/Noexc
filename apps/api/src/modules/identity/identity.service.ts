@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AccountExport,
+  CoachDecision,
   CoachProfile,
   CreateProfileRequest,
   UpdatePreferencesRequest,
@@ -25,6 +26,7 @@ import { AuthAccounts } from '../auth/accounts/auth-accounts.service';
 import { IdentityRepository } from './identity.repository';
 
 const CONFLICT_STATUS = 409;
+const NOT_FOUND_STATUS = 404;
 
 @Injectable()
 export class IdentityService {
@@ -83,6 +85,21 @@ export class IdentityService {
     } catch (error) {
       if (isRecordNotFound(error)) throw profileRequired();
       throw error;
+    }
+  }
+
+  // The operator's decision on a coach application (ADR 0019, from the admin app of ADR 0020).
+  async decideCoachApplication(userId: string, decision: CoachDecision): Promise<void> {
+    if (!(await this.users.decideCoachApplication(userId, decision))) {
+      throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'No pending coach application');
+    }
+  }
+
+  // ADR 0021: blocking ends every session; the account keeps its data and its rights to export and delete it.
+  async setBlock(userId: string, reason: string | null): Promise<void> {
+    const block = reason === null ? null : { reason, at: this.clock.now() };
+    if (!(await this.users.setBlock(userId, block, (tx, subject) => this.authAccounts.endSessions(tx, subject)))) {
+      throw new ApiError(NOT_FOUND_STATUS, 'NOT_FOUND', 'No such user');
     }
   }
 

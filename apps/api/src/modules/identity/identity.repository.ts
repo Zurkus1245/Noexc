@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  CoachDecision,
   CoachProfile,
   CreateProfileRequest,
   UpdatePreferencesRequest,
@@ -15,7 +16,13 @@ export class IdentityRepository {
 
   createUser(authSubject: string, profile: CreateProfileRequest) {
     return this.prisma.user.create({
-      data: { authSubject, ...profile, searchName: normalizeSearchName(profile.displayName) },
+      data: {
+        authSubject,
+        ...profile,
+        searchName: normalizeSearchName(profile.displayName),
+        // ADR 0019: a coach starts as an application.
+        coachApproval: profile.role === 'coach' ? 'pending' : null,
+      },
     });
   }
 
@@ -26,6 +33,28 @@ export class IdentityRepository {
 
   updatePreferences(userId: string, preferences: UpdatePreferencesRequest) {
     return this.prisma.user.update({ where: { id: userId }, data: preferences });
+  }
+
+  // ADR 0019: only a pending application changes; false when there is none for this id.
+  async decideCoachApplication(userId: string, decision: CoachDecision): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({ where: { id: userId, coachApproval: 'pending' }, data: { coachApproval: decision } });
+    return count === 1;
+  }
+
+  // ADR 0021: the block and the end of the person's sessions in one transaction; null when there is no such user.
+  async setBlock(userId: string, block: { reason: string; at: Date } | null, endSessions: (tx: Prisma.TransactionClient, subject: string) => Promise<void>): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id: userId },
+        data: block === null ? { blockedAt: null, blockReason: null } : { blockedAt: block.at, blockReason: block.reason },
+      });
+      if (count === 0) return false;
+      if (block !== null) {
+        const { authSubject } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { authSubject: true } });
+        await endSessions(tx, authSubject);
+      }
+      return true;
+    });
   }
 
   updateCoachProfile(userId: string, profile: CoachProfile) {

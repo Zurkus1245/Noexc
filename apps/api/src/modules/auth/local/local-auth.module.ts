@@ -8,5 +8,6 @@ import { LocalTokenIssuer } from './local-token-issuer';
   imports: [InfraModule],
   controllers: [LocalAuthController],
   providers: [LocalTokenIssuer],
+  exports: [LocalTokenIssuer],
 })
 export class LocalAuthModule {}

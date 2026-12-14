@@ -5,6 +5,9 @@ import type { User as UserRow } from '../../../generated/prisma/client';
 const toCoachProfile = (row: UserRow): CoachProfile | null =>
   row.experienceYears === null ? null : { specializations: row.specializations, experienceYears: row.experienceYears };
 
+// The CHECK in the database keeps a coach's approval non-null; pending is the safe reading if it ever were not.
+const coachFields = (row: UserRow) => ({ coachProfile: toCoachProfile(row), coachApproval: row.coachApproval ?? 'pending' });
+
 // Row -> contract shape. authSubject and the search key never leave the API.
 export const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -12,5 +15,5 @@ export const toUser = (row: UserRow): User => ({
   displayName: row.displayName,
   timezone: row.timezone,
   createdAt: row.createdAt.toISOString(),
-  ...(row.role === 'coach' ? { coachProfile: toCoachProfile(row) } : { showStreak: row.showStreak, reminderEnabled: row.reminderEnabled }),
+  ...(row.role === 'coach' ? coachFields(row) : { showStreak: row.showStreak, reminderEnabled: row.reminderEnabled }),
 });

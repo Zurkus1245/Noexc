@@ -12,6 +12,7 @@ export type PublicProfile = { id: string; displayName: string; timezone: string;
 
 // The answer whenever the authenticated caller no longer has a profile, including after deleting it mid-request.
 export const profileRequired = (): ApiError => new ApiError(FORBIDDEN_STATUS, 'PROFILE_REQUIRED', 'Create a profile first');
+const accountBlocked = (): ApiError => new ApiError(FORBIDDEN_STATUS, 'ACCOUNT_BLOCKED', 'The account is blocked');
 
 // The caller's profile behind a verified subject, and display data of other users. Identity and coaching
 // both depend on this; neither depends on the other.
@@ -24,7 +25,16 @@ export class SessionService {
     return row === null ? null : toUser(row);
   }
 
+  // A blocked account (ADR 0021) is refused here, on every route that acts as the caller.
   async requireProfile(authSubject: string): Promise<User> {
+    const row = await this.repo.findUserBySubject(authSubject);
+    if (row === null) throw profileRequired();
+    if (row.blockedAt !== null) throw accountBlocked();
+    return toUser(row);
+  }
+
+  // Export and deletion only: a blocked person keeps their rights over their data (152-FZ).
+  async requireProfileEvenBlocked(authSubject: string): Promise<User> {
     const profile = await this.findProfileBySubject(authSubject);
     if (profile === null) throw profileRequired();
     return profile;

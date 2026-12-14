@@ -9,4 +9,9 @@ export class AuthAccounts {
   erase(tx: Db, subject: string): Promise<void> {
     return this.repo.eraseSubject(tx, subject);
   }
+
+  // Signs the account out everywhere (ADR 0021: on blocking).
+  endSessions(tx: Db, subject: string): Promise<void> {
+    return this.repo.deleteSessionsOf(tx, subject);
+  }
 }

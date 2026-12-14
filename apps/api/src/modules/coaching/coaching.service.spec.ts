@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { User } from '@noexcuse/contracts';
 import { CoachingService, MAX_LINK_SCAN_BATCHES } from './coaching.service';
+import type { KeyedHasher } from '../../common/hashing/keyed-hasher';
 import type { CoachingRepository } from './coaching.repository';
 import type { AccessPolicy } from './access-policy.service';
 import type { ConsentService } from '../consent/consent.service';
@@ -15,6 +16,7 @@ const COACH: User = {
   displayName: 'Coach',
   timezone: 'Europe/Berlin',
   createdAt: '2026-01-01T00:00:00.000Z',
+  coachApproval: 'approved',
 };
 const CLIENT_ID = '22222222-2222-4222-8222-222222222222';
 const NOW = new Date('2026-11-21T10:00:00.000Z');
@@ -58,6 +60,7 @@ function buildService(overrides: {
     rateLimiter as unknown as RateLimiter,
     clock,
     codes,
+    { hash: (_purpose: string, value: string) => value } as unknown as KeyedHasher,
     {} as LinkLifecycleHook,
     { record: vi.fn(async () => undefined) } as unknown as ProductEvents,
     { findActivity: vi.fn(async () => new Map()) },

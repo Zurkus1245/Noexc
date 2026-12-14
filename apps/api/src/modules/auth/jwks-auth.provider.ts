@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { type AppConfig, CONFIG } from '../../config/config';
 import { ApiError } from '../../common/errors/api-error';
-import type { AuthProvider, VerifiedToken } from './auth.provider';
+import { type AuthProvider, MFA_CLAIM, type VerifiedToken } from './auth.provider';
 
 export const JWT_ALGORITHM = 'RS256';
 export const JWKS_KEY_SET = Symbol('JWKS_KEY_SET');
@@ -22,7 +22,7 @@ export class JwksAuthProvider implements AuthProvider {
     if (typeof payload.sub !== 'string' || payload.sub === '') {
       throw invalidToken();
     }
-    return { subject: payload.sub };
+    return { subject: payload.sub, secondFactor: payload[MFA_CLAIM] === true };
   }
 
   private async verify(token: string) {
