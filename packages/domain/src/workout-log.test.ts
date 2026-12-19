@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '@noexcuse/contracts';
 import { todayInTimeZone } from './calendar';
-import { judgeFactTime, dayStatus, isLogDone, plannedSetCount, streakOf, summarizeLog, weeklyAdherence } from './workout-log';
+import { judgeFactTime, dayStatus, isLogDone, lastClosedDate, plannedSetCount, streakOf, summarizeLog, weeklyAdherence } from './workout-log';
 
 const uuid = (n: number) => `123e4567-e89b-42d3-a456-${String(n).padStart(12, '0')}`;
 const exercise = (key: string, sets: number) => ({
@@ -115,5 +115,15 @@ describe('judgeFactTime', () => {
   it('reads a clock a few minutes fast as now and refuses a later time', () => {
     expect(judge('2026-12-04T21:35:00.000Z', '2026-12-05')).toEqual({ status: 'accepted', at: now });
     expect(judge('2026-12-04T21:35:00.001Z', '2026-12-05')).toEqual({ status: 'in_future' });
+  });
+});
+
+describe('lastClosedDate', () => {
+  it.each(['Pacific/Kiritimati', 'Europe/Moscow', 'Etc/GMT+12'])('names only days that take no more facts in %s', (timeZone) => {
+    const now = new Date('2026-12-23T12:00:00.000Z');
+    const closed = lastClosedDate(now);
+    expect(closed).toBe('2026-12-19');
+    const hours = Array.from({ length: 73 }, (_, hour) => new Date(now.getTime() - hour * 60 * 60 * 1000));
+    expect(hours.some((reportedAt) => judgeFactTime({ reportedAt, now, date: closed, timeZone }).status === 'accepted')).toBe(false);
   });
 });

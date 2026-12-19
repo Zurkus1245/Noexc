@@ -7,18 +7,14 @@ import { AppLogger } from '../../../common/logging/app-logger';
 import { type AppConfig, CONFIG } from '../../../config/config';
 import { RateLimiter } from '../../../infra/rate-limit/rate-limiter.service';
 import { AuthAccountsRepository } from '../accounts/auth-accounts.repository';
+import { idleLimitMs } from '../accounts/session-idle';
 import { loadSigningKey, signAccessToken, type SigningKey } from '../signing-key';
 import { MAIL_PROVIDER, type MailProvider } from './mail-provider';
 import { formatRefreshToken, hashSecret, newSecret, parseRefreshToken } from './session-token';
 
 const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
 const CODE_ATTEMPTS_MAX = 5;
 const ACCESS_TOKEN_TTL = '15m';
-const SESSION_IDLE_DAYS = 90;
-// An admin session (ADR 0020) ends after a working day without use.
-const ADMIN_SESSION_IDLE_HOURS = 12;
-const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 // One lost race between two refreshes of the same session is retried once with what the winner left.
 const REFRESH_ATTEMPTS = 2;
 const CODE_UPPER_BOUND = 10 ** SIGN_IN_CODE_LENGTH;
@@ -140,9 +136,6 @@ export class EmailAuthService {
     return createHmac('sha256', this.codeSecret).update(value).digest('hex');
   }
 }
-
-const idleLimitMs = (secondFactor: boolean): number =>
-  secondFactor ? ADMIN_SESSION_IDLE_HOURS * MS_PER_HOUR : SESSION_IDLE_DAYS * MS_PER_DAY;
 
 function sameHash(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));

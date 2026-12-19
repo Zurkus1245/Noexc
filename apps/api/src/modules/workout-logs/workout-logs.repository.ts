@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CompleteWorkoutLogRequest, PutSetLogRequest, Workout } from '@noexcuse/contracts';
+import type { CompleteWorkoutLogRequest, LocalDate, PutSetLogRequest, Workout } from '@noexcuse/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 
@@ -159,6 +159,20 @@ export class WorkoutLogsRepository {
   async deleteSet(tx: Db, logId: string, setId: string): Promise<number> {
     const { count } = await tx.setLog.deleteMany({ where: { id: setId, logId } });
     return count;
+  }
+
+  // Completes logs of days up to lastDate at the time of their last set, with an empty report. Logs without sets stay.
+  completeUnfinished(lastDate: LocalDate, now: Date): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "WorkoutLog" AS log
+      SET "status" = 'completed', "completedAt" = last_set."at", "updatedAt" = ${now}
+      FROM (
+        SELECT "SetLog"."logId", GREATEST(MAX("SetLog"."loggedAt"), MIN(open."startedAt")) AS "at"
+        FROM "SetLog" JOIN "WorkoutLog" AS open ON open."id" = "SetLog"."logId"
+        WHERE open."status" = 'in_progress' AND open."date" <= ${lastDate}::date
+        GROUP BY "SetLog"."logId"
+      ) AS last_set
+      WHERE log."id" = last_set."logId" AND log."status" = 'in_progress'`;
   }
 
   // Guarded by status: a log completed concurrently is not completed twice.

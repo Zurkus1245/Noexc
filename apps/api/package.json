@@ -20,6 +20,8 @@
     "coaches": "node --env-file-if-exists=../../.env dist-tools/coaches/main.js",
     "admins:build": "vite build --ssr src/tools/admins.ts --outDir dist-tools/admins",
     "admins": "node --env-file-if-exists=../../.env dist-tools/admins/main.js",
+    "cleanup:build": "vite build --ssr src/tools/cleanup.ts --outDir dist-tools/cleanup",
+    "cleanup": "node --env-file-if-exists=../../.env dist-tools/cleanup/main.js",
     "postinstall": "node ./node_modules/prisma/build/index.js generate"
   },
   "dependencies": {

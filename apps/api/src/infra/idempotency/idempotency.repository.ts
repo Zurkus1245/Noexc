@@ -30,6 +30,10 @@ export class IdempotencyRepository {
     await this.prisma.idempotencyRecord.deleteMany({ where: { subject, key } });
   }
 
+  async purgeExpired(now: Date): Promise<number> {
+    return (await this.prisma.idempotencyRecord.deleteMany({ where: { expiresAt: { lte: now } } })).count;
+  }
+
   // Conditional on expiry: a read that found an expired row must not delete a fresh reservation made since then.
   async releaseExpired({ subject, key }: RecordKey, now: Date): Promise<void> {
     await this.prisma.idempotencyRecord.deleteMany({ where: { subject, key, expiresAt: { lte: now } } });

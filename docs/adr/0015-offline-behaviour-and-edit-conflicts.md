@@ -38,7 +38,7 @@ With a coach linked the client does not edit the plan: own plans and the coach's
 ## Known limits
 - Killing the app loses unsent sets. A cold start without network shows an error.
 - A 401 (token lives 1 h, no refresh) ends the session and drops unsent input.
-- A workout unfinished when the link ends or the day is over stays `in_progress` (needs the worker).
+- A workout unfinished when the link ends or the day is over stays `in_progress` (closed later by the daily cleanup, ADR 0024).
 - Deleting an account during another write can answer 500 instead of 404; no data is damaged.
 
 ## Options for real offline (T2 approved, not started)

@@ -140,6 +140,7 @@ Rules above stay binding; this section says what exists.
   problem+json, security headers; coach approval (ADR 0019: a new coach is `pending`, invites need `approved`, operator
   command `pnpm coaches`); admin API `/v1/admin` (ADR 0020: operators added by `pnpm admins`, sign-in by email code + TOTP,
   sessions with `mfa`, 404 to everyone else; coach decisions, users without health data, metrics, audit log; on only with `ADMIN_TOTP_KEY`); account blocking and the support card, beta metrics (ADR 0021 stage 1: a blocked account gets `ACCOUNT_BLOCKED` everywhere but export and deletion); register of complaints, 152-FZ requests and incidents with deadlines (ADR 0022, entered by operators); admin backup codes, own admin sessions, reset by another operator, security alerts by mail (ADR 0023); `/v1/health` + `/v1/ready`; `TRUST_PROXY_HOPS` for client IPs behind proxies;
+  daily `pnpm cleanup` (ADR 0024: expired service rows, unfinished workouts completed at their last set; needs a scheduler on the host);
   `DATA_HASH_SECRET` keys the stored hash of invite codes and idempotency request bodies. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
   Prisma + Postgres 17, 23 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
 - Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report, last time and a +2.5 kg double-progression hint),
@@ -161,8 +162,8 @@ Rules above stay binding; this section says what exists.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, admin CI and hosting, S3 presigned URLs,
   server push (FCM/APNs), Sentry, MMKV, Maestro E2E, Testcontainers, iOS CI build,
   SMTP provider for sign-in mail (Russia, not chosen), coach second factor,
-  auto-completion of unfinished workouts (needs worker), pause history for day status, coach comment on a
-  workout (FR-WORK-005), workout outbox (ADR 0016 T2; order of work: `docs/backlog.md`),
+  pause history for day status, coach comment on a
+  workout (FR-WORK-005), outbox clock correction by the `Date` header,
   barcode scanning (API exists, no camera dependency),
   light theme, rename of app id/strings from NoExcuse, web app for coaches as a product (decided 2026-12-01; needs a
   web-auth and hosting ADR first), remaining screens redrawn to the prototypes (docs/design/prototype-gap.md).

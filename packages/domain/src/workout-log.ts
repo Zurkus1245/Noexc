@@ -1,4 +1,4 @@
-import type { DayStatus, LocalDate, SetLog, Workout, WorkoutLogStatus, WorkoutLogSummary } from '@noexcuse/contracts';
+import { type DayStatus, type LocalDate, type SetLog, type Workout, type WorkoutLogStatus, type WorkoutLogSummary, utcMsToLocalDate } from '@noexcuse/contracts';
 import { daysBetween, todayInTimeZone } from './calendar';
 
 type LoggedSet = Pick<SetLog, 'exerciseKey' | 'setIndex' | 'reps' | 'weightKg'>;
@@ -30,6 +30,14 @@ export function judgeFactTime({ reportedAt, now, date, timeZone }: FactTimeInput
   if (age > LATE_FACT_MAX_HOURS * MS_PER_HOUR) return { status: 'too_late' };
   const at = reportedAt === null || age < 0 ? now : reportedAt;
   return todayInTimeZone(timeZone, at) === date ? { status: 'accepted', at } : { status: 'other_day' };
+}
+
+// The day of the westernmost zone (UTC-12) ends 36 hours after midnight UTC of its date.
+const LAST_ZONE_DAY_END_HOURS = 36;
+
+// The latest date whose facts judgeFactTime refuses in every time zone: nothing can be added to its logs any more.
+export function lastClosedDate(now: Date): LocalDate {
+  return utcMsToLocalDate(now.getTime() - (LAST_ZONE_DAY_END_HOURS + LATE_FACT_MAX_HOURS) * MS_PER_HOUR);
 }
 
 export function plannedSetCount(workout: Workout): number {

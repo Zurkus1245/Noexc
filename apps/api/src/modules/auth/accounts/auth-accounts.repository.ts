@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
+import { idleLimitMs } from './session-idle';
 
 export type Db = Prisma.TransactionClient;
 
@@ -60,6 +61,19 @@ export class AuthAccountsRepository {
   ): Promise<boolean> {
     const { count } = await this.prisma.authSession.updateMany({ where: { id, ...seen }, data: next });
     return count === 1;
+  }
+
+  async purgeExpiredCodes(now: Date): Promise<number> {
+    return (await this.prisma.signInCode.deleteMany({ where: { expiresAt: { lt: now } } })).count;
+  }
+
+  // Sessions a refresh would refuse anyway.
+  async purgeIdleSessions(now: Date): Promise<number> {
+    const idle = [true, false].map((secondFactor) => ({
+      secondFactor,
+      lastUsedAt: { lt: new Date(now.getTime() - idleLimitMs(secondFactor)) },
+    }));
+    return (await this.prisma.authSession.deleteMany({ where: { OR: idle } })).count;
   }
 
   async deleteSession(id: string): Promise<void> {

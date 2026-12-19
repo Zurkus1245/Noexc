@@ -15,7 +15,7 @@ import {
   type WorkoutStreakResponse,
 } from '@noexcuse/contracts';
 import { utcMsToLocalDate } from '@noexcuse/contracts';
-import { addDays, judgeFactTime, previousSetsOf, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
+import { addDays, judgeFactTime, lastClosedDate, previousSetsOf, recordsBySession, strengthSeries, streakOf, todayInTimeZone } from '@noexcuse/domain';
 import { ApiError } from '../../common/errors/api-error';
 import { CLOCK, type Clock } from '../../common/clock/clock';
 import { toDbDate } from '../../common/prisma/db-date';
@@ -102,6 +102,11 @@ export class WorkoutLogsService {
       if (row === null) throw notFound();
       return this.withState(row, null, tx);
     });
+  }
+
+  // Workouts their clients never finished (ADR 0024). No activation event: the funnel counts what people did.
+  closeUnfinished(now: Date): Promise<number> {
+    return this.repo.completeUnfinished(lastClosedDate(now), now);
   }
 
   // Own logs stay readable after the link ends: they are the client's history.
