@@ -101,18 +101,32 @@ describe('coaching access and link lifecycle', () => {
   });
 
   describe('consent gating', () => {
-    it('cuts coach access at once when the client withdraws coach_access, and restores it on re-grant', async () => {
+    it('ends the link when the client withdraws coach_access; only a new invite brings the coach back', async () => {
       const coach = await signIn(app, 'coach');
       const client = await signIn(app, 'client');
-      await linkBetween(app, coach, client);
+      const link = await linkBetween(app, coach, client);
       const grant = (granted: boolean) =>
         post('/v1/me/consents', client).send({ type: 'coach_access', granted, version: CONSENT_VERSIONS.coach_access });
 
       await grant(false).expect(201);
       await get(`/v1/coach/clients/${client.id}`, coach).expect(404);
 
+      expect((await get('/v1/client/links', client).expect(200)).body.items).toMatchObject([{ id: link.id, status: 'ended' }]);
+
       await grant(true).expect(201);
+      await get(`/v1/coach/clients/${client.id}`, coach).expect(404);
+      await linkBetween(app, coach, client);
       await get(`/v1/coach/clients/${client.id}`, coach).expect(200);
+    });
+
+    it('keeps the link when another consent is withdrawn', async () => {
+      const coach = await signIn(app, 'coach');
+      const client = await signIn(app, 'client');
+      const link = await linkBetween(app, coach, client);
+      for (const type of ['health_data', 'marketing'] as const) {
+        await post('/v1/me/consents', client).send({ type, granted: false, version: CONSENT_VERSIONS[type] }).expect(201);
+      }
+      expect((await get('/v1/client/links', client).expect(200)).body.items).toMatchObject([{ id: link.id, status: 'active' }]);
     });
   });
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { AccountExportSchema, type PlanContent } from '@noexcuse/contracts';
+import { AccountExportSchema, CONSENT_VERSIONS, type PlanContent } from '@noexcuse/contracts';
 import { addDays, todayInTimeZone } from '@noexcuse/domain';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -96,7 +96,7 @@ describe('plans and calendar', () => {
     expect(response.body).toMatchObject({ code: 'WORKOUT_SCHEDULED', errors: [{ path: 'content', message: workoutKey }] });
   });
 
-  it('keeps future entries away from the client after the link ends, and keeps past ones', async () => {
+  it.each(['the coach ends the link', 'the client withdraws coach_access'])('drops future entries and keeps past ones when %s', async (way) => {
     const coach = await signIn(app, 'coach');
     const client = await signIn(app, 'client');
     const link = await linkBetween(app, coach, client);
@@ -112,7 +112,12 @@ describe('plans and calendar', () => {
         .expect(201);
     }
 
-    await api().post(`/v1/links/${link.id}/end`).set('Authorization', coach.auth).expect(200);
+    if (way === 'the coach ends the link') {
+      await api().post(`/v1/links/${link.id}/end`).set('Authorization', coach.auth).expect(200);
+    } else {
+      const withdrawal = { type: 'coach_access', version: CONSENT_VERSIONS.coach_access, granted: false };
+      await api().post('/v1/me/consents').set('Authorization', client.auth).send(withdrawal).expect(201);
+    }
 
     const remaining = await clientCalendar(client, addDays(today(), -5), addDays(today(), 5));
     expect(remaining.body.items.map((item: { date: string }) => item.date)).toEqual([past]);

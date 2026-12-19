@@ -122,12 +122,16 @@ export class CoachingRepository {
     });
   }
 
-  // Ended links are closed and open invites revoked before the user row is deleted in the same transaction.
-  async closeLinksOf(userId: string, endedAt: Date, tx: Db): Promise<void> {
+  async endLinksOfClient(clientId: string, endedAt: Date, tx: Db): Promise<void> {
     await tx.coachClient.updateMany({
-      where: { clientId: userId, status: { not: 'ended' } },
+      where: { clientId, status: { not: 'ended' } },
       data: { status: 'ended', endedAt, endedBy: 'client', flag: null },
     });
+  }
+
+  // Ended links are closed and open invites revoked before the user row is deleted in the same transaction.
+  async closeLinksOf(userId: string, endedAt: Date, tx: Db): Promise<void> {
+    await this.endLinksOfClient(userId, endedAt, tx);
     await tx.coachClient.updateMany({
       where: { coachId: userId, status: { not: 'ended' } },
       data: { status: 'ended', endedAt, endedBy: 'coach', flag: null },

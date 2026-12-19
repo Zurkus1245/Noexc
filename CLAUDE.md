@@ -125,7 +125,7 @@ As of 2026-12-07, branch `feat/stage2-plan-calendar` (stages 1–3c, 4a, 4b, 4c 
 Rules above stay binding; this section says what exists.
 - Built: `apps/api`, `apps/mobile`, `apps/admin`; packages `contracts`, `domain`, `api-client`, `ui`, `config`.
 - API `/v1`: auth (local issuer for development; sign-in by email code with rotating refresh sessions, ADR 0017, `AUTH_MODE=email`;
-  JWKS verify), identity (profile, export, delete), consent, invites, coach–client
+  JWKS verify), identity (profile, export, delete), consent (withdrawing `coach_access` ends the link, BR-CONSENT-006; `health_data` can be withdrawn in the app and deletes nothing), invites, coach–client
   links + `AccessPolicy`, versioned plans, calendar with server-computed day status, workout logs (plan snapshot,
   set-by-set writes, completion with report RPE/wellbeing/comment; facts up to 72 h late with their own time and plan
   version, also after the coach moved or deleted the entry or the link ended, ADR 0016 §5; coach reads via `AccessPolicy`), activation events

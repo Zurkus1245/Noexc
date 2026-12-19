@@ -5,6 +5,7 @@ import { addDays, todayInTimeZone } from '@noexcuse/domain';
 import { SignJWT, generateKeyPair, importPKCS8, type JWTPayload } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PrismaService } from '../src/common/prisma/prisma.service';
 import { ALL_REQUIRED_CONSENTS, type Actor, createInvite, linkBetween, redeem, signIn } from './coaching-helpers';
 import { planWith } from './plan-helpers';
 import { createTestApp, localPublicJwk, resetDatabase, resetRateLimits, tokenFor } from './support';
@@ -327,6 +328,14 @@ async function startWithSet(app: INestApplication, client: Actor, entryId: strin
 }
 
 // The link under test (coachA <-> clientX) moves into the requested state through the public API only.
+// An open link without a valid coach_access, as after a new version of its text. Written directly: a withdrawal
+// through the API ends the link as well, and the access policy must not rely on that.
+async function dropCoachAccess(app: INestApplication, client: Actor): Promise<void> {
+  await app.get(PrismaService).consent.create({
+    data: { userId: client.id, type: 'coach_access', version: CONSENT_VERSIONS.coach_access, granted: false },
+  });
+}
+
 async function applyState(app: INestApplication, w: World, state: LinkState): Promise<void> {
   if (state === 'paused') {
     await call(app, w.coachA, { method: 'post', path: `/v1/links/${w.linkX}/pause` }).expect(200);
@@ -335,11 +344,7 @@ async function applyState(app: INestApplication, w: World, state: LinkState): Pr
     await call(app, w.clientX, { method: 'post', path: `/v1/links/${w.linkX}/end` }).expect(200);
   }
   if (state === 'consentRevoked') {
-    await call(app, w.clientX, {
-      method: 'post',
-      path: '/v1/me/consents',
-      body: { type: 'coach_access', version: CONSENT_VERSIONS.coach_access, granted: false },
-    }).expect(201);
+    await dropCoachAccess(app, w.clientX);
   }
 }
 
@@ -1419,21 +1424,13 @@ describe('IDOR and authorization matrix', () => {
       );
     });
 
-    it('pages past a client who withdrew coach_access without listing or skipping anyone else', async () => {
-      await call(app, w.clientX, {
-        method: 'post',
-        path: '/v1/me/consents',
-        body: { type: 'coach_access', version: CONSENT_VERSIONS.coach_access, granted: false },
-      }).expect(201);
+    it('pages past a client without a valid coach_access without listing or skipping anyone else', async () => {
+      await dropCoachAccess(app, w.clientX);
       const withdrawn = await call(app, w.coachA, { method: 'get', path: '/v1/coach/clients?limit=1' }).expect(200);
       expect(withdrawn.body.items.map((item: { clientId: string }) => item.clientId)).toEqual([w.clientZ.id]);
       expect(withdrawn.body.nextCursor).toBeNull();
 
-      await call(app, w.clientZ, {
-        method: 'post',
-        path: '/v1/me/consents',
-        body: { type: 'coach_access', version: CONSENT_VERSIONS.coach_access, granted: false },
-      }).expect(201);
+      await dropCoachAccess(app, w.clientZ);
       const empty = await call(app, w.coachA, { method: 'get', path: '/v1/coach/clients?limit=1' }).expect(200);
       expect(empty.body).toEqual({ items: [], nextCursor: null });
     });

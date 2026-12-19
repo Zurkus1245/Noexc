@@ -3,11 +3,15 @@ import { type Consent, GrantConsentRequestSchema, type GrantConsentRequest, type
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { IdempotencyInterceptor } from '../../infra/idempotency/idempotency.interceptor';
 import { CurrentUser } from '../auth/session/current-user.decorator';
+import { ConsentDecisions } from './consent-decisions.service';
 import { ConsentService } from './consent.service';
 
 @Controller('me/consents')
 export class ConsentController {
-  constructor(private readonly consents: ConsentService) {}
+  constructor(
+    private readonly consents: ConsentService,
+    private readonly decisions: ConsentDecisions,
+  ) {}
 
   @Get()
   listConsents(@CurrentUser() user: User): Promise<Consent[]> {
@@ -20,6 +24,6 @@ export class ConsentController {
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(GrantConsentRequestSchema)) body: GrantConsentRequest,
   ): Promise<Consent> {
-    return this.consents.grant(user.id, body);
+    return this.decisions.decide(user.id, body);
   }
 }

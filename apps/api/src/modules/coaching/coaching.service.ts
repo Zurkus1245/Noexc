@@ -6,6 +6,7 @@ import {
   type CoachClientDetail,
   type ClientFlagResponse,
   type ClientStatus,
+  type ConsentType,
   type CoachClientPage,
   type CoachClientsQuery,
   type CreateInviteResponse,
@@ -35,6 +36,7 @@ import { assertRole } from '../../common/request/assert-role';
 import { isForeignKeyViolation, isUniqueViolation } from '../../common/prisma/prisma-errors';
 import { parseOrThrow } from '../../common/validation/zod-validation.pipe';
 import { RateLimiter } from '../../infra/rate-limit/rate-limiter.service';
+import type { ConsentWithdrawalHook } from '../consent/consent-withdrawal';
 import { ConsentService } from '../consent/consent.service';
 import { profileRequired, SessionService } from '../auth/session/session.service';
 import type { ClientListFilter, Db } from './coaching.repository';
@@ -70,7 +72,7 @@ const byQueueOrder = (a: TodayQueueItem, b: TodayQueueItem): number =>
 type OpenLinkRow = Awaited<ReturnType<CoachingRepository['listOpenLinksOfCoach']>>[number];
 
 @Injectable()
-export class CoachingService {
+export class CoachingService implements ConsentWithdrawalHook {
   constructor(
     private readonly repo: CoachingRepository,
     private readonly access: AccessPolicy,
@@ -325,21 +327,33 @@ export class CoachingService {
   // Called by identity inside the account-deletion transaction; the caller owns the transaction.
   // Open links end and lose their future calendar entries; a deleted client's health data goes entirely.
   async closeAllForUser(userId: string, tx: Db): Promise<void> {
-    const links = await this.repo.listLinksOf(userId, tx);
-    const open = links.filter((link) => link.status !== 'ended');
-    await this.repo.lockLinks(tx, open.map((link) => link.id));
-    const profiles = await this.session.findPublicProfiles(presentIds(open.map((link) => link.clientId)));
-    await this.repo.closeLinksOf(userId, this.clock.now(), tx);
-    await this.lifecycle.onLinksClosed(
-      tx,
-      open.map((link) => ({ linkId: link.id, clientTimezone: timezoneOfClient(link.clientId, profiles) })),
-    );
+    const open = (await this.repo.listLinksOf(userId, tx)).filter((link) => link.status !== 'ended');
+    await this.endLinks(tx, open, () => this.repo.closeLinksOf(userId, this.clock.now(), tx));
     await this.lifecycle.onClientDeleted(tx, userId);
+  }
+
+  // Without coach_access the coach has nothing to work with, so withdrawing it ends the client's links
+  // (BR-CONSENT-006); a new link needs a new invite. Any other withdrawal leaves the link open.
+  async onConsentWithdrawn(tx: Db, userId: string, type: ConsentType): Promise<void> {
+    if (type !== 'coach_access') return;
+    const open = (await this.repo.listLinksOf(userId, tx)).filter((link) => link.clientId === userId && link.status !== 'ended');
+    await this.endLinks(tx, open, () => this.repo.endLinksOfClient(userId, this.clock.now(), tx));
   }
 
   async exportAccountData(userId: string): Promise<Pick<AccountExport, 'links' | 'invites'>> {
     const [links, invites] = await Promise.all([this.repo.listLinksOf(userId), this.repo.listInvitesOf(userId)]);
     return { links: links.map((row) => toExportedLink(row, userId)), invites: invites.map(toOwnInvite) };
+  }
+
+  // Under the locks of the links, the rows end and their future calendar entries go in one transaction.
+  private async endLinks(tx: Db, open: readonly { id: string; clientId: string | null }[], end: () => Promise<void>): Promise<void> {
+    await this.repo.lockLinks(tx, open.map((link) => link.id));
+    const profiles = await this.session.findPublicProfiles(presentIds(open.map((link) => link.clientId)));
+    await end();
+    await this.lifecycle.onLinksClosed(
+      tx,
+      open.map((link) => ({ linkId: link.id, clientTimezone: timezoneOfClient(link.clientId, profiles) })),
+    );
   }
 
   private async timezoneOf(clientId: string | null): Promise<string> {

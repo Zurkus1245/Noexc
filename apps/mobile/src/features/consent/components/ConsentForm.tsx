@@ -1,6 +1,6 @@
 import { CONSENT_VERSIONS, type ConsentType, type GrantConsentRequest, type Role } from '@noexcuse/contracts';
 import { Button, Card, Checkbox, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { t } from '../../../shared/i18n';
@@ -18,11 +18,13 @@ const toGrant = (type: ConsentType): GrantConsentRequest => ({
 
 interface ConsentFormProps {
   readonly role: Role;
+  // What stays reachable without the consents, under the form.
+  readonly children?: ReactNode;
 }
 
 // Nothing is pre-checked: each consent is an explicit decision. Next stays blocked until the mandatory ones
 // are checked; only checked consents are sent, each at the current version.
-export function ConsentForm({ role }: ConsentFormProps) {
+export function ConsentForm({ role, children }: ConsentFormProps) {
   const required = requiredConsentTypes(role);
   const [checked, setChecked] = useState<Partial<Record<ConsentType, boolean>>>({});
   const grant = useGrantConsents();
@@ -58,6 +60,7 @@ export function ConsentForm({ role }: ConsentFormProps) {
       {canContinue ? null : <Text tone="muted">{t('consent.requiredHint')}</Text>}
       {grant.isError ? <ApiErrorBanner error={grant.error} onRetry={submit} /> : null}
       <Button label={t('entry.next')} disabled={!canContinue} loading={grant.isPending} onPress={submit} />
+      {children}
     </Screen>
   );
 }

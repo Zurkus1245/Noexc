@@ -15,9 +15,13 @@ export class ConsentRepository {
     return this.prisma.consent.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
   }
 
+  transaction<Result>(work: (tx: ConsentDb) => Promise<Result>): Promise<Result> {
+    return this.prisma.$transaction(work);
+  }
+
   // Append-only: a consent decision is never edited, the latest row per type is the current one.
-  append(userId: string, grant: GrantConsentRequest) {
-    return this.prisma.consent.create({ data: { userId, ...grant } });
+  append(tx: ConsentDb, userId: string, grant: GrantConsentRequest) {
+    return tx.consent.create({ data: { userId, ...grant } });
   }
 
   // Every decision in one request shares the timestamp, so array order breaks the tie.
