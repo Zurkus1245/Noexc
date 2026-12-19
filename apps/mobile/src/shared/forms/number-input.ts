@@ -4,7 +4,4 @@ export const parseDecimal = (value: string): number => (value.trim() === '' ? Nu
 
 export const isBlank = (value: string): boolean => value.trim() === '';
 
-// An optional numeric field: blank → null, otherwise the parsed number.
-export const parseOptionalDecimal = (value: string): number | null => (isBlank(value) ? null : parseDecimal(value));
-
 export const numberText = (value: number | null | undefined): string => (value === null || value === undefined ? '' : String(value));

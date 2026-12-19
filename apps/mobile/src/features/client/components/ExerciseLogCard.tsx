@@ -6,7 +6,8 @@ import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useDiscardUnsent } from '../hooks/useWorkoutLog';
 import { matchesPlan } from '../lib/set-form';
-import { planText, setsText } from '../lib/set-text';
+import { planText } from '../../../shared/format/plan-text';
+import { setsText } from '../lib/set-text';
 import type { SetStatus } from '../outbox/workout-view';
 import { PreviousSets } from './PreviousSets';
 

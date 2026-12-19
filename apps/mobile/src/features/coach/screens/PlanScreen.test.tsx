@@ -224,41 +224,78 @@ describe('PlanScreen', () => {
     await waitFor(() => expect(screen.queryByText('Version 3')).toBeNull());
   });
 
-  it('steps sets, reps and weight with the steppers and saves the stepped values', async () => {
+  const turn = (label: string, actionName: 'increment' | 'decrement') =>
+    fireEvent(screen.getByLabelText(label), 'accessibilityAction', { nativeEvent: { actionName } });
+
+  // The sheet lies over the card that has the same labels.
+  const topmost = <T,>(found: readonly T[]): T => {
+    const last = found.at(-1);
+    if (last === undefined) throw new Error('Nothing found');
+    return last;
+  };
+
+  const openPlan = async () => {
     const requests = stubFetch((request) =>
       request.method === 'PUT' ? { body: plan(PLAN_VERSION + 1) } : { body: plan(PLAN_VERSION) },
     );
     await renderWithApi(<PlanScreen />);
-
     await screen.findByText('Version 3');
-    await fireEvent.press(screen.getByRole('button', { name: 'Increase Sets' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Decrease Reps min' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Increase Weight kg (optional)' }));
+    return requests;
+  };
+
+  const savedExercises = async (requests: Awaited<ReturnType<typeof openPlan>>) => {
     await waitFor(() => expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeEnabled());
     await fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
-
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
-    const put = requests.find((request) => request.method === 'PUT');
-    expect(put?.body).toMatchObject({
-      baseVersion: PLAN_VERSION,
-      content: { blocks: [{ workouts: [{ exercises: [{ sets: 4, repsMin: 4, repsMax: 5, weightKg: 102.5, restSec: 120 }] }] }] },
-    });
+    const body = requests.find((request) => request.method === 'PUT')?.body as ReturnType<typeof plan>;
+    return body.content.blocks[0]?.workouts[0]?.exercises;
+  };
+
+  it('changes sets, reps and weight on the wheels and keeps a rest saved earlier', async () => {
+    const requests = await openPlan();
+    await fireEvent.press(screen.getByRole('button', { name: 'Squat: 3 × 5 · 100 kg. Change' }));
+    await turn('sets', 'increment');
+    await turn('reps', 'decrement');
+    await turn('kg', 'increment');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.getByText('4 × 4 · 102.5 kg')).toBeTruthy();
+    expect(await savedExercises(requests)).toEqual([expect.objectContaining({ sets: 4, repsMin: 4, repsMax: 4, weightKg: 102.5, restSec: 120 })]);
   });
 
-  it('takes a typed weight with a comma and saves it as a number', async () => {
-    const requests = stubFetch((request) =>
-      request.method === 'PUT' ? { body: plan(PLAN_VERSION + 1) } : { body: plan(PLAN_VERSION) },
-    );
-    await renderWithApi(<PlanScreen />);
+  it('leaves the exercise as it was when the wheels are cancelled', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByRole('button', { name: /Squat: 3 × 5/ }));
+    await turn('sets', 'increment');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
 
-    await screen.findByText('Version 3');
-    await fireEvent.changeText(screen.getByLabelText('Weight kg (optional)'), '112,5');
-    await waitFor(() => expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeEnabled());
-    await fireEvent.press(screen.getByRole('button', { name: SAVE_LABEL }));
+    expect(screen.getByText('3 × 5 · 100 kg')).toBeTruthy();
+    expect(screen.getByRole('button', { name: SAVE_LABEL })).toBeDisabled();
+  });
 
-    await waitFor(() => expect(requests.some((request) => request.method === 'PUT')).toBe(true));
-    expect(requests.find((request) => request.method === 'PUT')?.body).toMatchObject({
-      content: { blocks: [{ workouts: [{ exercises: [{ weightKg: 112.5 }] }] }] },
-    });
+  it('adds a named exercise with a reps range from the wheels', async () => {
+    const requests = await openPlan();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add exercise' }));
+    const add = () => topmost(screen.getAllByRole('button', { name: 'Add exercise' }));
+    expect(add()).toBeDisabled();
+    await fireEvent.changeText(topmost(screen.getAllByLabelText('Exercise name')), 'Bench press');
+    await turn('Reps max', 'decrement');
+    await fireEvent.press(add());
+
+    expect(await savedExercises(requests)).toEqual([
+      expect.objectContaining({ name: 'Squat' }),
+      expect.objectContaining({ name: 'Bench press', sets: 3, repsMin: 8, repsMax: 11, weightKg: null, restSec: null }),
+    ]);
+  });
+
+  it('counts a timed exercise in seconds, five at a time', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add exercise' }));
+    await fireEvent.changeText(topmost(screen.getAllByLabelText('Exercise name')), 'Планка, сек');
+    await turn('sec', 'increment');
+    await turn('sec', 'increment');
+
+    // From 8 through its neighbours on the 5-second grid: 10, then 15; the upper 12 is now below and drops out.
+    expect(screen.getByText('3 × 15 sec')).toBeTruthy();
   });
 });

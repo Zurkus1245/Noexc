@@ -1,12 +1,10 @@
 import { PLAN_LIMITS, type CalendarEntry, type LocalDate, type Workout } from '@noexcuse/contracts';
 import { isTimedExercise, workoutMinutes } from '@noexcuse/domain';
-import { EXERCISE_STEPS, stepValue, type StepRule } from '../../../shared/forms/exercise-steps';
+import { EXERCISE_STEPS, TIMED_REPS_STEP, stepValue, type StepRule } from '../../../shared/forms/exercise-steps';
 import { isBlank, parseDecimal } from '../../../shared/forms/number-input';
 
 // Mockup «Новое упражнение»: 3 подхода по 10 повторов, отдых 90 с, вес не задан.
 export const NEW_EXERCISE_VALUES = { sets: 3, reps: 10, weightKg: null, restSec: 90 } as const;
-// Timed exercises move reps by 5 seconds.
-export const TIMED_REPS_STEP = 5;
 
 export type ExerciseField = 'sets' | 'reps' | 'weightKg' | 'restSec';
 

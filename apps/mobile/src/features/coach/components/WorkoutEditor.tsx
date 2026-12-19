@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { Button, Text, colors, radii, spacing } from '@noexcuse/ui';
 import { PLAN_LIMITS } from '@noexcuse/contracts';
 import { Controller, useFieldArray } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../../shared/i18n';
-import { newExercise, type ExercisePath, type PlanControl, type WorkoutPath } from '../lib/plan-form';
+import { newExercise, type ExerciseFormValues, type ExercisePath, type PlanControl, type WorkoutPath } from '../lib/plan-form';
 import { ExerciseEditor } from './ExerciseEditor';
+import { ExerciseSheet } from './ExerciseSheet';
 import { ValueField } from './ValueField';
 
 interface WorkoutEditorProps {
@@ -15,6 +17,7 @@ interface WorkoutEditorProps {
 
 export function WorkoutEditor({ control, path, onRemove }: WorkoutEditorProps) {
   const exercises = useFieldArray({ control, name: `${path}.exercises` });
+  const [added, setAdded] = useState<ExerciseFormValues | null>(null);
   const exerciseLimitReached = exercises.fields.length >= PLAN_LIMITS.exercisesPerWorkoutMax;
 
   return (
@@ -25,6 +28,7 @@ export function WorkoutEditor({ control, path, onRemove }: WorkoutEditorProps) {
           key={exercise.id}
           control={control}
           path={`${path}.exercises.${index}` as ExercisePath}
+          onChange={(next) => exercises.update(index, next)}
           onRemove={() => exercises.remove(index)}
         />
       ))}
@@ -39,8 +43,19 @@ export function WorkoutEditor({ control, path, onRemove }: WorkoutEditorProps) {
         label={t('plan.addExercise')}
         variant="secondary"
         disabled={exerciseLimitReached}
-        onPress={() => exercises.append(newExercise())}
+        onPress={() => setAdded(newExercise())}
       />
+      {added === null ? null : (
+        <ExerciseSheet
+          initial={added}
+          isNew
+          onSubmit={(exercise) => {
+            exercises.append(exercise);
+            setAdded(null);
+          }}
+          onClose={() => setAdded(null)}
+        />
+      )}
       <Button label={t('plan.remove')} variant="danger" onPress={onRemove} />
     </View>
   );

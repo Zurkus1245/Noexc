@@ -16,9 +16,9 @@ import {
   scheduleRequest,
   stepExercise,
   typeExercise,
-  TIMED_REPS_STEP,
   type BuilderForm,
 } from './builder-form';
+import { TIMED_REPS_STEP } from '../../../shared/forms/exercise-steps';
 
 const WORKOUT_KEY = '44444444-4444-4444-8444-444444444444';
 const EXERCISE_KEY = '55555555-5555-4555-8555-555555555555';

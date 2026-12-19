@@ -84,6 +84,9 @@ export function Wheel({ label, values, value, format = String, onChange }: Wheel
         getItemLayout={rowLayout}
         initialScrollIndex={start}
         extraData={index}
+        // Every row is drawn soon after opening and stays: a fast spin would outrun the list and show an empty wheel.
+        maxToRenderPerBatch={values.length}
+        windowSize={values.length}
         showsVerticalScrollIndicator={false}
         snapToInterval={ROW_HEIGHT}
         decelerationRate="fast"

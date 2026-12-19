@@ -147,7 +147,7 @@ Rules above stay binding; this section says what exists.
   coach plan-vs-fact screen, weekly adherence and client progress (strength, records, history); client Nutrition (meals; own macros without a coach) and Progress (weight, strength, records, history) tabs;
   local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
   client survey onboarding (any training time, 5-minute steps or typed; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder with typed numbers and typed or library exercises, move and
-  clear days, early start; hidden while a coach is linked); workout streak; coach Today tab (a flagged client: open plan, clear flag; a missed day of this week moves to the client's tomorrow), plan editor with typed numbers, client status,
+  clear days, early start; hidden while a coach is linked); workout streak; coach Today tab (a flagged client: open plan, clear flag; a missed day of this week moves to the client's tomorrow), plan editor with sets, reps from–to and weight on scroll wheels (no rest field; a rest saved earlier is kept), client status,
   nutrition target and measurements on client detail; food log + separate "Add food" screen (search, typed or stepped grams, own food);
   GymBro tab structure (client: Today, Program, Nutrition, Progress, Profile; coach: Today, Clients, Profile) and client
   Today screen; design system from the prototypes (ADR 0013: SVG icons, Golos Text / Oswald, Meter, Pill, Stepper,

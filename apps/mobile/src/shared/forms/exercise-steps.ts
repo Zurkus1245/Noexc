@@ -11,6 +11,8 @@ export interface StepRule {
 // Weight moves by 2.5 kg: a multiple of the contract's 0.25 kg grid, so stepped values always validate.
 export const WEIGHT_STEP_KG = 2.5;
 export const REST_STEP_SEC = 15;
+// Timed exercises move reps by 5 seconds.
+export const TIMED_REPS_STEP = 5;
 
 export const EXERCISE_STEPS = {
   sets: { step: 1, min: PLAN_LIMITS.setsMin, max: PLAN_LIMITS.setsMax, fractionDigits: 0 },

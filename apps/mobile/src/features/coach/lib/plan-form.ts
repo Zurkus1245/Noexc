@@ -2,21 +2,21 @@ import { PutPlanRequestSchema, type Plan, type PlanContent } from '@noexcuse/con
 import { randomUUID } from 'expo-crypto';
 import type { Control } from 'react-hook-form';
 import { z } from 'zod';
-import { numberText, parseDecimal, parseOptionalDecimal } from '../../../shared/forms/number-input';
 
-const DEFAULT_SETS = '3';
-const DEFAULT_REPS_MIN = '8';
-const DEFAULT_REPS_MAX = '12';
+const DEFAULT_SETS = 3;
+const DEFAULT_REPS_MIN = 8;
+const DEFAULT_REPS_MAX = 12;
 
-// Inputs hold text so partial input such as "1." is representable; the schema sees numbers and nulls.
+// Numbers come from the wheels; the note is text, so a blank one becomes null only on save.
 const ExerciseFormSchema = z.object({
   key: z.string(),
   name: z.string(),
-  sets: z.string(),
-  repsMin: z.string(),
-  repsMax: z.string(),
-  weightKg: z.string(),
-  restSec: z.string(),
+  sets: z.number(),
+  repsMin: z.number(),
+  repsMax: z.number(),
+  weightKg: z.number().nullable(),
+  // Not edited since the rest timer is gone; a value saved earlier is kept.
+  restSec: z.number().nullable(),
   note: z.string(),
 });
 
@@ -39,20 +39,10 @@ export type WorkoutFormValues = z.input<typeof WorkoutFormSchema>;
 export type BlockFormValues = z.input<typeof BlockFormSchema>;
 type ContentFormValues = z.input<typeof ContentFormSchema>;
 
-// Empty required numbers become NaN so the schema reports them instead of silently coercing to zero; a typed comma
-// ("112,5") reads as a decimal point.
-const toRequiredNumber = parseDecimal;
-const toOptionalNumber = parseOptionalDecimal;
 const toOptionalText = (text: string): string | null => (text.trim() === '' ? null : text.trim());
 
 const toExercise = (exercise: ExerciseFormValues): ExerciseContent => ({
-  key: exercise.key,
-  name: exercise.name,
-  sets: toRequiredNumber(exercise.sets),
-  repsMin: toRequiredNumber(exercise.repsMin),
-  repsMax: toRequiredNumber(exercise.repsMax),
-  weightKg: toOptionalNumber(exercise.weightKg),
-  restSec: toOptionalNumber(exercise.restSec),
+  ...exercise,
   note: toOptionalText(exercise.note),
 });
 
@@ -86,13 +76,7 @@ export type ExercisePath = `${WorkoutPath}.exercises.${number}`;
 type ExerciseContent = PlanContent['blocks'][number]['workouts'][number]['exercises'][number];
 
 const fromExercise = (exercise: ExerciseContent): ExerciseFormValues => ({
-  key: exercise.key,
-  name: exercise.name,
-  sets: String(exercise.sets),
-  repsMin: String(exercise.repsMin),
-  repsMax: String(exercise.repsMax),
-  weightKg: numberText(exercise.weightKg),
-  restSec: numberText(exercise.restSec),
+  ...exercise,
   note: exercise.note ?? '',
 });
 
@@ -129,7 +113,7 @@ export const newExercise = (): ExerciseFormValues => ({
   sets: DEFAULT_SETS,
   repsMin: DEFAULT_REPS_MIN,
   repsMax: DEFAULT_REPS_MAX,
-  weightKg: '',
-  restSec: '',
+  weightKg: null,
+  restSec: null,
   note: '',
 });
