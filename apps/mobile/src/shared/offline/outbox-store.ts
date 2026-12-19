@@ -1,5 +1,6 @@
 import {
   CompleteWorkoutLogRequestSchema,
+  IsoDateTimeSchema,
   PutSetLogRequestSchema,
   StartWorkoutLogRequestSchema,
   UuidSchema,
@@ -8,6 +9,7 @@ import {
 import { z } from 'zod';
 import { create } from 'zustand';
 import { onOfflineErase, withDatabase } from './connection';
+import type { OfflineDatabase } from './schema';
 
 // ADR 0016 §3: a cap, so a phone that never reaches the server cannot grow without end; a full outbox refuses new facts.
 export const OUTBOX_MAX_OPERATIONS = 300;
@@ -23,6 +25,7 @@ export const OperationSchema = z.discriminatedUnion('kind', [
     local: WorkoutLogSchema,
   }),
   z.object({ kind: z.literal('set'), logId: UuidSchema, setId: UuidSchema, body: PutSetLogRequestSchema }),
+  z.object({ kind: z.literal('deleteSet'), logId: UuidSchema, setId: UuidSchema, deletedAt: IsoDateTimeSchema }),
   z.object({ kind: z.literal('complete'), logId: UuidSchema, idempotencyKey: UuidSchema, body: CompleteWorkoutLogRequestSchema }),
 ]);
 export type Operation = z.infer<typeof OperationSchema>;
@@ -75,22 +78,49 @@ export class OutboxFullError extends Error {}
 export class WorkoutNotStoredError extends Error {}
 
 // Stored before it is shown (ADR 0016 §3): the promise resolves once the fact is on the device.
-export const addOperation = async (userId: string, operation: Operation): Promise<void> => {
-  if (useOutbox.getState().entries.length >= OUTBOX_MAX_OPERATIONS) throw new OutboxFullError();
+export const addOperation = (userId: string, operation: Operation): Promise<void> => recordOperations(userId, [operation], []);
+
+// Records operations that belong together and takes out the waiting ones they replace: all of it, or nothing.
+export const recordOperations = async (
+  userId: string,
+  operations: readonly Operation[],
+  replaced: readonly number[],
+): Promise<void> => {
+  const gone = new Set(replaced);
+  const kept = useOutbox.getState().entries.filter((entry) => !gone.has(entry.seq));
+  if (kept.length + operations.length > OUTBOX_MAX_OPERATIONS) throw new OutboxFullError();
   const stored = await withDatabase(async (open) => {
-    await open.run('INSERT INTO outbox (user_id, operation) VALUES (?, ?)', userId, JSON.stringify(operation));
-    const [row] = await open.all<{ seq: number }>('SELECT last_insert_rowid() AS seq');
-    return row?.seq ?? null;
+    const seqs: number[] = [];
+    await open.exec('BEGIN');
+    try {
+      await deleteRows(open, replaced);
+      for (const operation of operations) {
+        await open.run('INSERT INTO outbox (user_id, operation) VALUES (?, ?)', userId, JSON.stringify(operation));
+        const [row] = await open.all<{ seq: number }>('SELECT last_insert_rowid() AS seq');
+        seqs.push(row?.seq ?? 0);
+      }
+      await open.exec('COMMIT');
+    } catch (error) {
+      await open.exec('ROLLBACK');
+      throw error;
+    }
+    return seqs;
   });
-  memorySeq = Math.max(memorySeq + 1, stored ?? 0);
-  const entry: OutboxEntry = { seq: memorySeq, userId, operation, failure: null };
-  useOutbox.setState(({ entries }) => ({ entries: [...entries, entry] }));
+  const added = operations.map((operation, index): OutboxEntry => {
+    memorySeq = Math.max(memorySeq + 1, stored?.[index] ?? 0);
+    return { seq: memorySeq, userId, operation, failure: null };
+  });
+  useOutbox.setState(({ entries }) => ({ entries: [...entries.filter((entry) => !gone.has(entry.seq)), ...added] }));
+};
+
+const deleteRows = async (open: OfflineDatabase, seqs: readonly number[]): Promise<void> => {
+  if (seqs.length > 0) await open.run(`DELETE FROM outbox WHERE seq IN (${seqs.map(() => '?').join(',')})`, ...seqs);
 };
 
 export const removeEntries = async (seqs: readonly number[]): Promise<void> => {
   if (seqs.length === 0) return;
   const gone = new Set(seqs);
-  await withDatabase((open) => open.run(`DELETE FROM outbox WHERE seq IN (${seqs.map(() => '?').join(',')})`, ...seqs));
+  await withDatabase((open) => deleteRows(open, seqs));
   useOutbox.setState(({ entries }) => ({ entries: entries.filter((entry) => !gone.has(entry.seq)) }));
 };
 

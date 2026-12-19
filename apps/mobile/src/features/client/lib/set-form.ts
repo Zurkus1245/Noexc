@@ -1,8 +1,6 @@
-import { LOG_LIMITS, PutSetLogRequestSchema, type Exercise, type PutSetLogRequest, type SetLog } from '@noexcuse/contracts';
-
-// Prototype mini-stepper: weight moves by 2.5 kg. 2.5 is a multiple of the contract step (0.25), so every value stays valid.
-export const WEIGHT_STEP_KG = 2.5;
-export const REPS_STEP = 1;
+import { LOG_LIMITS, type Exercise, type PreviousExercise, type SetLog } from '@noexcuse/contracts';
+import { isTimedExercise } from '@noexcuse/domain';
+import { EXERCISE_STEPS, type StepRule } from '../../../shared/forms/exercise-steps';
 
 export interface SetValues {
   readonly reps: number;
@@ -10,30 +8,36 @@ export interface SetValues {
   readonly weightKg: number | null;
 }
 
-// The weight a new set starts from: the plan's, or, when the plan names none (templates), the one lifted in the latest
-// earlier set of this exercise, so the client sets it once.
-export const suggestedWeight = (exercise: Exercise, setIndex: number, sets: readonly SetLog[]): number | null => {
-  if (exercise.weightKg !== null) return exercise.weightKg;
-  const earlier = sets.filter((set) => set.exerciseKey === exercise.key && set.setIndex < setIndex);
-  return earlier.sort((a, b) => b.setIndex - a.setIndex)[0]?.weightKg ?? null;
-};
+type WheelRule = Pick<StepRule, 'step' | 'min' | 'max'>;
 
-// Prefill: the logged values when the set exists, otherwise the plan's upper rep target and the suggested weight.
-export const initialSetValues = (exercise: Exercise, logged: SetLog | undefined, weightKg: number | null): SetValues => ({
-  reps: logged?.reps ?? Math.min(exercise.repsMax, LOG_LIMITS.repsMax),
-  weightKg: logged === undefined ? weightKg : logged.weightKg,
-});
+const TIMED_RULE: WheelRule = { step: 5, min: 5, max: 300 };
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+export const repsRule = (exercise: Exercise): WheelRule => (isTimedExercise(exercise.name) ? TIMED_RULE : EXERCISE_STEPS.repsMax);
 
-// Zero kilograms is no weight, the same as the plan's no-weight value.
-export const stepWeight = (weightKg: number | null, delta: number): number | null => {
-  const next = clamp((weightKg ?? 0) + delta, LOG_LIMITS.weightKgMin, LOG_LIMITS.weightKgMax);
-  return next === LOG_LIMITS.weightKgMin ? null : next;
-};
+// The rows of a wheel. A value between the steps (61.25 kg from the plan) gets a row of its own, so it is never rounded.
+export function wheelValues({ step, min, max }: WheelRule, present: readonly number[]): number[] {
+  const steps = Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, index) => min + index * step);
+  return [...new Set([...steps, ...present])].sort((a, b) => a - b);
+}
 
-export const stepReps = (reps: number, delta: number): number => clamp(reps + delta, LOG_LIMITS.repsMin, LOG_LIMITS.repsMax);
+// Where the wheels start: what is logged; else the plan, its upper rep target, and, when the plan names no weight
+// (templates), the weight of the last time.
+export function startValues(exercise: Exercise, logged: readonly SetLog[], previous: PreviousExercise | undefined): SetValues[] {
+  if (logged.length > 0) return logged.map(({ reps, weightKg }) => ({ reps, weightKg }));
+  const weightKg = exercise.weightKg ?? previous?.sets.at(-1)?.weightKg ?? null;
+  return Array.from({ length: exercise.sets }, () => ({ reps: Math.min(exercise.repsMax, LOG_LIMITS.repsMax), weightKg }));
+}
 
-// The contract schema decides validity, so the client and the API share one rule. Steppers keep values inside it.
-export const toSetBody = (exercise: Exercise, setIndex: number, values: SetValues): PutSetLogRequest =>
-  PutSetLogRequestSchema.parse({ exerciseKey: exercise.key, setIndex, reps: values.reps, weightKg: values.weightKg });
+export const areSameSets = (sets: readonly SetValues[]): boolean =>
+  sets.every((set) => set.reps === sets[0]?.reps && set.weightKg === sets[0]?.weightKg);
+
+// A set added to the list repeats the last one.
+export const resizeSets = (sets: readonly SetValues[], count: number): SetValues[] =>
+  Array.from({ length: count }, (_, index) => sets[index] ?? sets.at(-1)).filter((set): set is SetValues => set !== undefined);
+
+export const matchesPlan = (exercise: Exercise, sets: readonly SetValues[]): boolean =>
+  sets.length === exercise.sets &&
+  sets.every(
+    (set) =>
+      set.reps >= exercise.repsMin && set.reps <= exercise.repsMax && (exercise.weightKg === null || set.weightKg === exercise.weightKg),
+  );

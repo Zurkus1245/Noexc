@@ -80,7 +80,8 @@ const launch = () => {
   const sender = jest.requireActual<typeof import('./outbox-sender')>('./outbox-sender');
   const view = jest.requireActual<typeof import('./workout-view')>('./workout-view');
   ApiErrorClass = jest.requireActual<typeof import('@noexcuse/api-client')>('@noexcuse/api-client').ApiError;
-  return { ...store, ...sender, ...view };
+  const operations = jest.requireActual<typeof import('./exercise-operations')>('./exercise-operations');
+  return { ...store, ...sender, ...view, ...operations };
 };
 
 const fakeApi = (answer: (kind: string) => Promise<unknown>) => {
@@ -93,6 +94,7 @@ const fakeApi = (answer: (kind: string) => Promise<unknown>) => {
     client: {
       startWorkoutLog: () => call('start'),
       putSet: (_log: string, setId: string) => call(`set:${setId}`),
+      deleteSet: (_log: string, setId: string) => call(`delete:${setId}`),
       completeWorkoutLog: () => call('complete'),
     },
   } as unknown as ApiClient;
@@ -215,6 +217,89 @@ describe('workout outbox (ADR 0016 §3)', () => {
     await outbox.loadOutbox();
     for (let n = 1; n <= outbox.OUTBOX_MAX_OPERATIONS; n += 1) await outbox.addOperation(USER, set(1));
     await expect(outbox.addOperation(USER, set(2))).rejects.toBeInstanceOf(outbox.OutboxFullError);
+  });
+
+  describe('a correction of a recorded exercise (amendment 2026-12-19)', () => {
+    const NEW_ID = SET(99);
+    const stored = (n: number, reps = 8) => ({ id: SET(n), exerciseKey: EXERCISE, setIndex: n, reps, weightKg: 100, loggedAt: AT });
+    const change = { logId: LOG, exerciseKey: EXERCISE, at: AT, newId: () => NEW_ID };
+    const remove = (n: number): Operation => ({ kind: 'deleteSet', logId: LOG, setId: SET(n), deletedAt: AT });
+    const kinds = (operations: readonly Operation[]) =>
+      operations.map((operation) => ('setId' in operation ? `${operation.kind}:${operation.setId}` : operation.kind));
+
+    it('records only what differs: the same id for a changed set, a new id for an added one, a deletion for one that is gone', () => {
+      const { exerciseOperations } = launch();
+      const same = { reps: 8, weightKg: 100 };
+      const record = (logged: number[], values: { reps: number; weightKg: number }[]) =>
+        kinds(exerciseOperations({ ...change, logged: logged.map((n) => stored(n)), values, entries: [] }).operations);
+
+      expect(record([1, 2], [same, same])).toEqual([]);
+      expect(record([1, 2], [same, { ...same, reps: 6 }])).toEqual([`set:${SET(2)}`]);
+      expect(record([1], [same, same])).toEqual([`set:${NEW_ID}`]);
+      expect(record([1, 2], [same])).toEqual([`deleteSet:${SET(2)}`]);
+      expect(record([1, 2], [])).toEqual([`deleteSet:${SET(1)}`, `deleteSet:${SET(2)}`]);
+    });
+
+    it('takes the place of the waiting write of the same set, also after a restart', async () => {
+      const first = launch();
+      await first.loadOutbox();
+      await first.addOperation(USER, set(1));
+      await first.addOperation(USER, set(2));
+      const { entries } = first.useOutbox.getState();
+      const { operations, replaced } = first.exerciseOperations({ ...change, logged: [stored(1), stored(2)], values: [{ reps: 5, weightKg: 100 }], entries });
+      await first.recordOperations(USER, operations, replaced);
+
+      const second = launch();
+      await second.loadOutbox();
+      expect(kinds(second.useOutbox.getState().entries.map((entry) => entry.operation))).toEqual([`set:${SET(1)}`, `deleteSet:${SET(2)}`]);
+      const view = second.workoutView({ ...local, sets: [stored(1), stored(2)] }, second.useOutbox.getState().entries, LOG);
+      expect(view?.log.sets.map((item) => item.reps)).toEqual([5]);
+      expect(view?.setStatus.get(second.slotKey({ exerciseKey: EXERCISE, setIndex: 1 }))).toMatchObject({ state: 'unsent' });
+    });
+
+    it('records all of a correction or none of it', async () => {
+      const outbox = launch();
+      await outbox.loadOutbox();
+      await outbox.addOperation(USER, set(1));
+      const [entry] = outbox.useOutbox.getState().entries;
+      const run = database.run;
+      let inserts = 0;
+      database = {
+        ...database,
+        run: (sql, ...params) => (sql.startsWith('INSERT') && (inserts += 1) === 2 ? Promise.reject(new Error('disk full')) : run(sql, ...params)),
+      };
+      const failing = launch();
+      await failing.loadOutbox();
+      await expect(failing.recordOperations(USER, [set(1), remove(2)], [entry?.seq ?? 0])).rejects.toThrow('disk full');
+
+      expect(kinds(failing.useOutbox.getState().entries.map((item) => item.operation))).toEqual([`set:${SET(1)}`]);
+      expect(await database.all('SELECT seq FROM outbox')).toEqual([{ seq: entry?.seq }]);
+    });
+
+    it('counts a deletion as sent when the server does not have the set, and sends the rest', async () => {
+      const outbox = launch();
+      await outbox.loadOutbox();
+      await outbox.recordOperations(USER, [remove(2), set(1)], []);
+      const { api, sent } = fakeApi((kind) => (kind.startsWith('delete') ? Promise.reject(refusal(404, 'NOT_FOUND')) : Promise.resolve({})));
+
+      await expect(outbox.flushOutbox(api, queryClient(), USER)).resolves.toBe(true);
+      expect(sent).toEqual([`delete:${SET(2)}`, `set:${SET(1)}`]);
+      expect(outbox.useOutbox.getState().entries).toEqual([]);
+    });
+
+    it('shows a refused deletion on the set that stays, and goes on with the log', async () => {
+      const outbox = launch();
+      await outbox.loadOutbox();
+      await outbox.recordOperations(USER, [remove(2), set(1)], []);
+      const { api, sent } = fakeApi((kind) => (kind.startsWith('delete') ? Promise.reject(refusal(422, 'FACT_TOO_LATE')) : Promise.resolve({})));
+
+      await outbox.flushOutbox(api, queryClient(), USER);
+      expect(sent).toHaveLength(2);
+      const view = outbox.workoutView({ ...local, sets: [stored(1), stored(2)] }, outbox.useOutbox.getState().entries, LOG);
+      expect(view?.log.sets).toHaveLength(2);
+      expect(view?.setStatus.get(outbox.slotKey({ exerciseKey: EXERCISE, setIndex: 2 }))).toMatchObject({ failure: 'FACT_TOO_LATE' });
+      expect(view?.failure).toBeNull();
+    });
   });
 
   it('shows an unsent completion as finished on the phone, with the phone\'s own summary', async () => {

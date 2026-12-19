@@ -16,9 +16,9 @@ export interface WorkoutView {
 }
 
 // A refusal that stops the rest of the log: its start or completion, or NOT_FOUND (the link ended, or the health consent
-// was withdrawn). A refused set (its number taken elsewhere, say) stops only itself.
+// was withdrawn). A refused set (its number taken elsewhere, say) or deletion stops only itself.
 export const stopsLog = (entry: OutboxEntry): boolean =>
-  entry.failure !== null && (entry.operation.kind !== 'set' || entry.failure === 'NOT_FOUND');
+  entry.failure !== null && (entry.failure === 'NOT_FOUND' || entry.operation.kind === 'start' || entry.operation.kind === 'complete');
 
 export const slotKey = (set: Pick<SetLog, 'exerciseKey' | 'setIndex'>): string => `${set.exerciseKey}:${set.setIndex}`;
 
@@ -33,11 +33,21 @@ export function workoutView(server: WorkoutLog | undefined, entries: readonly Ou
   const setStatus = new Map<string, SetStatus>(base.sets.map((set) => [slotKey(set), { state: 'saved' }]));
   const sets = new Map(base.sets.map((set) => [slotKey(set), set]));
   for (const entry of own) {
+    if (entry.operation.kind === 'deleteSet') {
+      const { setId } = entry.operation;
+      const [slot] = [...sets].find(([, set]) => set.id === setId) ?? [];
+      if (slot === undefined) continue;
+      if (entry.failure === null) {
+        sets.delete(slot);
+        setStatus.delete(slot);
+      } else setStatus.set(slot, { state: 'unsent', seq: entry.seq, failure: entry.failure });
+      continue;
+    }
     if (entry.operation.kind !== 'set') continue;
     const { setId, body } = entry.operation;
     const slot = slotKey(body);
-    // A number the server already holds keeps the server's set; the phone's stays listed as not saved.
-    if (setStatus.get(slot)?.state === 'saved' && entry.failure === null) continue;
+    // A number the server already holds under another id keeps the server's set until the refusal; the same id is a change.
+    if (setStatus.get(slot)?.state === 'saved' && sets.get(slot)?.id !== setId && entry.failure === null) continue;
     sets.set(slot, { ...body, id: setId, loggedAt: body.loggedAt ?? base.startedAt });
     setStatus.set(slot, { state: 'unsent', seq: entry.seq, failure: entry.failure });
   }

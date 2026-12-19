@@ -1,34 +1,27 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, ErrorBanner, Meter, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
-import type { Exercise, LocalDate } from '@noexcuse/contracts';
+import { Button, ErrorBanner, Meter, Screen, ScreenHeader, Sheet, Text, spacing } from '@noexcuse/ui';
+import type { Exercise, LocalDate, WorkoutLog } from '@noexcuse/contracts';
 import { todayInTimeZone } from '@noexcuse/domain';
 import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
 import { LoadingView } from '../../../shared/components/LoadingView';
-import { formatNumber } from '../../../shared/format/number';
 import { t } from '../../../shared/i18n';
 import { useMe } from '../../account/hooks/useMe';
 import { ReportForm } from '../components/ReportForm';
-import { RestTimer } from '../components/RestTimer';
-import { SetRow, SetRowHeader } from '../components/SetRow';
+import { ExerciseLogCard } from '../components/ExerciseLogCard';
+import { ExerciseLogSheet } from '../components/ExerciseLogSheet';
+import { UndoBar } from '../components/UndoBar';
 import { WorkoutSummary } from '../components/WorkoutSummary';
 import { recordOf, recordsRange } from '../../../shared/progress/strength';
-import { PreviousSets } from '../components/PreviousSets';
-import { suggestedWeight } from '../lib/set-form';
-import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
-import { useCompleteWorkout, useWorkoutLog } from '../hooks/useWorkoutLog';
+import { startValues, type SetValues } from '../lib/set-form';
+import { doneExercises, setsOf } from '../lib/workout-progress';
+import { useCompleteWorkout, useRecordExercise, useWorkoutLog } from '../hooks/useWorkoutLog';
 import { slotKey, type WorkoutView } from '../outbox/workout-view';
 import { useOutbox } from '../../../shared/offline/outbox-store';
 import { presentFailure } from '../../../shared/api/api-error';
 import { useStrengthSeries } from '../hooks/useWorkoutHistory';
-
-interface RestState {
-  readonly seconds: number;
-  // Counts every started rest, so each one mounts a fresh timer and a refetch of the log never restarts it.
-  readonly run: number;
-}
 
 export function WorkoutScreen() {
   const { logId } = useLocalSearchParams<{ logId: string }>();
@@ -60,37 +53,71 @@ interface WorkoutBodyProps {
   readonly today: LocalDate;
 }
 
+interface UndoState {
+  readonly exercise: Exercise;
+  readonly values: readonly SetValues[];
+  // Counts every recording, so each one mounts a fresh countdown.
+  readonly run: number;
+}
+
+type Step = 'exercises' | 'confirmLeft' | 'report';
+
 function WorkoutBody({ view, writable, today }: WorkoutBodyProps) {
   const { log } = view;
-  const [rest, setRest] = useState<RestState | null>(null);
-  const [reporting, setReporting] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [undo, setUndo] = useState<UndoState | null>(null);
+  const [step, setStep] = useState<Step>('exercises');
+  const record = useRecordExercise(log.id);
+  const undoRecord = useRecordExercise(log.id);
   const complete = useCompleteWorkout(log.id);
   // NOT_FOUND on a fact means the link closed (a coach's workout) or the health consent was withdrawn (FR-WORK-110).
   const linkLost = view.failure === 'NOT_FOUND';
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  // The summary appears at the top while the client is at the report, below the last exercise.
-  const showSummary = () => scroll.current?.scrollTo({ y: 0 });
+  // The report and the summary take the top of the screen, while the client is at its bottom.
+  const toTop = () => scroll.current?.scrollTo({ y: 0 });
   // A record badge is shown only from the server's strength series; while it loads or fails, no badge is shown.
   const strength = useStrengthSeries(recordsRange(today));
   const strengthExercises = strength.data?.exercises ?? [];
   const editable = writable && !linkLost;
-  const { done, planned } = workoutProgress(log);
+  const { exercises } = log.workout;
+  const planned = exercises.length;
+  const done = doneExercises(log);
+  const nextKey = editable ? exercises.find((exercise) => setsOf(log, exercise.key).length === 0)?.key : undefined;
   const progressText = t('workout.progress', { done: String(done), planned: String(planned) });
+  const opened = editable ? exercises.find((exercise) => exercise.key === openKey) : undefined;
+  const reporting = editable && step === 'report';
 
-  // The rest starts only when the exercise still has a set to do and names a rest; no rest means no timer.
-  const onSaved = useCallback(
-    (exercise: Exercise, setIndex: number) => {
-      if (!exercise.restSec || !hasUnsavedSets(log, exercise, setIndex)) return;
-      const seconds = exercise.restSec;
-      setRest((current) => ({ seconds, run: (current?.run ?? 0) + 1 }));
-    },
-    [log],
-  );
-  const endRest = useCallback(() => setRest(null), []);
+  const open = (exercise: Exercise) => {
+    record.reset();
+    setUndo(null);
+    setOpenKey(exercise.key);
+  };
+  const save = (exercise: Exercise, values: readonly SetValues[]) => {
+    const logged = setsOf(log, exercise.key);
+    record.mutate(
+      { exerciseKey: exercise.key, logged, values },
+      {
+        onSuccess: () => {
+          setOpenKey(null);
+          undoRecord.reset();
+          setUndo({ exercise, values: logged, run: Date.now() });
+        },
+      },
+    );
+  };
+  const endUndo = useCallback(() => setUndo(null), []);
+  const takeBack = ({ exercise, values }: UndoState) =>
+    undoRecord.mutate({ exerciseKey: exercise.key, logged: setsOf(log, exercise.key), values }, { onSuccess: endUndo });
+
+  const report = () => {
+    setUndo(null);
+    setStep('report');
+    toTop();
+  };
 
   return (
-    <Screen>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+    <Screen style={styles.screen}>
+      <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <ScreenHeader
             title={log.workout.title}
@@ -115,63 +142,79 @@ function WorkoutBody({ view, writable, today }: WorkoutBodyProps) {
           </Text>
         ) : null}
         {view.completionUnsent ? <Text tone="muted">{t('workout.completedUnsent')}</Text> : null}
-        {editable && rest !== null ? <RestTimer key={rest.run} seconds={rest.seconds} onDone={endRest} /> : null}
         {log.status === 'completed' ? <WorkoutSummary log={log} /> : null}
-        {log.workout.exercises.map((exercise) => {
-          const record = recordOf(strengthExercises, exercise.name);
-          return (
-            <Card key={exercise.key}>
-              <View style={styles.nameRow}>
-                <Text variant="heading">{exercise.name}</Text>
-                {record === undefined ? null : (
-                  <Text variant="caption" tone="muted">
-                    {t('records.badge', { kg: formatNumber(record.oneRepMaxKg) })}
-                  </Text>
-                )}
-              </View>
-              {exercise.note === null ? null : (
-                <Text variant="caption" tone="muted">
-                  {exercise.note}
-                </Text>
-              )}
-              <PreviousSets
+        {reporting ? (
+          <>
+            <ReportForm
+              forCoach={log.linkId !== null}
+              submitting={complete.isPending}
+              onSubmit={(body) => complete.mutate(body, { onSuccess: toTop })}
+            />
+            {complete.isError ? <ApiErrorBanner error={complete.error} /> : null}
+            <Button label={t('workout.backToExercises')} variant="ghost" disabled={complete.isPending} onPress={() => setStep('exercises')} />
+          </>
+        ) : (
+          exercises.map((exercise) => {
+            const sets = setsOf(log, exercise.key);
+            return (
+              <ExerciseLogCard
+                key={exercise.key}
                 exercise={exercise}
-                previous={log.previous.find((past) => past.exerciseKey === exercise.key)}
-                hint={log.status === 'in_progress'}
+                sets={sets}
+                statuses={sets.flatMap((set) => view.setStatus.get(slotKey(set)) ?? [])}
+                previous={previousOf(log, exercise)}
+                recordKg={recordOf(strengthExercises, exercise.name)?.oneRepMaxKg}
+                isNext={exercise.key === nextKey}
+                inProgress={log.status === 'in_progress'}
+                editable={editable}
+                logStopped={view.failure !== null}
+                onOpen={() => open(exercise)}
               />
-              <SetRowHeader />
-              {Array.from({ length: exercise.sets }, (_, index) => index + 1).map((setIndex) => (
-                <View key={setIndex} style={styles.divided}>
-                  <SetRow
-                    logId={log.id}
-                    exercise={exercise}
-                    setIndex={setIndex}
-                    logged={log.sets.find((set) => set.exerciseKey === exercise.key && set.setIndex === setIndex)}
-                    status={view.setStatus.get(slotKey({ exerciseKey: exercise.key, setIndex }))}
-                    startWeightKg={suggestedWeight(exercise, setIndex, log.sets)}
-                    editable={editable}
-                    onSaved={onSaved}
-                  />
-                </View>
-              ))}
-            </Card>
-          );
-        })}
-        {complete.isError ? <ApiErrorBanner error={complete.error} /> : null}
-        {editable && !reporting ? (
-          <Button label={finishLabel(done, planned)} disabled={done === 0} onPress={() => setReporting(true)} />
-        ) : null}
-        {editable && reporting ? (
-          <ReportForm
-            forCoach={log.linkId !== null}
-            submitting={complete.isPending}
-            onSubmit={(report) => complete.mutate(report, { onSuccess: showSummary })}
-          />
-        ) : null}
+            );
+          })
+        )}
       </ScrollView>
+      {editable && !reporting ? (
+        <View style={styles.footer}>
+          {undoRecord.isError ? <ApiErrorBanner error={undoRecord.error} /> : null}
+          {undo === null ? null : (
+            <UndoBar
+              key={undo.run}
+              name={undo.exercise.name}
+              undoing={undoRecord.isPending}
+              onUndo={() => takeBack(undo)}
+              onExpire={endUndo}
+            />
+          )}
+          <Button
+            label={finishLabel(done, planned)}
+            variant={done === planned ? 'primary' : 'secondary'}
+            disabled={done === 0}
+            onPress={() => (done < planned ? setStep('confirmLeft') : report())}
+          />
+        </View>
+      ) : null}
+      {opened === undefined ? null : (
+        <ExerciseLogSheet
+          key={opened.key}
+          exercise={opened}
+          initial={startValues(opened, setsOf(log, opened.key), previousOf(log, opened))}
+          saving={record.isPending}
+          error={record.error}
+          onSave={(values) => save(opened, values)}
+          onClose={() => setOpenKey(null)}
+        />
+      )}
+      <Sheet visible={editable && step === 'confirmLeft'} title={t('workout.leftTitle')} onClose={() => setStep('exercises')}>
+        <Text tone="muted">{t('workout.leftBody', { count: String(planned - done) })}</Text>
+        <Button label={t('workout.leftFinish')} onPress={report} />
+        <Button label={t('workout.leftContinue')} variant="ghost" onPress={() => setStep('exercises')} />
+      </Sheet>
     </Screen>
   );
 }
+
+const previousOf = (log: WorkoutLog, exercise: Exercise) => log.previous.find((past) => past.exerciseKey === exercise.key);
 
 const finishLabel = (done: number, planned: number): string => {
   if (done === 0) return t('workout.finishEmpty');
@@ -181,6 +224,8 @@ const finishLabel = (done: number, planned: number): string => {
 const styles = StyleSheet.create({
   content: { gap: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.xs },
-  nameRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-  divided: { borderTopWidth: borders.hairline, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  // Bound to the screen height, so a long workout scrolls above the footer instead of pushing it off the screen.
+  screen: { flex: 1 },
+  scroll: { flex: 1 },
+  footer: { gap: spacing.sm },
 });

@@ -282,6 +282,24 @@ describe('workout logs', () => {
       expect(await prisma().setLog.count()).toBe(0);
     });
 
+    it('deletes a set the next day with the time of the deletion, and refuses a deletion made on another day', async () => {
+      const s = await setup();
+      const { log, exerciseKey } = await startedLog(s);
+      const setId = randomUUID();
+      await putSet(s.client, log.id, setId, set(exerciseKey, 1)).expect(200);
+      const deletedAt = at();
+      const remove = (query: object) =>
+        api().delete(`${LOGS_PATH}/${log.id}/sets/${setId}`).query(query).set('Authorization', s.client.auth);
+      clockOffsetMs = DAY_MS;
+
+      await remove({}).expect(409).expect(expectCode('INVALID_TRANSITION'));
+      await remove({ deletedAt: 'yesterday' }).expect(400);
+      await remove({ deletedAt }).expect(204);
+      // Sent again after a lost answer: the set is already gone.
+      await remove({ deletedAt }).expect(404);
+      expect(await prisma().setLog.count()).toBe(0);
+    });
+
     it('takes the workout from the plan version the client trained on, and only from the plan of the entry', async () => {
       const s = await setup();
       await putPlan(s.coach, s.client, 1, planWith(s.workoutKey, 'Pull'));

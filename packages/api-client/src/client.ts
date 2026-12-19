@@ -57,6 +57,7 @@ import {
   PutNutritionTargetRequestSchema,
   PutPlanRequestSchema,
   PutSetLogRequestSchema,
+  DeleteSetLogQuerySchema,
   RedeemInviteRequestSchema,
   SetLogSchema,
   StartWorkoutLogRequestSchema,
@@ -547,8 +548,14 @@ export const createApiClient = (options: ApiClientOptions) => {
             body: parseRequest(PutSetLogRequestSchema, body),
           }),
         ),
-      deleteSet: async (logId: string, setId: string): Promise<void> => {
-        await send({ method: 'DELETE', path: workoutLogSetPath(idOf(logId), idOf(setId)), auth: AUTHENTICATED });
+      deleteSet: async (logId: string, setId: string, query: z.input<typeof DeleteSetLogQuerySchema> = {}): Promise<void> => {
+        const { deletedAt } = parseRequest(DeleteSetLogQuerySchema, query);
+        await send({
+          method: 'DELETE',
+          path: workoutLogSetPath(idOf(logId), idOf(setId)),
+          auth: AUTHENTICATED,
+          query: new URLSearchParams(deletedAt === undefined ? {} : { deletedAt }),
+        });
       },
       getNutrition: async (range: z.input<typeof CalendarRangeQuerySchema>) =>
         parseResponse(

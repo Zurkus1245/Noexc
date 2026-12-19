@@ -74,8 +74,8 @@ Dependency direction: apps → packages; packages never import apps; `domain` im
 - Pagination: cursor `{items, nextCursor}`, limit default 20, max 100. Calendar: `from/to` range.
 - Mutations: client-generated UUIDs; `Idempotency-Key` on non-safe POSTs (24h).
 - Time: timestamps UTC ISO-8601; workout date `YYYY-MM-DD` in user TZ; TZ stored on user.
-- No realtime in MVP: refetch on focus/pull + push. Offline writes: only the client's own workout facts (start, sets,
-  completion) through the outbox of ADR 0016 (T2, built on mobile 2026-12-15). Everything else
+- No realtime in MVP: refetch on focus/pull + push. Offline writes: only the client's own workout facts (start, sets and their
+  deletion, completion) through the outbox of ADR 0016 (T2, built on mobile 2026-12-15). Everything else
   offline = explicit error. Never fake "saved": saved means a server 2xx.
 - Mobile never talks to DB/storage directly except via presigned URLs issued by API.
 
@@ -143,7 +143,7 @@ Rules above stay binding; this section says what exists.
   daily `pnpm cleanup` (ADR 0024: expired service rows, unfinished workouts completed at their last set; needs a scheduler on the host);
   `DATA_HASH_SECRET` keys the stored hash of invite codes and idempotency request bodies. Low-kcal warning off until `NUTRITION_MIN_KCAL` is approved and set.
   Prisma + Postgres 17, 23 migrations. Tests: Vitest unit + supertest e2e on real Postgres (Docker Compose / CI service).
-- Mobile: Expo Router feature screens on TanStack Query; client workout screen (sets, local rest timer, report, last time and a +2.5 kg double-progression hint),
+- Mobile: Expo Router feature screens on TanStack Query; client workout screen (a whole exercise recorded on scroll wheels, all sets alike or set by set, 5 s undo and later corrections, no rest timer; report, last time and a +2.5 kg double-progression hint),
   coach plan-vs-fact screen, weekly adherence and client progress (strength, records, history); client Nutrition (meals; own macros without a coach) and Progress (weight, strength, records, history) tabs;
   local workout reminders one hour before (ADR 0018: `expo-notifications`, local only, no push token; not yet run on a device);
   client survey onboarding (any training time, 5-minute steps or typed; changed in the profile; coach sees it, on their own clock too); own week without a coach (program templates from `packages/domain`, workout builder with typed numbers and typed or library exercises, move and
@@ -155,7 +155,7 @@ Rules above stay binding; this section says what exists.
   loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015);
   a client opens Today, the program and the calendar without network from an encrypted SQLite cache (ADR 0016 T1:
   `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`);
-  a client records a whole workout without network: start, sets and completion are kept on the phone and sent in order (ADR 0016 T2: outbox in
+  a client records a whole workout without network: start, sets, corrections (a set can be deleted, amendment 2026-12-19) and completion are kept on the phone and sent in order (ADR 0016 T2: outbox in
   `shared/offline`, sender `OutboxSender`; "Not sent" / "Not saved" with Delete; warning on sign-out; not yet run on a device).
 - Admin page `apps/admin` (ADR 0020): Vite + React static page, `noindex`; metrics (beta metrics of ADR 0021), coach applications, users with the support card and blocking. No CI workflow or hosting yet. Cases register (ADR 0022), security tab (ADR 0023). Business alerts (new applications, overdue cases) wait for `apps/worker`.
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.

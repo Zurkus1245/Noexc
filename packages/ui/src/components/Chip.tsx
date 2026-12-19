@@ -4,15 +4,18 @@ import { Text } from './Text';
 
 export interface ChipProps {
   readonly label: string;
+  // For a label that is only a sign or an abbreviation.
+  readonly accessibilityLabel?: string;
   readonly selected?: boolean;
   readonly onPress: () => void;
 }
 
 // A small pill choice (prototype "chip"): RPE values, filters, lift picker, rest adjustments.
-export function Chip({ label, selected = false, onPress }: ChipProps) {
+export function Chip({ label, accessibilityLabel = label, selected = false, onPress }: ChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.base, selected ? styles.selected : styles.idle, pressed && styles.pressed]}

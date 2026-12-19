@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, 
 import {
   CompleteWorkoutLogRequestSchema,
   type CompleteWorkoutLogRequest,
+  DeleteSetLogQuerySchema,
+  type DeleteSetLogQuery,
   PutSetLogRequestSchema,
   type PutSetLogRequest,
   type SetLog,
@@ -68,8 +70,9 @@ export class ClientWorkoutLogsController {
     @CurrentUser() user: User,
     @Param('logId', UUID_PIPE) logId: string,
     @Param('setId', UUID_PIPE) setId: string,
+    @Query(new ZodValidationPipe(DeleteSetLogQuerySchema)) query: DeleteSetLogQuery,
   ): Promise<void> {
-    await this.logs.deleteSet(user, logId, setId);
+    await this.logs.deleteSet(user, logId, setId, query);
   }
 
   @Post(':logId/complete')

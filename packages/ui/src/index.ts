@@ -39,7 +39,7 @@ export { Kpi, type KpiProps } from './components/Kpi';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './components/Segmented';
 export { Sheet, type SheetProps } from './components/Sheet';
 export { Toggle, type ToggleProps } from './components/Toggle';
-export { CheckButton, type CheckButtonProps } from './components/CheckButton';
+export { Wheel, type WheelProps } from './components/Wheel';
 export { Chip, type ChipProps } from './components/Chip';
 export { ProgBar, type ProgBarProps } from './components/ProgBar';
 export { LineChart, type ChartPoint, type LineChartProps } from './components/LineChart';

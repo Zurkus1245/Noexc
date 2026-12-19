@@ -1,5 +1,7 @@
 import { ApiError, type ApiClient } from '@noexcuse/api-client';
+import type { SetLog, WorkoutLog } from '@noexcuse/contracts';
 import type { QueryClient } from '@tanstack/react-query';
+import { isNotFoundError } from '../../../shared/api/api-error';
 import { eraseOfflineData } from '../../../shared/offline/connection';
 import {
   calendarQueryKey,
@@ -28,6 +30,13 @@ const outcomeOf = (entry: OutboxEntry, error: unknown): Outcome => {
   return startedElsewhere === undefined ? { failure: error.code } : { movedTo: startedElsewhere };
 };
 
+// The answered write goes into the loaded log at once: without it the screen would show the old sets until the refetch.
+const showSets = (queryClient: QueryClient, logId: string, change: (sets: readonly SetLog[]) => SetLog[]): void => {
+  const queryKey = workoutLogQueryKey(logId);
+  queryClient.setQueryData<WorkoutLog>(queryKey, (log) => (log === undefined ? undefined : { ...log, sets: change(log.sets) }));
+  void queryClient.invalidateQueries({ queryKey });
+};
+
 const send = async (api: ApiClient, queryClient: QueryClient, { operation }: OutboxEntry): Promise<void> => {
   if (operation.kind === 'start') {
     const log = await api.client.startWorkoutLog(operation.body, { idempotencyKey: operation.idempotencyKey });
@@ -36,8 +45,16 @@ const send = async (api: ApiClient, queryClient: QueryClient, { operation }: Out
     return;
   }
   if (operation.kind === 'set') {
-    await api.client.putSet(operation.logId, operation.setId, operation.body);
-    void queryClient.invalidateQueries({ queryKey: workoutLogQueryKey(operation.logId) });
+    const saved = await api.client.putSet(operation.logId, operation.setId, operation.body);
+    showSets(queryClient, operation.logId, (sets) => [...sets.filter((set) => set.id !== saved.id), saved]);
+    return;
+  }
+  if (operation.kind === 'deleteSet') {
+    // 404: an earlier try reached the server, or the set never did; either way it is not there (amendment 2026-12-19).
+    await api.client.deleteSet(operation.logId, operation.setId, { deletedAt: operation.deletedAt }).catch((error: unknown) => {
+      if (!isNotFoundError(error)) throw error;
+    });
+    showSets(queryClient, operation.logId, (sets) => sets.filter((set) => set.id !== operation.setId));
     return;
   }
   const log = await api.client.completeWorkoutLog(operation.logId, operation.body, { idempotencyKey: operation.idempotencyKey });

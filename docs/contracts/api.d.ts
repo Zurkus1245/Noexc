@@ -2313,6 +2313,10 @@ export declare const PutSetLogRequestSchema: z.ZodObject<{
     weightKg: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strip>;
 export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
+export declare const DeleteSetLogQuerySchema: z.ZodObject<{
+    deletedAt: z.ZodOptional<z.ZodISODateTime>;
+}, z.core.$strip>;
+export type DeleteSetLogQuery = z.infer<typeof DeleteSetLogQuerySchema>;
 export declare const SetLogSchema: z.ZodObject<{
     id: z.ZodUUID;
     loggedAt: z.ZodISODateTime;

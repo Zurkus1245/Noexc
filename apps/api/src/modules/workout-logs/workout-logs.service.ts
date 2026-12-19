@@ -3,6 +3,7 @@ import {
   HISTORY_MAX_RANGE_DAYS,
   type AccountExport,
   type CompleteWorkoutLogRequest,
+  type DeleteSetLogQuery,
   type PutSetLogRequest,
   type RecordedStart,
   type SetLog,
@@ -83,8 +84,8 @@ export class WorkoutLogsService {
     }
   }
 
-  async deleteSet(client: User, logId: string, setId: string): Promise<void> {
-    await this.writeOpenLog(client, logId, {}, async (tx, log) => {
+  async deleteSet(client: User, logId: string, setId: string, { deletedAt }: DeleteSetLogQuery): Promise<void> {
+    await this.writeOpenLog(client, logId, { reportedAt: deletedAt }, async (tx, log) => {
       if ((await this.repo.deleteSet(tx, log.id, setId)) === 0) throw notFound();
     });
   }

@@ -50,6 +50,10 @@ const setFields = {
 export const PutSetLogRequestSchema = z.object({ ...setFields, loggedAt: factTime });
 export type PutSetLogRequest = z.infer<typeof PutSetLogRequestSchema>;
 
+// A deletion made without network carries its time, like the other late facts (ADR 0016, amendment 2026-12-19).
+export const DeleteSetLogQuerySchema = z.object({ deletedAt: factTime });
+export type DeleteSetLogQuery = z.infer<typeof DeleteSetLogQuerySchema>;
+
 export const SetLogSchema = z.object({ ...setFields, id: UuidSchema, loggedAt: IsoDateTimeSchema });
 export type SetLog = z.infer<typeof SetLogSchema>;
 

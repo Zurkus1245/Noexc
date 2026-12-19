@@ -43,8 +43,7 @@ It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-l
 - Reads always go to the network first when there is one; the cache never decides access.
 
 ### 3. T2: the outbox
-- Three operations of the client: **start, set, complete** (with the report). Deleting an unsent set removes it from the outbox;
-  deleting a sent one needs network. Nothing else is ever queued.
+- Four operations of the client: **start, set, delete a set** (amendment below), **complete** (with the report). Nothing else is ever queued.
 - The operation is committed to the database before the screen shows the set as "Not sent". "Saved" appears only after a 2xx.
 - The workout on screen is the server's log (or a local one made from the cached plan) with the outbox laid over it. Totals are
   computed with `packages/domain`; records and the streak appear after the server answers.
@@ -61,6 +60,19 @@ It replaces the storage and rules proposed in `docs/requirements/32-q2-offline-l
 | 403 `PROFILE_REQUIRED` (account deleted) | Erase everything |
 | 404 | Re-read consents: without `health_data` erase, otherwise "Not saved" |
 | Other 4xx | "Not saved: reason", with Copy and Delete; the operations that depend on it stop too |
+
+#### Amendment 2026-12-19: changing an exercise already recorded
+The client records a whole exercise at once and can correct it: 5 seconds of "Undo", or the exercise opened again. Both work
+without network, so the rule "deleting a sent set needs network" is replaced.
+- A fourth operation, **delete a set**. It carries the time of the deletion; the server judges that time like any late fact
+  (section 4: `DELETE …/sets/{setId}?deletedAt=`, optional, additive in `/v1`).
+- Saving an exercise records only what differs from the screen: a changed set keeps its id, so the server replaces it; a new one
+  gets a new id; a set that is gone is deleted. Waiting writes of the same sets are taken out, in one database transaction.
+- A deletion is always queued, also for a set that looks unsent: an answer can be lost after the server stored the set.
+- 404 to a deletion means the set is not there: it counts as sent. If the link ended meanwhile, the log is read again and the
+  screen shows what the server has.
+- Another refusal of a set or a deletion stops only itself and is shown as "Not saved" with Delete, as before. The exercise
+  opens again after that. Undo is the same correction back to the earlier values, not a delayed sending.
 
 ### 4. Server: late facts (additive in `/v1`)
 Requests without the new fields behave as today.

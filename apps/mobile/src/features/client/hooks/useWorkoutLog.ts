@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ApiClient } from '@noexcuse/api-client';
 import { randomUUID } from 'expo-crypto';
-import type { CalendarEntry, CompleteWorkoutLogRequest, Plan, PutSetLogRequest, WorkoutLog } from '@noexcuse/contracts';
+import type { CalendarEntry, CompleteWorkoutLogRequest, Plan, WorkoutLog } from '@noexcuse/contracts';
 import { summarizeLog } from '@noexcuse/domain';
 import { useApi } from '../../../shared/api/api-context';
-import { addOperation, removeEntries, useOutbox, WorkoutNotStoredError } from '../../../shared/offline/outbox-store';
+import { addOperation, recordOperations, removeEntries, useOutbox, WorkoutNotStoredError } from '../../../shared/offline/outbox-store';
 import { meQuery } from '../../account/api/me';
 import { plansQuery, workoutLogQuery } from '../api/client-api';
+import { exerciseOperations, type ExerciseChange } from '../outbox/exercise-operations';
 import { workoutView } from '../outbox/workout-view';
 
 // The workout on screen: the server's log with the facts of the outbox laid over it (ADR 0016 §3). While only the
@@ -82,11 +83,16 @@ export const useStartWorkout = () => {
   });
 };
 
-export const usePutSet = (logId: string) => {
+// Records a whole exercise: the first time, a correction, or the undo of either (values back to what was there before).
+export const useRecordExercise = (logId: string) => {
   const recorder = useRecorder();
   return useMutation({
-    mutationFn: async ({ setId, body }: { readonly setId: string; readonly body: PutSetLogRequest }) =>
-      addOperation(await recorder.userId(), { kind: 'set', logId, setId, body: { ...body, loggedAt: new Date().toISOString() } }),
+    mutationFn: async (change: Pick<ExerciseChange, 'exerciseKey' | 'logged' | 'values'>) => {
+      const userId = await recorder.userId();
+      const { entries } = useOutbox.getState();
+      const { operations, replaced } = exerciseOperations({ ...change, logId, entries, at: new Date().toISOString(), newId: randomUUID });
+      if (operations.length > 0) await recordOperations(userId, operations, replaced);
+    },
   });
 };
 
@@ -103,5 +109,5 @@ export const useCompleteWorkout = (logId: string) => {
   });
 };
 
-// Deleting a fact the server never got removes it from the outbox (ADR 0016 §3); a sent one needs network.
+// The client's answer to a refusal: the fact the server did not take leaves the outbox (ADR 0016 §3).
 export const useDiscardUnsent = () => useMutation({ mutationFn: (seqs: readonly number[]) => removeEntries(seqs) });
