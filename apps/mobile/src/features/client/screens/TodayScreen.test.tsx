@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useOutbox } from '../../../shared/offline/outbox-store';
 import { CLIENT_ID, USER_ID, renderWithApi, signInTestSession, stubFetch, type RecordedRequest } from '../../../shared/test/api-harness';
 import { TodayScreen } from './TodayScreen';
 
@@ -95,6 +96,7 @@ describe('client TodayScreen', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'setInterval', 'clearInterval'] });
     signInTestSession();
+    useOutbox.setState({ entries: [], loaded: true, movedLogs: {} });
     mockPush.mockClear();
   });
 
@@ -126,31 +128,11 @@ describe('client TodayScreen', () => {
   });
 
   it('previews the first three exercises of the chosen day and starts the workout from the card', async () => {
-    const requests = stubFetch((request) => {
-      if (request.method === 'POST' && request.path === '/v1/client/workout-logs') {
-        const log = {
-          id: (request.body as { id: string }).id,
-          linkId: USER_ID,
-          clientId: CLIENT_ID,
-          calendarEntryId: ENTRY_ID,
-          date: TODAY,
-          workoutKey: WORKOUT_KEY,
-          planVersion: 1,
-          blockTitle: 'Strength block',
-          workout: todayWorkout.workout,
-          status: 'in_progress',
-          sets: [],
-          report: null,
-          summary: { totalSets: 0, plannedSets: 12, volumeKg: 0 },
-          startedAt: NOW.toISOString(),
-          completedAt: null,
-          planChangedSince: false,
-          records: [],
-        };
-        return { status: 201, body: log };
-      }
-      return handler([todayWorkout])(request);
-    });
+    stubFetch((request) =>
+      request.path === '/v1/client/plans'
+        ? { body: { items: [{ linkId: USER_ID, clientId: CLIENT_ID, version: 1, content: { blocks: [] }, updatedAt: NOW.toISOString() }] } }
+        : handler([todayWorkout])(request),
+    );
     await renderWithApi(<TodayScreen />);
 
     expect(await screen.findByText('Leg day')).toBeTruthy();
@@ -162,7 +144,7 @@ describe('client TodayScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/workout/${mockLogId}`));
-    expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({ id: mockLogId, calendarEntryId: ENTRY_ID });
+    expect(useOutbox.getState().entries[0]?.operation).toMatchObject({ kind: 'start', body: { id: mockLogId, calendarEntryId: ENTRY_ID } });
   });
 
   it('logs today\x27s weight from a sheet that keeps the other measurements of the day', async () => {

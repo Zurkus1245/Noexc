@@ -12,6 +12,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('../../../shared/offline/read-cache', () => ({
   eraseReadCache: jest.fn(async () => undefined),
   restoreReadCache: jest.fn(async () => undefined),
+  forgetCachedReads: jest.fn(async () => undefined),
 }));
 
 const SIGN_OUT_PATH = '/v1/auth/session/sign-out';

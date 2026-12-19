@@ -1,4 +1,5 @@
 import { ApiError, type ApiErrorCode } from '@noexcuse/api-client';
+import { OutboxFullError, WorkoutNotStoredError } from '../offline/outbox-store';
 import type { MessageKey } from '../i18n';
 
 // Exhaustive over every code the client can produce; the UI shows these keys, never server detail text.
@@ -48,9 +49,15 @@ export interface ErrorPresentation {
 }
 
 export const presentError = (error: unknown): ErrorPresentation => {
+  if (error instanceof OutboxFullError) return { messageKey: 'workout.outboxFull', retryable: false };
+  if (error instanceof WorkoutNotStoredError) return { messageKey: 'workout.startNeedsNetwork', retryable: true };
   if (!(error instanceof ApiError)) return { messageKey: 'error.INTERNAL', retryable: false };
   return { messageKey: MESSAGE_KEY_BY_CODE[error.code], retryable: RETRYABLE_CODES.has(error.code) };
 };
+
+// The message of an error code the outbox stored with a refused fact.
+export const presentFailure = (code: string): MessageKey =>
+  code in MESSAGE_KEY_BY_CODE ? MESSAGE_KEY_BY_CODE[code as ApiErrorCode] : 'error.INTERNAL';
 
 // No usable answer from the server: no network, a timeout, a failing server, or a proxy page instead of the API.
 const TRANSIENT_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>(['NETWORK_ERROR', 'INTERNAL', 'INVALID_RESPONSE']);

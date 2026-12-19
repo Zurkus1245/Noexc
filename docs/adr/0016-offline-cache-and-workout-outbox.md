@@ -1,6 +1,7 @@
 # 0016 Offline read cache (T1) and workout outbox (T2)
 
 Status: accepted (founder approval, 2026-12-04), including `expo-sqlite` and D1 = 72 h. D2 (lawyer) is open and blocks release.
+Built: T1 (2026-12-07); T2 on mobile 2026-12-15 (`shared/offline/outbox-store.ts`, `features/client/outbox`, sign-out warning). Not built yet: clock correction by the `Date` header, re-reading consents after a 404; neither T1 nor T2 has run on a device (O8).
 Implemented: T1 (sections 1, 2 and the cache column of 6) and the server side of sections 4 and 5. Not yet: the outbox (3) and
 what the phone does with the answers.
 Offline recording itself was approved in ADR 0015 (CLAUDE.md §6); this ADR says how.

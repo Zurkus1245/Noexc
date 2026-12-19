@@ -5,9 +5,9 @@ import { Button, CheckButton, Stepper, Text, spacing } from '@noexcuse/ui';
 import type { Exercise, SetLog } from '@noexcuse/contracts';
 import { EXERCISE_STEPS, formatStepValue } from '../../../shared/forms/exercise-steps';
 import { t } from '../../../shared/i18n';
-import { isVersionConflictError, presentError } from '../../../shared/api/api-error';
-import { isSetRefused } from '../lib/set-errors';
-import { usePutSet } from '../hooks/useWorkoutLog';
+import { presentError, presentFailure } from '../../../shared/api/api-error';
+import { useDiscardUnsent, usePutSet } from '../hooks/useWorkoutLog';
+import type { SetStatus } from '../outbox/workout-view';
 import { REPS_STEP, WEIGHT_STEP_KG, initialSetValues, stepReps, stepWeight, toSetBody, type SetValues } from '../lib/set-form';
 
 // Column header of the set grid: index | weight | reps | check. Same widths as SetRow.
@@ -33,35 +33,34 @@ interface SetRowProps {
   readonly exercise: Exercise;
   readonly setIndex: number;
   readonly logged: SetLog | undefined;
+  // undefined: not recorded; otherwise saved by the server or waiting in the outbox (ADR 0016).
+  readonly status: SetStatus | undefined;
   // Where the weight starts until the client changes it (suggestedWeight): it follows the sets logged above.
   readonly startWeightKg: number | null;
   readonly editable: boolean;
   readonly onSaved: (exercise: Exercise, setIndex: number) => void;
-  readonly onLinkLost: (error: unknown) => void;
 }
 
-// One planned set. The set id is fixed for the row, so a retry resends the same id and the server replaces, never
-// duplicates. The check is one-way: once the server has the set it stays checked and ignores presses.
-export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, editable, onSaved, onLinkLost }: SetRowProps) {
+// One planned set. The set id is fixed for the row, so a resend carries the same id and the server replaces, never
+// duplicates. The check is one-way: a recorded set (sent or waiting in the outbox) stays checked; a refused one is deleted
+// by the client, which frees the row again.
+export function SetRow({ logId, exercise, setIndex, logged, status, startWeightKg, editable, onSaved }: SetRowProps) {
   const setId = useRef(logged?.id ?? randomUUID()).current;
   const save = usePutSet(logId);
+  const discard = useDiscardUnsent();
   const [changed, setChanged] = useState<SetValues | null>(null);
-  const refused = save.isError && isSetRefused(save.error);
-  // After a refusal the server's set is the truth, not what was typed here.
-  const values = (refused && logged !== undefined ? null : changed) ?? initialSetValues(exercise, logged, startWeightKg);
-  const checked = logged !== undefined || save.isSuccess;
+  // Once the server holds the set (this one, or one from another device), its values are the truth, not what was typed.
+  const values = (status?.state === 'saved' ? null : changed) ?? initialSetValues(exercise, logged, startWeightKg);
+  const checked = status !== undefined;
   const locked = !editable || checked || save.isPending;
+  const failure = status?.state === 'unsent' ? status.failure : null;
 
   const submit = () => {
-    // Keep what was sent on screen: the suggestion may move on while the request runs.
     setChanged(values);
-    save.mutate(
-      { setId, body: toSetBody(exercise, setIndex, values) },
-      { onSuccess: () => onSaved(exercise, setIndex), onError: onLinkLost },
-    );
+    save.mutate({ setId, body: toSetBody(exercise, setIndex, values) }, { onSuccess: () => onSaved(exercise, setIndex) });
   };
 
-  const status = save.isPending ? t('workout.saving') : save.isError ? errorText(save.error) : null;
+  const statusText = save.isError ? t(presentError(save.error).messageKey) : statusLabel(status);
 
   return (
     <View style={styles.wrap}>
@@ -95,19 +94,23 @@ export function SetRow({ logId, exercise, setIndex, logged, startWeightKg, edita
           <CheckButton checked={checked} busy={save.isPending} label={t('workout.setDone')} onPress={submit} />
         </View>
       </View>
-      {status === null ? null : (
-        <Text variant="caption" tone={save.isError ? 'danger' : 'muted'} accessibilityLiveRegion="polite">
-          {status}
+      {statusText === null ? null : (
+        <Text variant="caption" tone={save.isError || failure !== null ? 'danger' : 'muted'} accessibilityLiveRegion="polite">
+          {statusText}
         </Text>
       )}
-      {save.isError && !refused && editable ? <Button label={t('common.retry')} variant="danger" onPress={submit} /> : null}
+      {failure !== null && status?.state === 'unsent' ? (
+        <Button label={t('workout.discard')} variant="danger" loading={discard.isPending} onPress={() => discard.mutate([status.seq])} />
+      ) : null}
     </View>
   );
 }
 
-const errorText = (error: unknown): string => {
-  if (isVersionConflictError(error)) return t('workout.loggedElsewhere');
-  return t(isSetRefused(error) ? presentError(error).messageKey : 'workout.notSent');
+// "Saved" needs no label (the check says it); an outbox set is "Not sent" until the server answers (ADR 0016 §3).
+const statusLabel = (status: SetStatus | undefined): string | null => {
+  if (status === undefined || status.state === 'saved') return null;
+  if (status.failure === null) return t('workout.notSent');
+  return status.failure === 'VERSION_CONFLICT' ? t('workout.loggedElsewhere') : `${t('workout.notSaved')}: ${t(presentFailure(status.failure))}`;
 };
 
 const INDEX_WIDTH = 28;

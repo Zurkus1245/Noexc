@@ -6,7 +6,11 @@ export interface OfflineDatabase {
 }
 
 // Forward only: a released entry never changes, a new version is a new entry.
-const MIGRATIONS = [`CREATE TABLE cached_query (hash TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL);`];
+const MIGRATIONS = [
+  `CREATE TABLE cached_query (hash TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL);`,
+  // ADR 0016 §3: the workout facts recorded on this phone, in the order they are sent.
+  `CREATE TABLE outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, operation TEXT NOT NULL, failure TEXT);`,
+];
 
 export const migrate = async (database: OfflineDatabase): Promise<void> => {
   const [row] = await database.all<{ user_version: number }>('PRAGMA user_version');

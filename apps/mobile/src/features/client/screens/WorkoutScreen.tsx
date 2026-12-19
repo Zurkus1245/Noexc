@@ -1,9 +1,8 @@
-import { ApiError } from '@noexcuse/api-client';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, ErrorBanner, Meter, Screen, ScreenHeader, Text, borders, colors, spacing } from '@noexcuse/ui';
-import type { Exercise, LocalDate, WorkoutLog } from '@noexcuse/contracts';
+import type { Exercise, LocalDate } from '@noexcuse/contracts';
 import { todayInTimeZone } from '@noexcuse/domain';
 import { blockingError } from '../../../shared/api/api-error';
 import { ApiErrorBanner } from '../../../shared/components/ApiErrorBanner';
@@ -19,7 +18,10 @@ import { recordOf, recordsRange } from '../../../shared/progress/strength';
 import { PreviousSets } from '../components/PreviousSets';
 import { suggestedWeight } from '../lib/set-form';
 import { hasUnsavedSets, workoutProgress } from '../lib/workout-progress';
-import { useCompleteWorkout, useUnsentSets, useWorkoutLog } from '../hooks/useWorkoutLog';
+import { useCompleteWorkout, useWorkoutLog } from '../hooks/useWorkoutLog';
+import { slotKey, type WorkoutView } from '../outbox/workout-view';
+import { useOutbox } from '../../../shared/offline/outbox-store';
+import { presentFailure } from '../../../shared/api/api-error';
 import { useStrengthSeries } from '../hooks/useWorkoutHistory';
 
 interface RestState {
@@ -31,36 +33,40 @@ interface RestState {
 export function WorkoutScreen() {
   const { logId } = useLocalSearchParams<{ logId: string }>();
   const me = useMe(true);
-  const log = useWorkoutLog(logId);
+  const { query, view } = useWorkoutLog(logId);
+  // Started on another device as well: the facts recorded here went into that log (ADR 0016 §5).
+  const movedTo = useOutbox((state) => state.movedLogs[logId]);
+  if (movedTo !== undefined) return <Redirect href={`/workout/${movedTo}`} />;
 
-  const failed = blockingError(me) ?? blockingError(log);
+  const failed = blockingError(me) ?? (view === null ? blockingError(query) : null);
   if (failed !== null) {
     return (
       <Screen>
-        <ApiErrorBanner error={failed} onRetry={() => void Promise.all([me.refetch(), log.refetch()])} />
+        <ApiErrorBanner error={failed} onRetry={() => void Promise.all([me.refetch(), query.refetch()])} />
       </Screen>
     );
   }
-  if (me.data === undefined || log.data === undefined) return <LoadingView />;
+  if (me.data === undefined || view === null) return <LoadingView />;
 
   // A past day is read-only (FR-CAL-108); the server refuses writes to it as well.
   const today = todayInTimeZone(me.data.timezone, new Date());
-  const isToday = log.data.date === today;
-  return <WorkoutBody log={log.data} writable={isToday && log.data.status === 'in_progress'} today={today} />;
+  const isToday = view.log.date === today;
+  return <WorkoutBody view={view} writable={isToday && view.log.status === 'in_progress'} today={today} />;
 }
 
 interface WorkoutBodyProps {
-  readonly log: WorkoutLog;
+  readonly view: WorkoutView;
   readonly writable: boolean;
   readonly today: LocalDate;
 }
 
-function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
+function WorkoutBody({ view, writable, today }: WorkoutBodyProps) {
+  const { log } = view;
   const [rest, setRest] = useState<RestState | null>(null);
   const [reporting, setReporting] = useState(false);
-  const [linkLost, setLinkLost] = useState(false);
   const complete = useCompleteWorkout(log.id);
-  const unsent = useUnsentSets(log);
+  // NOT_FOUND on a fact means the link closed (a coach's workout) or the health consent was withdrawn (FR-WORK-110).
+  const linkLost = view.failure === 'NOT_FOUND';
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // The summary appears at the top while the client is at the report, below the last exercise.
   const showSummary = () => scroll.current?.scrollTo({ y: 0 });
@@ -70,11 +76,6 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   const editable = writable && !linkLost;
   const { done, planned } = workoutProgress(log);
   const progressText = t('workout.progress', { done: String(done), planned: String(planned) });
-
-  // NOT_FOUND on a write means the link closed (a coach's workout) or the health consent was withdrawn meanwhile (FR-WORK-110).
-  const onWriteError = useCallback((error: unknown) => {
-    if (error instanceof ApiError && error.code === 'NOT_FOUND') setLinkLost(true);
-  }, []);
 
   // The rest starts only when the exercise still has a set to do and names a rest; no rest means no timer.
   const onSaved = useCallback(
@@ -107,6 +108,13 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
           <Text tone="muted">{t('workout.planUpdated', { version: String(log.planVersion) })}</Text>
         ) : null}
         {linkLost ? <ErrorBanner message={t(log.linkId === null ? 'workout.ownUnavailable' : 'workout.linkUnavailable')} /> : null}
+        {view.failure !== null && !linkLost ? <ErrorBanner message={`${t('workout.notSaved')}: ${t(presentFailure(view.failure))}`} /> : null}
+        {view.unsentCount > 0 && view.failure === null ? (
+          <Text tone="muted" accessibilityLiveRegion="polite">
+            {t('workout.unsentFacts', { count: String(view.unsentCount) })}
+          </Text>
+        ) : null}
+        {view.completionUnsent ? <Text tone="muted">{t('workout.completedUnsent')}</Text> : null}
         {editable && rest !== null ? <RestTimer key={rest.run} seconds={rest.seconds} onDone={endRest} /> : null}
         {log.status === 'completed' ? <WorkoutSummary log={log} /> : null}
         {log.workout.exercises.map((exercise) => {
@@ -139,10 +147,10 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
                     exercise={exercise}
                     setIndex={setIndex}
                     logged={log.sets.find((set) => set.exerciseKey === exercise.key && set.setIndex === setIndex)}
+                    status={view.setStatus.get(slotKey({ exerciseKey: exercise.key, setIndex }))}
                     startWeightKg={suggestedWeight(exercise, setIndex, log.sets)}
                     editable={editable}
                     onSaved={onSaved}
-                    onLinkLost={onWriteError}
                   />
                 </View>
               ))}
@@ -150,19 +158,14 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
           );
         })}
         {complete.isError ? <ApiErrorBanner error={complete.error} /> : null}
-        {editable && unsent.failed > 0 ? <ErrorBanner message={t('workout.unsent', { count: String(unsent.failed) })} /> : null}
         {editable && !reporting ? (
-          <Button
-            label={finishLabel(done, planned, unsent.failed)}
-            disabled={done === 0 || unsent.sending}
-            onPress={() => setReporting(true)}
-          />
+          <Button label={finishLabel(done, planned)} disabled={done === 0} onPress={() => setReporting(true)} />
         ) : null}
         {editable && reporting ? (
           <ReportForm
             forCoach={log.linkId !== null}
-            submitting={complete.isPending || unsent.sending}
-            onSubmit={(report) => complete.mutate(report, { onSuccess: showSummary, onError: onWriteError })}
+            submitting={complete.isPending}
+            onSubmit={(report) => complete.mutate(report, { onSuccess: showSummary })}
           />
         ) : null}
       </ScrollView>
@@ -170,9 +173,8 @@ function WorkoutBody({ log, writable, today }: WorkoutBodyProps) {
   );
 }
 
-const finishLabel = (done: number, planned: number, failed: number): string => {
+const finishLabel = (done: number, planned: number): string => {
   if (done === 0) return t('workout.finishEmpty');
-  if (failed > 0) return t('workout.finishWithoutUnsent');
   return t('workout.finishAction', { done: String(done), planned: String(planned) });
 };
 

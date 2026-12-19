@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useOutbox } from '../../../shared/offline/outbox-store';
 import { CLIENT_ID, USER_ID, renderWithApi, signInTestSession, stubFetch, type RecordedRequest } from '../../../shared/test/api-harness';
 import { CalendarScreen } from './CalendarScreen';
 
@@ -67,28 +68,11 @@ const entry = {
 
 const LOG_ID = '66666666-6666-4666-8666-666666666666';
 
-const startedLog = (id: string) => ({
-  id,
-  linkId: USER_ID,
-  clientId: CLIENT_ID,
-  calendarEntryId: ENTRY_ID,
-  date: entry.date,
-  workoutKey: WORKOUT_KEY,
-  planVersion: 1,
-  blockTitle: BLOCK_TITLE,
-  workout: entry.workout,
-  status: 'in_progress',
-  sets: [],
-  report: null,
-  summary: { totalSets: 0, plannedSets: 3, volumeKg: 0 },
-  startedAt: '2026-11-18T12:00:00.000Z',
-  completedAt: null,
-  planChangedSince: false,
-  records: [],
-});
+const plan = { linkId: USER_ID, clientId: CLIENT_ID, version: 3, content: { blocks: [] }, updatedAt: '2026-11-10T10:00:00.000Z' };
 
 const calendarHandler = (items: unknown[]) => (request: RecordedRequest) => {
   if (request.path === '/v1/me') return { body: profile };
+  if (request.path === '/v1/client/plans') return { body: { items: [plan] } };
   return { body: { items } };
 };
 
@@ -96,6 +80,7 @@ describe('CalendarScreen', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'setInterval', 'clearInterval'] });
     signInTestSession();
+    useOutbox.setState({ entries: [], loaded: true, movedLogs: {} });
   });
 
   afterEach(() => {
@@ -113,23 +98,19 @@ describe('CalendarScreen', () => {
     expect(screen.getAllByText(NO_WORKOUT)).toHaveLength(6);
   });
 
-  it('starts today\x27s workout from its row and opens its log', async () => {
-    const requests = stubFetch((request) => {
-      if (request.method === 'POST' && request.path === '/v1/client/workout-logs') {
-        const body = request.body as { id: string };
-        return { status: 201, body: startedLog(body.id) };
-      }
-      return calendarHandler([entry])(request);
-    });
+  it('starts today\x27s workout from its row on the phone, with what the phone knew, and opens its log', async () => {
+    stubFetch(calendarHandler([entry]));
     await renderWithApi(<CalendarScreen />);
 
     await fireEvent.press(await screen.findByText(WORKOUT_TITLE));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
-    const start = requests.find((request) => request.method === 'POST');
-    expect(start?.body).toMatchObject({ calendarEntryId: ENTRY_ID });
-    expect(start?.idempotencyKey).toBeDefined();
-    expect(mockPush).toHaveBeenCalledWith(`/workout/${(start?.body as { id: string }).id}`);
+    const [recorded] = useOutbox.getState().entries;
+    expect(recorded?.operation).toMatchObject({
+      kind: 'start',
+      body: { calendarEntryId: ENTRY_ID, recorded: { linkId: USER_ID, planVersion: 3, workoutKey: WORKOUT_KEY } },
+    });
+    expect(mockPush).toHaveBeenCalledWith(`/workout/${recorded?.operation.logId}`);
   });
 
   it('opens the recorded log of a past workout instead of starting it', async () => {

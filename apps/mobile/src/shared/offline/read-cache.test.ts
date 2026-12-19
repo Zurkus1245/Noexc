@@ -145,6 +145,6 @@ describe('read cache', () => {
 
   it('migrates a database only once', async () => {
     await expect(migrate(database)).resolves.toBeUndefined();
-    expect(await database.all('PRAGMA user_version')).toEqual([expect.objectContaining({ user_version: 1 })]);
+    expect(await database.all('PRAGMA user_version')).toEqual([expect.objectContaining({ user_version: 2 })]);
   });
 });

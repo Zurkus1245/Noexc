@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({ Redirect: () => null }));
 jest.mock('../../../shared/offline/read-cache', () => ({
   eraseReadCache: jest.fn(async () => undefined),
   restoreReadCache: jest.fn(async () => undefined),
+  forgetCachedReads: jest.fn(async () => undefined),
 }));
 
 const CODE_PATH = '/v1/auth/email/code';

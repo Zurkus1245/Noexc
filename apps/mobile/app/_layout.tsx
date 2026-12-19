@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineReads } from '../src/features/offline/components/OfflineReads';
+import { OutboxSender } from '../src/features/offline/components/OutboxSender';
 import { ApiProvider } from '../src/shared/api/api-context';
 import { StaleDataBanner } from '../src/shared/components/StaleDataBanner';
 import { queryClient } from '../src/shared/query/query-client';
@@ -43,6 +44,7 @@ export default function RootLayout() {
           <ThemeProvider value={navigationTheme}>
             <StatusBar style={STATUS_BAR_STYLE} />
             <OfflineReads />
+            <OutboxSender />
             <StaleDataBanner />
             {/* Measures its own insets: under the banner the screens no longer touch the status bar. */}
             <SafeAreaProvider>

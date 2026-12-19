@@ -75,7 +75,7 @@ Dependency direction: apps → packages; packages never import apps; `domain` im
 - Mutations: client-generated UUIDs; `Idempotency-Key` on non-safe POSTs (24h).
 - Time: timestamps UTC ISO-8601; workout date `YYYY-MM-DD` in user TZ; TZ stored on user.
 - No realtime in MVP: refetch on focus/pull + push. Offline writes: only the client's own workout facts (start, sets,
-  completion) through the outbox of ADR 0016 (T2, approved 2026-12-04, not built). Everything else
+  completion) through the outbox of ADR 0016 (T2, built on mobile 2026-12-15). Everything else
   offline = explicit error. Never fake "saved": saved means a server 2xx.
 - Mobile never talks to DB/storage directly except via presigned URLs issued by API.
 
@@ -153,7 +153,9 @@ Rules above stay binding; this section says what exists.
   WeekStrip, Sheet, LineChart; liquid glass); sign-in by email code with one refresh per 401 (`EXPO_PUBLIC_AUTH_MODE=email`); developer sign-in behind a link in development builds only; browser preview for development (ADR 0012); tokens in SecureStore (memory on web); dark theme only (ADR 0007);
   loaded screens and drafts survive a lost connection, stale-data banner, explicit choice on edit conflicts (ADR 0015);
   a client opens Today, the program and the calendar without network from an encrypted SQLite cache (ADR 0016 T1:
-  `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`).
+  `shared/offline`, `offlineRead`; not yet run on a device, release waits for the lawyer, D2 in `docs/backlog.md`);
+  a client records a whole workout without network: start, sets and completion are kept on the phone and sent in order (ADR 0016 T2: outbox in
+  `shared/offline`, sender `OutboxSender`; "Not sent" / "Not saved" with Delete; warning on sign-out; not yet run on a device).
 - Admin page `apps/admin` (ADR 0020): Vite + React static page, `noindex`; metrics (beta metrics of ADR 0021), coach applications, users with the support card and blocking. No CI workflow or hosting yet. Cases register (ADR 0022), security tab (ADR 0023). Business alerts (new applications, overdue cases) wait for `apps/worker`.
 - CI: api, mobile (Android export only), contracts, security (`pnpm audit`); Dependabot.
 - Not built yet (target, do not reference as existing): `apps/worker` + pg-boss, admin CI and hosting, S3 presigned URLs,

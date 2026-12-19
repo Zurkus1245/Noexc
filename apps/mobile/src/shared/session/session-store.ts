@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { eraseReadCache, restoreReadCache } from '../offline/read-cache';
+import { loadOutbox } from '../offline/outbox-store';
+import { eraseReadCache, forgetCachedReads, restoreReadCache } from '../offline/read-cache';
 import { cancelReminders } from '../reminders/notifier';
 import { queryClient } from '../query/query-client';
 import type { StoredTokens } from './stored-tokens';
@@ -29,16 +30,18 @@ export const hydrateSession = async (): Promise<void> => {
   try {
     const tokens = await tokenStorage.read();
     // Before 'ready': the first queries take their data from the restored cache.
-    if (tokens !== null) await restoreReadCache();
+    if (tokens !== null) await Promise.all([restoreReadCache(), loadOutbox()]);
     useSession.setState({ token: tokens?.accessToken ?? null, refreshToken: tokens?.refreshToken ?? null, hydration: 'ready' });
   } catch {
     useSession.setState({ hydration: 'failed' });
   }
 };
 
-// Data of an earlier session, left if its sign-out was cut short, must not reach the next account.
+// Reads of an earlier session must not reach the next account. Unsent workout facts stay for their own account and are
+// dropped once another account is known (ADR 0016 §6).
 export const startSession = async (tokens: StoredTokens): Promise<void> => {
-  await eraseReadCache();
+  await forgetCachedReads();
+  await loadOutbox();
   await tokenStorage.write(tokens);
   useSession.setState({ token: tokens.accessToken, refreshToken: tokens.refreshToken });
 };

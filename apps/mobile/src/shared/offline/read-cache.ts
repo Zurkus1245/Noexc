@@ -1,8 +1,7 @@
 import { hashKey, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { isAccessRefused } from '../api/api-error';
-import { deleteOfflineDatabase, openOfflineDatabase } from './database';
-import type { OfflineDatabase } from './schema';
+import { eraseOfflineData, onOfflineErase, withDatabase } from './connection';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -14,25 +13,10 @@ interface CachedQuery {
 // Copy of the stored rows: queries take their first data from it synchronously, when a screen first asks.
 const rows = new Map<string, CachedQuery>();
 
-// undefined: not opened yet; null: this build cannot store anything.
-let database: OfflineDatabase | null | undefined;
-// Every database step waits for the one before, so an erase always comes after the writes it has to erase.
-let lastStep: Promise<unknown> = Promise.resolve();
-
-const enqueue = (step: () => Promise<void>): Promise<void> => {
-  const done = lastStep.then(step);
-  lastStep = done.catch(() => undefined);
-  return done;
-};
-
-const withDatabase = (work: (open: OfflineDatabase) => Promise<void>): Promise<void> =>
-  enqueue(async () => {
-    if (database === undefined) database = await openOfflineDatabase();
-    if (database !== null) await work(database);
-  });
+onOfflineErase(() => rows.clear());
 
 // The cache only adds to what the app does online: when storing fails, the app works as if there were no cache.
-const bestEffort = (done: Promise<void>): Promise<void> => done.catch(() => undefined);
+const bestEffort = (done: Promise<unknown>): Promise<void> => done.then(() => undefined, () => undefined);
 
 // Reads the rows of the last session; called before any query exists.
 export const restoreReadCache = (): Promise<void> =>
@@ -44,13 +28,13 @@ export const restoreReadCache = (): Promise<void> =>
     }),
   );
 
-// Rejects when the data could not be removed: the caller has to tell the user.
-export const eraseReadCache = (): Promise<void> => {
+// The cache and the outbox go together (ADR 0016 §6). Rejects when the data could not be removed.
+export const eraseReadCache = eraseOfflineData;
+
+// A new sign-in: the stored reads of the last session go; the outbox stays for its own account (ADR 0016 §6).
+export const forgetCachedReads = (): Promise<void> => {
   rows.clear();
-  return enqueue(async () => {
-    database = undefined;
-    await deleteOfflineDatabase();
-  });
+  return withDatabase((open) => open.run('DELETE FROM cached_query')).then(() => undefined);
 };
 
 // Drops the stored copies of every query under this key.
