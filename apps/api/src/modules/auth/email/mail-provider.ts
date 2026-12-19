@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { type AppConfig, CONFIG } from '../../../config/config';
 
+// A sign-in request waits for the mail server. The library waits minutes; the phone gives up after 15 seconds, so a
+// silent server must become EMAIL_NOT_SENT before that.
+const SMTP_STAGE_TIMEOUT_MS = 5_000;
+
 export type MailMessage = { to: string; subject: string; text: string };
 
 export interface MailProvider {
@@ -18,7 +22,12 @@ export class SmtpMailProvider implements MailProvider {
 
   constructor(@Inject(CONFIG) config: AppConfig) {
     if (config.emailAuth === null) throw new Error('Mail settings are required when AUTH_MODE=email');
-    this.transport = createTransport(config.emailAuth.smtpUrl);
+    this.transport = createTransport({
+      url: config.emailAuth.smtpUrl,
+      connectionTimeout: SMTP_STAGE_TIMEOUT_MS,
+      greetingTimeout: SMTP_STAGE_TIMEOUT_MS,
+      socketTimeout: SMTP_STAGE_TIMEOUT_MS,
+    });
     this.from = config.emailAuth.mailFrom;
   }
 
